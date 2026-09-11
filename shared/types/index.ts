@@ -1,0 +1,168 @@
+/**
+ * Types shared between the Nuxt app (client) and the Nitro server.
+ * Everything in `shared/types` is auto-imported on both sides.
+ */
+
+export type Plan = 'free' | 'premium'
+export type FamilyRole = 'owner' | 'member'
+export type VideoStatus = 'uploading' | 'ready' | 'failed'
+export type VideoSource = 'upload' | 'google_photos' | 'apple_photos'
+export type CoverStatus = 'none' | 'generating' | 'ready' | 'failed'
+export type AuthProvider = 'google' | 'microsoft' | 'x'
+
+export interface PlanLimits {
+  plan: Plan
+  maxAlbums: number | null
+  maxVideos: number | null
+  /** Max size of a single video file in bytes. */
+  maxVideoBytes: number
+}
+
+export interface PlanUsage {
+  albums: number
+  videos: number
+}
+
+export interface SessionUser {
+  id: string
+  name: string
+  email: string | null
+  avatarUrl: string | null
+  familyId: string
+  role: FamilyRole
+}
+
+export interface FamilyDTO {
+  id: string
+  name: string
+  plan: Plan
+  createdAt: number
+}
+
+export interface FamilyMemberDTO {
+  id: string
+  name: string
+  email: string | null
+  avatarUrl: string | null
+  role: FamilyRole
+  createdAt: number
+}
+
+export interface FamilyInviteDTO {
+  id: string
+  token: string
+  email: string | null
+  url: string
+  invitedByName: string
+  expiresAt: number
+  acceptedAt: number | null
+  createdAt: number
+}
+
+export interface InvitePreviewDTO {
+  familyName: string
+  invitedByName: string
+  memberCount: number
+  expiresAt: number
+  valid: boolean
+}
+
+export interface AlbumDTO {
+  id: string
+  name: string
+  description: string | null
+  coverUrl: string | null
+  coverStatus: CoverStatus
+  /** Number of videos the album had when the cover was generated (0 = never). */
+  coverVideoCount: number
+  videoCount: number
+  createdAt: number
+  updatedAt: number
+}
+
+export interface VideoDTO {
+  id: string
+  albumId: string
+  albumName: string
+  title: string
+  description: string | null
+  /** Streaming URL (range-request capable). */
+  streamUrl: string
+  thumbnailUrl: string | null
+  mimeType: string
+  sizeBytes: number
+  durationSec: number | null
+  width: number | null
+  height: number | null
+  status: VideoStatus
+  source: VideoSource | string
+  recordedAt: number | null
+  uploadedByName: string
+  createdAt: number
+  /** Present when the current user has watch progress on this video. */
+  progress?: {
+    positionSec: number
+    durationSec: number
+    completed: boolean
+  }
+}
+
+export interface MeResponse {
+  user: SessionUser
+  family: FamilyDTO
+  limits: PlanLimits
+  usage: PlanUsage
+  connectedProviders: string[]
+}
+
+export interface HomeFeed {
+  featured: VideoDTO | null
+  continueWatching: VideoDTO[]
+  recentlyAdded: VideoDTO[]
+  albums: Array<AlbumDTO & { videos: VideoDTO[] }>
+}
+
+export interface UploadInitResponse {
+  videoId: string
+  uploadId: string
+  objectKey: string
+  /** Suggested part size in bytes. */
+  partSize: number
+}
+
+export interface UploadedPart {
+  partNumber: number
+  etag: string
+}
+
+export interface GooglePhotosSessionDTO {
+  id: string
+  pickerUri: string
+  mediaItemsSet: boolean
+  pollIntervalMs: number
+  expireTime: string
+}
+
+export interface GooglePhotosPickedItem {
+  id: string
+  /** Opaque sealed reference to the provider item; pass it back to import. */
+  ref: string
+  filename: string
+  mimeType: string
+  createTime: string
+  durationMs: number | null
+  thumbnailUrl: string | null
+  width: number | null
+  height: number | null
+}
+
+/** Video filters applied in the player (purely client-side CSS). */
+export interface VideoFilterPreset {
+  id: string
+  label: string
+  description: string
+  /** CSS `filter` value applied to the <video> element. */
+  css: string
+  /** Optional overlay effects rendered above the video. */
+  overlay?: 'vignette' | 'grain' | 'scanlines' | 'vhs'
+}
