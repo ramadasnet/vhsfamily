@@ -14,10 +14,11 @@ export default defineNuxtPlugin(async () => {
   const locale = useState<Locale>('locale', () => queryLocale ?? savedLocale ?? matchLocale(cookie.value) ?? negotiateLocale(import.meta.client ? navigator.languages : header) ?? defaultLocale)
   if (queryLocale && cookie.value !== queryLocale) {
     cookie.value = queryLocale
-    // A `?lang=` link is an explicit choice: keep it as the user's preference too.
-    if (import.meta.client && session.loggedIn.value && savedLocale !== queryLocale) {
-      persist(queryLocale)
-    }
+  }
+  // A `?lang=` link is an explicit choice: keep it as the user's preference too. Runs on the
+  // client only — the SSR pass above may already have set the cookie, making the guards differ.
+  if (import.meta.client && session.loggedIn.value && queryLocale && savedLocale !== queryLocale) {
+    persist(queryLocale)
   }
   const messages = shallowRef(await messageLoaders[locale.value]())
 
