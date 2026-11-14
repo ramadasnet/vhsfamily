@@ -7,6 +7,14 @@ use std::sync::Arc;
 use std::time::Duration;
 use tauri::Emitter;
 
+/// A job the worker can run under this account: an active status and an
+/// owner matching `me` (empty owner is a legacy wildcard). Foreign jobs
+/// wait for their original owner instead of crossing into another family.
+pub fn is_runnable(j: &Job, me: Option<&String>) -> bool {
+    matches!(j.status, JobStatus::Queued | JobStatus::Encoding | JobStatus::Uploading)
+        && (j.owner.is_empty() || Some(&j.owner) == me)
+}
+
 /// Background queue: one task processes jobs sequentially so parts arrive in
 /// order and resuming after a restart only needs the persisted etags.
 pub fn spawn_worker(app: Arc<App>) {
@@ -14,16 +22,10 @@ pub fn spawn_worker(app: Arc<App>) {
         loop {
             let next = {
                 let s = app.store.lock().unwrap();
-                // Only work jobs belonging to the signed-in account; empty
-                // owner is a legacy wildcard. Foreign jobs wait for their
-                // original owner instead of crossing into another family.
                 let me = s.profile.as_ref().map(|p| p.id.clone());
                 s.jobs
                     .iter()
-                    .find(|j| {
-                        matches!(j.status, JobStatus::Queued | JobStatus::Encoding | JobStatus::Uploading)
-                            && (j.owner.is_empty() || Some(&j.owner) == me.as_ref())
-                    })
+                    .find(|j| is_runnable(j, me.as_ref()))
                     .map(|j| j.id.clone())
             };
             match next {
@@ -273,13 +275,14 @@ async fn upload(app: &Arc<App>, id: &str) -> Result<()> {
 /// POST /api/upload/init for one job; writes the resolved album id to the
 /// whole batch so sibling segments land in the same album.
 async fn do_init(app: &Arc<App>, id: &str, api: &crate::api::Api) -> Result<crate::api::UploadInit> {
-    let (batch_id, album_id, album_name, title, size, dur, w, h, filename) = {
+    let (batch_id, owner, album_id, album_name, title, size, dur, w, h, filename) = {
         let s = app.store.lock().unwrap();
         let Some(j) = s.jobs.iter().find(|j| j.id == id) else {
             bail!("job was removed");
         };
         (
             j.batch_id.clone(),
+            j.owner.clone(),
             j.album_id.clone(),
             j.album_name.clone(),
             j.title.clone(),
@@ -293,9 +296,15 @@ async fn do_init(app: &Arc<App>, id: &str, api: &crate::api::Api) -> Result<crat
     let init = api
         .upload_init(&filename, &title, size, album_id.as_deref(), &album_name, dur, w, h)
         .await?;
-    // All segments of the batch share the album created by the first init.
+    // All segments of the batch share the album created by the first init —
+    // but only siblings owned by the same account; an adopted batch-mate
+    // must init its own album under its own family.
     let mut s = app.store.lock().unwrap();
-    for j in s.jobs.iter_mut().filter(|j| j.batch_id == batch_id && j.album_id.is_none()) {
+    for j in s
+        .jobs
+        .iter_mut()
+        .filter(|j| j.batch_id == batch_id && j.owner == owner && j.album_id.is_none())
+    {
         j.album_id = Some(init.album_id.clone());
     }
     let _ = s.save_jobs();
