@@ -223,6 +223,15 @@ export const aiJobs = sqliteTable(
   t => [index('ai_jobs_album_idx').on(t.albumId)],
 )
 
+/** Desktop-app login codes already exchanged for a bearer token (single-use). */
+export const redeemedAppCodes = sqliteTable('redeemed_app_codes', {
+  /** The sealed code itself — encrypted/signed, safe to store. */
+  code: text().primaryKey(),
+  /** When the sealed code would have expired; rows past this can be purged. */
+  expiresAt: integer({ mode: 'timestamp_ms' }).notNull(),
+  createdAt: timestamp(),
+})
+
 export type Family = typeof families.$inferSelect
 export type User = typeof users.$inferSelect
 export type OAuthAccount = typeof oauthAccounts.$inferSelect

@@ -1,4 +1,4 @@
-import { eq } from 'drizzle-orm'
+import { eq, lt } from 'drizzle-orm'
 import { z } from 'zod'
 import type { AppTokenResponse } from '~~/shared/types'
 
@@ -11,6 +11,17 @@ const schema = z.object({ code: z.string().min(1) })
 export default defineEventHandler(async (event): Promise<AppTokenResponse> => {
   const { code } = await readValidatedBody(event, schema.parse)
   const userId = await exchangeAppCode(code)
+
+  // Codes are single-use: the first insert wins, replays conflict out.
+  await db.delete(tables.redeemedAppCodes).where(lt(tables.redeemedAppCodes.expiresAt, now()))
+  const redeemed = await db
+    .insert(tables.redeemedAppCodes)
+    .values({ code, expiresAt: new Date(Date.now() + 2 * 60 * 1000) })
+    .onConflictDoNothing()
+    .returning()
+  if (!redeemed.length) {
+    throw createError({ statusCode: 400, statusMessage: 'Login code already used' })
+  }
 
   const [row] = await db
     .select({ user: tables.users, family: tables.families })
