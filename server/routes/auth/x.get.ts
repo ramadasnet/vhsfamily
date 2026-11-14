@@ -15,7 +15,7 @@ export default defineOAuthXEventHandler({
       expiresIn: tokens.expires_in,
       scope: tokens.scope,
     })
-    return sendRedirect(event, '/browse')
+    return sendRedirect(event, postSignInRedirect(event))
   },
   onError(event, error) {
     console.error('X OAuth error:', error)

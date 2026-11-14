@@ -9,29 +9,98 @@ export interface AuthContext {
 }
 
 const PENDING_INVITE_COOKIE = 'vhs_pending_invite'
+const APP_LOGIN_COOKIE = 'vhs_app_login'
+const APP_CODE_KIND = 'vhs-app-code'
+const APP_TOKEN_KIND = 'vhs-app-token'
+const APP_CODE_TTL = 2 * 60 * 1000
+const APP_TOKEN_TTL = 180 * 24 * 60 * 60 * 1000
 
 /**
- * Loads the current user + family from the database. Throws 401 when there
- * is no session or the user no longer exists.
+ * Loads the current user + family from the database. Accepts the regular
+ * session cookie or an `Authorization: Bearer <app-token>` header issued
+ * to the desktop ripper app. Throws 401 when neither is valid.
  */
 export async function requireUser(event: H3Event): Promise<AuthContext> {
   if (event.context.auth) return event.context.auth as AuthContext
 
-  const session = await requireUserSession(event)
+  const authHeader = getRequestHeader(event, 'authorization')
+  let userId: string
+  if (authHeader) {
+    userId = await appTokenUserId(authHeader)
+  } else {
+    const session = await requireUserSession(event)
+    userId = session.user.id
+  }
+
   const [row] = await db
     .select({ user: tables.users, family: tables.families })
     .from(tables.users)
     .innerJoin(tables.families, eq(tables.families.id, tables.users.familyId))
-    .where(eq(tables.users.id, session.user.id))
+    .where(eq(tables.users.id, userId))
     .limit(1)
 
   if (!row) {
-    await clearUserSession(event)
+    if (!authHeader) await clearUserSession(event)
     throw createError({ statusCode: 401, statusMessage: 'Session expired' })
   }
 
   event.context.auth = row
   return row
+}
+
+/** Validates a bearer app token and returns the user id it was issued to. */
+async function appTokenUserId(header: string): Promise<string> {
+  if (!header.startsWith('Bearer ')) {
+    throw createError({ statusCode: 401, statusMessage: 'Unsupported authorization header' })
+  }
+  const payload = await unsealData<{ k: string, uid: string }>(header.slice(7)).catch(() => null)
+  if (payload?.k !== APP_TOKEN_KIND) {
+    throw createError({ statusCode: 401, statusMessage: 'Invalid or expired app token' })
+  }
+  return payload.uid
+}
+
+// ---------------------------------------------------------------------------
+// Native app sign-in (VHS Ripper and future desktop clients)
+// ---------------------------------------------------------------------------
+
+/** Marks the in-progress OAuth round-trip as initiated by the desktop app. */
+export function beginAppLogin(event: H3Event) {
+  setCookie(event, APP_LOGIN_COOKIE, '1', {
+    httpOnly: true,
+    sameSite: 'lax',
+    secure: !import.meta.dev,
+    path: '/',
+    maxAge: 15 * 60,
+  })
+}
+
+/** Where to send the browser after a successful provider sign-in. */
+export function postSignInRedirect(event: H3Event): string {
+  if (getCookie(event, APP_LOGIN_COOKIE)) {
+    deleteCookie(event, APP_LOGIN_COOKIE, { path: '/' })
+    return '/auth/app/done'
+  }
+  return '/browse'
+}
+
+/** One-time code delivered to the app via the vhsfamily:// deep link. */
+export function issueAppCode(userId: string): Promise<string> {
+  return sealData({ k: APP_CODE_KIND, uid: userId }, APP_CODE_TTL)
+}
+
+/** Exchanges an app code for the user id it belongs to (throws on bad/expired). */
+export async function exchangeAppCode(code: string): Promise<string> {
+  const payload = await unsealData<{ k: string, uid: string }>(code)
+  if (payload.k !== APP_CODE_KIND) {
+    throw createError({ statusCode: 400, statusMessage: 'Invalid login code' })
+  }
+  return payload.uid
+}
+
+/** Long-lived stateless token used by the app as a Bearer credential. */
+export function issueAppToken(userId: string): Promise<string> {
+  return sealData({ k: APP_TOKEN_KIND, uid: userId }, APP_TOKEN_TTL)
 }
 
 export async function requireOwner(event: H3Event): Promise<AuthContext> {

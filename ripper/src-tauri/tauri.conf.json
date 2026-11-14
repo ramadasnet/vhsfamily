@@ -1,0 +1,59 @@
+{
+  "$schema": "https://schema.tauri.app/config/2",
+  "productName": "VHS Family - Ripper",
+  "version": "0.1.0",
+  "identifier": "net.ramadas.vhsfamily.ripper",
+  "build": {
+    "frontendDist": "../dist",
+    "devUrl": "http://localhost:3010",
+    "beforeDevCommand": "bun run dev",
+    "beforeBuildCommand": "bun run build"
+  },
+  "app": {
+    "windows": [
+      {
+        "label": "main",
+        "title": "VHS Family - Ripper",
+        "width": 880,
+        "height": 800,
+        "resizable": false,
+        "maximizable": false
+      }
+    ],
+    "security": {
+      "csp": null,
+      "assetProtocol": {
+        "enable": true,
+        "scope": ["$APPDATA/**"]
+      }
+    }
+  },
+  "plugins": {
+    "deep-link": {
+      "desktop": {
+        "schemes": ["vhsfamily"]
+      }
+    }
+  },
+  "bundle": {
+    "active": true,
+    "targets": "all",
+    "icon": [
+      "icons/32x32.png",
+      "icons/128x128.png",
+      "icons/128x128@2x.png",
+      "icons/icon.icns",
+      "icons/icon.ico"
+    ],
+    "windows": {
+      "nsis": {
+        "installMode": "currentUser",
+        "displayLanguageSelector": false,
+        "languages": ["English"]
+      }
+    },
+    "category": "Multimedia",
+    "shortDescription": "Rip VHS tapes to your VHS Family library",
+    "longDescription": "Captures video from USB VHS capture devices, lets you split the tape into titled clips and uploads them to your VHS Family album."
+  }
+}

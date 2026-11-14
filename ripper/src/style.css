@@ -1,0 +1,25 @@
+@import 'tailwindcss';
+
+:root {
+  color-scheme: dark;
+}
+
+body {
+  @apply bg-[#141414] text-neutral-200 antialiased select-none;
+}
+
+input,
+textarea,
+select {
+  @apply outline-none;
+}
+
+/* Thin scrollbars fit the minimal chrome. */
+::-webkit-scrollbar {
+  width: 8px;
+  height: 8px;
+}
+::-webkit-scrollbar-thumb {
+  background: #404040;
+  border-radius: 4px;
+}

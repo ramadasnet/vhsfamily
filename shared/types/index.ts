@@ -7,7 +7,7 @@ import type { MessageKey } from '../i18n'
 export type Plan = 'free' | 'premium'
 export type FamilyRole = 'owner' | 'member'
 export type VideoStatus = 'uploading' | 'ready' | 'failed'
-export type VideoSource = 'upload' | 'google_photos' | 'apple_photos'
+export type VideoSource = 'upload' | 'google_photos' | 'apple_photos' | 'vhs_ripper'
 export type CoverStatus = 'none' | 'generating' | 'ready' | 'failed'
 export type AuthProvider = 'google' | 'microsoft' | 'x'
 
@@ -115,6 +115,13 @@ export interface MeResponse {
   limits: PlanLimits
   usage: PlanUsage
   connectedProviders: string[]
+}
+
+/** Returned by POST /api/auth/app/token when the desktop app exchanges a login code. */
+export interface AppTokenResponse {
+  token: string
+  user: SessionUser
+  family: FamilyDTO
 }
 
 export interface HomeFeed {
