@@ -2,7 +2,8 @@
 import type { InvitePreviewDTO } from '~~/shared/types'
 
 definePageMeta({ auth: false })
-useSeoMeta({ title: 'You are invited' })
+const { t, date } = useI18n()
+useSeoMeta({ title: () => t('invite.title') })
 
 const route = useRoute()
 const token = route.params.token as string
@@ -35,36 +36,39 @@ async function accept() {
 <template>
   <div class="relative flex min-h-screen items-center justify-center overflow-hidden px-4">
     <div class="absolute inset-0 -z-10 bg-[radial-gradient(ellipse_at_top,rgba(229,9,20,0.3),transparent_55%)]" />
+    <div class="absolute right-4 top-4">
+      <LanguageSelect />
+    </div>
     <div class="w-full max-w-md rounded-md border border-white/10 bg-black/70 p-8 shadow-2xl backdrop-blur">
       <NuxtLink to="/" class="inline-block"><AppLogo size="md" /></NuxtLink>
 
       <template v-if="error || !invite">
-        <h1 class="mt-6 text-2xl font-bold">This invite isn't valid</h1>
-        <p class="mt-2 text-sm text-white/60">The link may have expired or was already used. Ask your family member for a new one.</p>
-        <NuxtLink to="/" class="mt-6 inline-block rounded-sm bg-white px-4 py-2 text-sm font-bold text-black">Go home</NuxtLink>
+        <h1 class="mt-6 text-2xl font-bold">{{ $t('invite.invalidTitle') }}</h1>
+        <p class="mt-2 text-sm text-white/60">{{ $t('invite.invalidText') }}</p>
+        <NuxtLink to="/" class="mt-6 inline-block rounded-sm bg-white px-4 py-2 text-sm font-bold text-black">{{ $t('invite.goHome') }}</NuxtLink>
       </template>
 
       <template v-else>
-        <p class="mt-6 text-[11px] font-bold uppercase tracking-widest text-white/50">You're invited</p>
-        <h1 class="mt-1 text-2xl font-bold">Join {{ invite.familyName }}</h1>
+        <p class="mt-6 text-[11px] font-bold uppercase tracking-widest text-white/50">{{ $t('invite.youreInvited') }}</p>
+        <h1 class="mt-1 text-2xl font-bold">{{ $t('invite.join', { family: invite.familyName }) }}</h1>
         <p class="mt-2 text-sm text-white/70">
-          <strong>{{ invite.invitedByName }}</strong> invited you to share family videos with {{ invite.memberCount }} {{ invite.memberCount === 1 ? 'member' : 'members' }}.
-          Invite valid until {{ formatDate(invite.expiresAt) }}.
+          {{ $t('invite.invitedYou', { name: invite.invitedByName, count: invite.memberCount, members: $t('common.members', { count: invite.memberCount }) }) }}
+          {{ $t('invite.validUntil', { date: date(invite.expiresAt) }) }}
         </p>
 
         <div v-if="!loggedIn" class="mt-6">
-          <p class="mb-3 text-sm text-white/60">Sign in to accept – you'll join automatically.</p>
+          <p class="mb-3 text-sm text-white/60">{{ $t('invite.signInToAccept') }}</p>
           <SocialLoginButtons compact />
         </div>
 
         <div v-else class="mt-6 space-y-3">
           <p v-if="family" class="rounded-sm border border-amber-400/40 bg-amber-400/10 p-3 text-sm text-amber-100">
-            You're currently in <strong>{{ family.name }}</strong>. Accepting moves you to {{ invite.familyName }}.
+            {{ $t('invite.currentFamily', { family: family.name, newFamily: invite.familyName }) }}
           </p>
           <button type="button" class="w-full rounded-sm bg-white py-2.5 font-bold text-black transition hover:bg-white/80 disabled:opacity-50" :disabled="accepting" @click="accept">
-            {{ accepting ? 'Joining…' : `Join ${invite.familyName}` }}
+            {{ accepting ? $t('invite.joining') : $t('invite.join', { family: invite.familyName }) }}
           </button>
-          <NuxtLink to="/browse" class="block text-center text-sm text-white/60 hover:text-white">Not now</NuxtLink>
+          <NuxtLink to="/browse" class="block text-center text-sm text-white/60 hover:text-white">{{ $t('invite.notNow') }}</NuxtLink>
           <p v-if="acceptError" class="text-sm text-red-300">{{ acceptError }}</p>
         </div>
       </template>

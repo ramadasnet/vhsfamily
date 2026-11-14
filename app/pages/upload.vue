@@ -1,5 +1,6 @@
 <script setup lang="ts">
-useSeoMeta({ title: 'Upload' })
+const { t, date: dtf } = useI18n()
+useSeoMeta({ title: () => t('upload.title') })
 
 const route = useRoute()
 const { items, isUploading, addFiles, remove, clearFinished, uploadAll, cancel } = useVideoUpload()
@@ -44,20 +45,18 @@ async function start() {
     globalError.value = errorMessage(e)
   }
 }
-
-const dtf = (ms: number) => formatDate(ms)
 </script>
 
 <template>
   <div class="mx-auto max-w-5xl px-4 pb-20 pt-8 md:px-8">
     <div class="mb-6">
-      <h1 class="text-3xl font-black md:text-4xl">Upload videos</h1>
+      <h1 class="text-3xl font-black md:text-4xl">{{ $t('upload.heading') }}</h1>
       <p class="mt-1 text-sm text-muted">
         <template v-if="limits && videosLeft !== null && videosLeft !== Infinity">
-          {{ videosLeft }} of {{ limits.maxVideos }} videos left on the Free plan ·
-          <NuxtLink to="/family#plan" class="text-white underline">Go Premium</NuxtLink> for unlimited.
+          {{ $t('upload.freeLeft', { left: videosLeft, max: limits.maxVideos }) }} ·
+          <NuxtLink to="/family#plan" class="text-white underline">{{ $t('common.goPremium') }}</NuxtLink> {{ $t('albums.premiumForUnlimited') }}
         </template>
-        <template v-else>Unlimited uploads on Premium. Max {{ formatBytes(limits?.maxVideoBytes) }} per file.</template>
+        <template v-else>{{ $t('upload.unlimitedNote', { size: formatBytes(limits?.maxVideoBytes) }) }}</template>
       </p>
     </div>
 
@@ -74,13 +73,13 @@ const dtf = (ms: number) => formatDate(ms)
         >
           <input ref="fileInput" type="file" accept="video/*,.mkv,.avi" multiple class="hidden" @change="onPick">
           <svg class="mb-3 h-10 w-10 text-white/50" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><path d="M12 16V4m0 0l-4 4m4-4l4 4M4 16v3a1 1 0 001 1h14a1 1 0 001-1v-3" /></svg>
-          <p class="font-semibold">Drop videos here or click to choose</p>
-          <p class="mt-1 text-xs text-white/50">MP4, MOV, WebM, MKV… up to {{ formatBytes(limits?.maxVideoBytes) }} each</p>
+          <p class="font-semibold">{{ $t('upload.drop') }}</p>
+          <p class="mt-1 text-xs text-white/50">{{ $t('upload.formats', { size: formatBytes(limits?.maxVideoBytes) }) }}</p>
         </div>
 
         <div v-if="overLimit" class="mt-4 rounded-sm border border-amber-400/40 bg-amber-400/10 p-3 text-sm text-amber-100">
-          You selected {{ pendingCount }} videos but only {{ videosLeft }} slot{{ videosLeft === 1 ? '' : 's' }} remain on the Free plan.
-          Remove some, or <NuxtLink to="/family#plan" class="font-semibold underline">go Premium</NuxtLink>.
+          {{ $t('upload.overLimit', { count: pendingCount, left: videosLeft }) }}
+          <NuxtLink to="/family#plan" class="font-semibold underline">{{ $t('common.goPremium') }}</NuxtLink>
         </div>
 
         <ul v-if="items.length" class="mt-6 space-y-3">
@@ -109,7 +108,7 @@ const dtf = (ms: number) => formatDate(ms)
                 v-model="item.description"
                 type="text"
                 maxlength="1000"
-                placeholder="Add a short description (optional)"
+                :placeholder="$t('upload.descriptionPlaceholder')"
                 :disabled="item.status !== 'pending' && item.status !== 'error'"
                 class="mt-0.5 w-full rounded-sm border border-transparent bg-transparent px-1 py-0.5 text-sm text-white/80 outline-none transition placeholder:text-white/30 hover:border-white/20 focus:border-white/60 disabled:opacity-70"
               >
@@ -122,10 +121,10 @@ const dtf = (ms: number) => formatDate(ms)
               <div v-if="item.status === 'uploading'" class="mt-2 h-1.5 w-full overflow-hidden rounded bg-white/10">
                 <div class="h-full bg-brand transition-all" :style="{ width: `${Math.round(item.progress * 100)}%` }" />
               </div>
-              <p v-if="item.status === 'uploading'" class="mt-1 px-1 text-xs text-white/60">Uploading… {{ Math.round(item.progress * 100) }}%</p>
-              <p v-else-if="item.status === 'done'" class="mt-1 px-1 text-xs text-emerald-300">Uploaded</p>
-              <p v-else-if="item.status === 'error'" class="mt-1 px-1 text-xs text-red-300">{{ item.error }} – will retry on next upload.</p>
-              <p v-else-if="item.status === 'cancelled'" class="mt-1 px-1 text-xs text-white/40">Cancelled</p>
+              <p v-if="item.status === 'uploading'" class="mt-1 px-1 text-xs text-white/60">{{ $t('upload.uploading', { pct: Math.round(item.progress * 100) }) }}</p>
+              <p v-else-if="item.status === 'done'" class="mt-1 px-1 text-xs text-emerald-300">{{ $t('upload.uploaded') }}</p>
+              <p v-else-if="item.status === 'error'" class="mt-1 px-1 text-xs text-red-300">{{ item.error }} – {{ $t('upload.retryNote') }}</p>
+              <p v-else-if="item.status === 'cancelled'" class="mt-1 px-1 text-xs text-white/40">{{ $t('upload.cancelled') }}</p>
             </div>
 
             <div class="flex shrink-0 flex-col items-end gap-1">
@@ -135,13 +134,13 @@ const dtf = (ms: number) => formatDate(ms)
                 class="rounded-sm px-2 py-1 text-xs font-semibold text-white/60 hover:text-white"
                 @click="cancel(item.id)"
               >
-                Cancel
+                {{ $t('common.cancel') }}
               </button>
               <button
                 v-else
                 type="button"
                 class="rounded-full p-1 text-white/50 hover:bg-white/10 hover:text-white"
-                aria-label="Remove"
+                :aria-label="$t('upload.remove')"
                 @click="remove(item.id)"
               >
                 <svg class="h-4 w-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M6 6l12 12M18 6L6 18" /></svg>
@@ -154,7 +153,7 @@ const dtf = (ms: number) => formatDate(ms)
       <!-- Right: album + action -->
       <aside class="space-y-4 lg:sticky lg:top-24 lg:self-start">
         <div class="rounded-md border border-white/10 bg-surface-2 p-4">
-          <h2 class="mb-3 text-sm font-bold uppercase tracking-wider text-white/60">Album</h2>
+          <h2 class="mb-3 text-sm font-bold uppercase tracking-wider text-white/60">{{ $t('upload.albumHeading') }}</h2>
           <AlbumPicker v-model="target" />
         </div>
 
@@ -164,24 +163,24 @@ const dtf = (ms: number) => formatDate(ms)
           :disabled="!canStart"
           @click="start"
         >
-          <template v-if="isUploading">Uploading…</template>
-          <template v-else-if="pendingCount">Upload {{ pendingCount }} {{ pendingCount === 1 ? 'video' : 'videos' }}</template>
-          <template v-else>Choose videos to upload</template>
+          <template v-if="isUploading">{{ $t('upload.uploadingShort') }}</template>
+          <template v-else-if="pendingCount">{{ $t('upload.start', { count: pendingCount }) }}</template>
+          <template v-else>{{ $t('upload.chooseVideos') }}</template>
         </button>
-        <p v-if="!targetValid && pendingCount" class="text-xs text-amber-200">Pick an album or give the new album a name.</p>
+        <p v-if="!targetValid && pendingCount" class="text-xs text-amber-200">{{ $t('upload.pickAlbum') }}</p>
         <p v-if="globalError" class="text-sm text-red-300">{{ globalError }}</p>
 
         <div v-if="finished" class="rounded-md border border-emerald-400/30 bg-emerald-400/10 p-4 text-sm">
-          <p class="font-semibold text-emerald-200">{{ finished.count }} {{ finished.count === 1 ? 'video' : 'videos' }} uploaded.</p>
-          <p class="mt-1 text-white/70">We're painting an AI cover for the album in the background.</p>
+          <p class="font-semibold text-emerald-200">{{ $t('upload.done', { count: finished.count }) }}</p>
+          <p class="mt-1 text-white/70">{{ $t('upload.coverNote') }}</p>
           <div class="mt-3 flex gap-2">
-            <NuxtLink :to="`/albums/${finished.albumId}`" class="rounded-sm bg-white px-3 py-1.5 text-xs font-bold text-black">Open album</NuxtLink>
-            <button type="button" class="rounded-sm bg-white/10 px-3 py-1.5 text-xs font-semibold" @click="clearFinished(); finished = null">Upload more</button>
+            <NuxtLink :to="`/albums/${finished.albumId}`" class="rounded-sm bg-white px-3 py-1.5 text-xs font-bold text-black">{{ $t('upload.openAlbum') }}</NuxtLink>
+            <button type="button" class="rounded-sm bg-white/10 px-3 py-1.5 text-xs font-semibold" @click="clearFinished(); finished = null">{{ $t('upload.uploadMore') }}</button>
           </div>
         </div>
 
         <p class="text-xs text-white/40">
-          Prefer importing? <NuxtLink to="/import/google-photos" class="text-white/70 underline">Import from Google Photos</NuxtLink>.
+          {{ $t('upload.preferImporting') }} <NuxtLink to="/import/google-photos" class="text-white/70 underline">{{ $t('upload.importLink') }}</NuxtLink>.
         </p>
       </aside>
     </div>

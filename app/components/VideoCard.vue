@@ -53,7 +53,7 @@ const progressPct = computed(() => {
     <div class="mt-2 px-0.5">
       <p class="truncate text-sm font-medium text-white/90">{{ video.title }}</p>
       <p class="truncate text-xs text-muted">
-        <template v-if="showAlbum">{{ video.albumName }} · </template>{{ formatDate(video.recordedAt ?? video.createdAt) }}
+        <template v-if="showAlbum">{{ video.albumName }} · </template>{{ $i18n.date(video.recordedAt ?? video.createdAt) }}
       </p>
     </div>
   </NuxtLink>
