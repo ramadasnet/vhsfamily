@@ -1,7 +1,7 @@
 <script setup lang="ts">
 import { computed, ref } from 'vue'
 import { api } from '../api'
-import { store } from '../store'
+import { go, store } from '../store'
 
 const stopping = ref(false)
 
@@ -21,6 +21,9 @@ async function stop() {
       // capture-ended may have raced ahead; cover both orders.
       store.session = { master: path, simulated: false, durationSec: 0, width: 0, height: 0 }
     }
+    // If stop_capture won the slot race the monitor never emits capture-ended,
+    // so navigate to editing ourselves.
+    go('edit')
   } catch (e) {
     store.notice = String(e)
   } finally {

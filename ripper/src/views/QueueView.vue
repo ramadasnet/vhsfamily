@@ -66,7 +66,18 @@ async function hide() {
         >
           Minimize to tray
         </button>
-        <button class="rounded-lg bg-red-600 px-3 py-2 text-xs font-semibold text-white hover:bg-red-500" @click="go('device')">
+        <button
+          v-if="store.capture"
+          class="rounded-lg bg-red-600 px-3 py-2 text-xs font-semibold text-white hover:bg-red-500"
+          @click="go('record')"
+        >
+          Back to recording
+        </button>
+        <button
+          v-else
+          class="rounded-lg bg-red-600 px-3 py-2 text-xs font-semibold text-white hover:bg-red-500"
+          @click="go('device')"
+        >
           Rip another tape
         </button>
       </div>

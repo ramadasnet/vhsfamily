@@ -1,10 +1,17 @@
 <script setup lang="ts">
-import { ref } from 'vue'
+import { ref, watch } from 'vue'
 import { api } from '../api'
 import { store } from '../store'
 
 const code = ref('')
+// store.siteUrl arrives asynchronously with app_state; seed the field once it lands.
 const siteUrl = ref(store.siteUrl)
+watch(
+  () => store.siteUrl,
+  v => {
+    if (!siteUrl.value) siteUrl.value = v
+  },
+)
 const editingUrl = ref(false)
 const error = ref('')
 
