@@ -14,7 +14,7 @@ export default defineOAuthGoogleEventHandler({
       expiresIn: tokens.expires_in,
       scope: tokens.scope,
     })
-    return sendRedirect(event, '/browse')
+    return sendRedirect(event, postSignInRedirect(event))
   },
   onError(event, error) {
     console.error('Google OAuth error:', error)

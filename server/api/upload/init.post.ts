@@ -17,6 +17,7 @@ const schema = z
       })
       .optional(),
     durationSec: z.number().nonnegative().optional(),
+    source: z.enum(['upload', 'vhs_ripper']).optional(),
     width: z.number().int().positive().optional(),
     height: z.number().int().positive().optional(),
     recordedAt: z.number().int().optional(),
@@ -95,7 +96,7 @@ export default defineEventHandler(async (event): Promise<UploadInitResponse & { 
     width: body.width ?? null,
     height: body.height ?? null,
     status: 'uploading',
-    source: 'upload',
+    source: body.source ?? 'upload',
     recordedAt: body.recordedAt ? new Date(body.recordedAt) : null,
     uploadId: mpu.uploadId,
     uploadedById: user.id,

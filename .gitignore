@@ -26,3 +26,6 @@ wrangler.json
 .DS_Store
 .idea
 *.local
+
+# Ripper (Tauri)
+ripper/src-tauri/target
