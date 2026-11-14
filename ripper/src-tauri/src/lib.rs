@@ -543,6 +543,25 @@ async fn cancel_job(id: String, app: State<'_, Arc<App>>) -> Result<(), String> 
 #[tauri::command]
 fn clear_finished(app: State<'_, Arc<App>>) -> Result<(), String> {
     let mut store = app.store.lock().unwrap();
+    // A batch's album id only lives on job rows; before dropping finished
+    // rows, hand it to a surviving same-owner sibling so a later retry
+    // still lands in the tape's album instead of creating a new one.
+    let carriers: Vec<(String, String, String)> = store
+        .jobs
+        .iter()
+        .filter(|j| matches!(j.status, JobStatus::Done | JobStatus::Cancelled))
+        .filter_map(|j| j.album_id.clone().map(|a| (j.batch_id.clone(), j.owner.clone(), a)))
+        .collect();
+    for (batch, owner, album) in carriers {
+        for j in store.jobs.iter_mut().filter(|j| {
+            j.batch_id == batch
+                && j.owner == owner
+                && j.album_id.is_none()
+                && !matches!(j.status, JobStatus::Done | JobStatus::Cancelled)
+        }) {
+            j.album_id = Some(album.clone());
+        }
+    }
     store
         .jobs
         .retain(|j| !matches!(j.status, JobStatus::Done | JobStatus::Cancelled));
