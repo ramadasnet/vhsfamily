@@ -24,6 +24,13 @@ use tauri_plugin_deep_link::DeepLinkExt;
 use tokio::sync::Notify;
 use uuid::Uuid;
 
+/// UI language: Brazilian Portuguese when the OS locale is pt*, else English.
+pub fn is_pt() -> bool {
+    sys_locale::get_locale()
+        .map(|l| l.to_lowercase().starts_with("pt"))
+        .unwrap_or(false)
+}
+
 /// Central state shared by commands, the capture monitor and the upload worker.
 pub struct App {
     pub handle: AppHandle,
@@ -80,9 +87,13 @@ impl App {
     fn update_tray_tooltip(&self) {
         let (done, total) = worker::queue_summary(self);
         let tip = if total > 0 && done < total {
-            format!("VHS Ripper — uploading {done}/{total} videos")
+            if is_pt() {
+                format!("VHS Family - Ripper — enviando {done}/{total} vídeos")
+            } else {
+                format!("VHS Family - Ripper — uploading {done}/{total} videos")
+            }
         } else {
-            "VHS Ripper".to_string()
+            "VHS Family - Ripper".to_string()
         };
         if let Some(tray) = self.handle.tray_by_id("tray") {
             let _ = tray.set_tooltip(Some(tip));
@@ -742,13 +753,18 @@ pub fn run() {
 
             // Tray: Show / Quit. Closing the window hides to the tray while a
             // capture or upload is running, exits otherwise.
-            let show = MenuItem::with_id(app, "show", "Show VHS Ripper", true, None::<&str>)?;
-            let quit = MenuItem::with_id(app, "quit", "Quit", true, None::<&str>)?;
+            let (show_label, quit_label) = if is_pt() {
+                ("Mostrar VHS Family - Ripper", "Sair")
+            } else {
+                ("Show VHS Family - Ripper", "Quit")
+            };
+            let show = MenuItem::with_id(app, "show", show_label, true, None::<&str>)?;
+            let quit = MenuItem::with_id(app, "quit", quit_label, true, None::<&str>)?;
             let menu = Menu::with_items(app, &[&show, &quit])?;
             TrayIconBuilder::with_id("tray")
                 .icon(app.default_window_icon().unwrap().clone())
                 .menu(&menu)
-                .tooltip("VHS Ripper")
+                .tooltip("VHS Family - Ripper")
                 .on_menu_event(|app, event| match event.id().as_ref() {
                     "show" => {
                         if let Some(w) = app.get_webview_window("main") {
@@ -779,11 +795,16 @@ pub fn run() {
                         if busy {
                             let _ = win.hide();
                             use tauri_plugin_notification::NotificationExt;
+                            let body = if is_pt() {
+                                "Continuo trabalhando em segundo plano. Estou na bandeja."
+                            } else {
+                                "Still working in the background. Find me in the tray."
+                            };
                             let _ = handle
                                 .notification()
                                 .builder()
-                                .title("VHS Ripper")
-                                .body("Still working in the background. Find me in the tray.")
+                                .title("VHS Family - Ripper")
+                                .body(body)
                                 .show();
                         } else {
                             handle.exit(0);

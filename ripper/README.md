@@ -1,4 +1,4 @@
-# VHS Ripper
+# VHS Family - Ripper
 
 Native desktop app that rips VHS tapes and pushes the videos to a VHSFamily
 album. Currently targets Windows 11; the codebase is structured so the capture

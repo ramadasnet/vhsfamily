@@ -2,6 +2,7 @@
 import { computed, onMounted, ref } from 'vue'
 import { convertFileSrc } from '@tauri-apps/api/core'
 import { api } from '../api'
+import { t } from '../i18n'
 import { go, store } from '../store'
 
 interface Segment {
@@ -67,8 +68,8 @@ onMounted(async () => {
 
 <template>
   <div class="mx-auto max-w-3xl px-4 py-6">
-    <h1 class="text-xl font-semibold">Cut the tape into videos</h1>
-    <p class="mt-1 text-sm text-neutral-400">Set a start and end for each clip, and give each a title.</p>
+    <h1 class="text-xl font-semibold">{{ t('editTitle') }}</h1>
+    <p class="mt-1 text-sm text-neutral-400">{{ t('editSubtitle') }}</p>
 
     <video ref="videoEl" :src="src" controls class="mt-4 aspect-video w-full rounded-lg bg-black" />
 
@@ -81,19 +82,19 @@ onMounted(async () => {
         <input
           v-model="seg.title"
           class="min-w-0 flex-1 rounded-md bg-neutral-900 px-3 py-2 text-sm"
-          :placeholder="`Video ${i + 1} title`"
+          :placeholder="t('videoTitle', { n: i + 1 })"
         />
         <div class="flex items-center gap-1 text-xs">
-          <button class="rounded bg-neutral-800 px-2 py-1.5 hover:bg-neutral-700" title="Set start to player time" @click="seg.start = now()">
+          <button class="rounded bg-neutral-800 px-2 py-1.5 hover:bg-neutral-700" :title="t('setStart')" @click="seg.start = now()">
             ⏵ {{ fmt(seg.start) }}
           </button>
           <span class="text-neutral-600">→</span>
-          <button class="rounded bg-neutral-800 px-2 py-1.5 hover:bg-neutral-700" title="Set end to player time" @click="seg.end = now()">
+          <button class="rounded bg-neutral-800 px-2 py-1.5 hover:bg-neutral-700" :title="t('setEnd')" @click="seg.end = now()">
             {{ fmt(seg.end) }} ⏹
           </button>
           <button
             class="ml-1 rounded px-2 py-1.5 text-neutral-500 hover:bg-neutral-800 hover:text-red-400"
-            title="Remove"
+            :title="t('removeSeg')"
             :disabled="segments.length === 1"
             @click="removeSegment(i)"
           >
@@ -105,14 +106,14 @@ onMounted(async () => {
 
     <div class="mt-6 flex items-center justify-between">
       <button class="rounded-lg border border-neutral-700 px-4 py-2.5 text-sm text-neutral-300 hover:bg-neutral-800" @click="addSegment">
-        + Add video
+        {{ t('addVideo') }}
       </button>
       <button
         class="rounded-lg bg-red-600 px-6 py-2.5 font-semibold text-white transition hover:bg-red-500 disabled:opacity-50"
         :disabled="!canContinue"
         @click="continueToPublish"
       >
-        Continue
+        {{ t('continue') }}
       </button>
     </div>
     <p v-if="error" class="mt-3 text-sm text-red-400">{{ error }}</p>

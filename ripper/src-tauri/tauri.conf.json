@@ -1,6 +1,6 @@
 {
   "$schema": "https://schema.tauri.app/config/2",
-  "productName": "VHS Ripper",
+  "productName": "VHS Family - Ripper",
   "version": "0.1.0",
   "identifier": "net.ramadas.vhsfamily.ripper",
   "build": {
@@ -13,12 +13,11 @@
     "windows": [
       {
         "label": "main",
-        "title": "VHS Ripper",
-        "width": 980,
-        "height": 720,
-        "minWidth": 720,
-        "minHeight": 560,
-        "resizable": true
+        "title": "VHS Family - Ripper",
+        "width": 880,
+        "height": 800,
+        "resizable": false,
+        "maximizable": false
       }
     ],
     "security": {

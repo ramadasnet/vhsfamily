@@ -1,6 +1,7 @@
 <script setup lang="ts">
 import { ref, watch } from 'vue'
 import { api } from '../api'
+import { t } from '../i18n'
 import { store } from '../store'
 
 const code = ref('')
@@ -48,8 +49,8 @@ async function submitCode() {
 <template>
   <div class="mx-auto flex max-w-sm flex-col items-center px-4 pt-16 text-center">
     <div class="mb-8">
-      <p class="text-4xl font-black tracking-tight"><span class="text-red-600">VHS</span> Ripper</p>
-      <p class="mt-2 text-sm text-neutral-400">Tape in. Family album out.</p>
+      <p class="text-4xl font-black tracking-tight"><span class="text-red-600">VHS Family</span> Ripper</p>
+      <p class="mt-2 text-sm text-neutral-400">{{ t('tagline') }}</p>
     </div>
 
     <button
@@ -57,17 +58,17 @@ async function submitCode() {
       :disabled="store.busy"
       @click="signIn"
     >
-      Sign in with VHS Family
+      {{ t('signIn') }}
     </button>
-    <p class="mt-3 text-xs text-neutral-500">Your browser opens to sign in, then hands you back here.</p>
+    <p class="mt-3 text-xs text-neutral-500">{{ t('signInHint') }}</p>
 
     <div class="mt-8 w-full rounded-lg border border-neutral-800 p-3">
-      <p class="mb-2 text-xs text-neutral-500">Browser didn't hand you back? Paste the code:</p>
+      <p class="mb-2 text-xs text-neutral-500">{{ t('pasteHint') }}</p>
       <div class="flex gap-2">
         <input
           v-model="code"
           class="min-w-0 flex-1 rounded-md bg-neutral-900 px-3 py-2 text-xs"
-          placeholder="Paste login code"
+          :placeholder="t('pastePlaceholder')"
           @keydown.enter="submitCode"
         />
         <button
@@ -75,13 +76,13 @@ async function submitCode() {
           :disabled="store.busy || !code.trim()"
           @click="submitCode"
         >
-          Use code
+          {{ t('useCode') }}
         </button>
       </div>
     </div>
 
     <button class="mt-4 text-xs text-neutral-600 underline hover:text-neutral-400" @click="editingUrl = !editingUrl">
-      Server: {{ siteUrl }}
+      {{ t('server', { url: siteUrl }) }}
     </button>
     <input
       v-if="editingUrl"

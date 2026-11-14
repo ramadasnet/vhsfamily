@@ -1,5 +1,6 @@
 import { reactive } from 'vue'
 import { api, events, type AppStateView, type CaptureDevice, type JobView, type Profile } from './api'
+import { t } from './i18n'
 import type { UnlistenFn } from '@tauri-apps/api/event'
 
 export type View = 'login' | 'device' | 'record' | 'edit' | 'publish' | 'queue'
@@ -63,7 +64,7 @@ export async function initStore() {
     events.onAuthExpired(() => {
       store.me = null
       store.view = 'login'
-      store.notice = 'Session expired — sign in again to continue uploading.'
+      store.notice = t('sessionExpired')
     }),
     events.onJobsChanged(jobs => (store.jobs = jobs)),
     events.onJobProgress(job => {
@@ -79,7 +80,7 @@ export async function initStore() {
         store.session = { master: r.output, simulated: r.simulated, durationSec: 0, width: 0, height: 0 }
         store.view = 'edit'
       } else if (!r.ok) {
-        store.notice = r.error ? `Capture failed: ${r.error.split('\n').pop()}` : 'Capture failed'
+        store.notice = r.error ? t('captureFailed', { error: r.error.split('\n').pop() ?? '' }) : t('captureFailedGeneric')
         store.view = 'device'
       }
     }),

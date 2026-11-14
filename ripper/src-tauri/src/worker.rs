@@ -405,12 +405,17 @@ fn maybe_notify_batch_done(app: &Arc<App>, id: &str) {
         (all_resolved && done_count > 0).then(|| job.album_name.clone())
     };
     if let Some(album) = album {
+        let body = if crate::is_pt() {
+            format!("O álbum \"{album}\" terminou de ser enviado.")
+        } else {
+            format!("Album \"{album}\" finished uploading.")
+        };
         let _ = app
             .handle
             .notification()
             .builder()
-            .title("VHS Ripper")
-            .body(format!("Album \"{album}\" finished uploading."))
+            .title("VHS Family - Ripper")
+            .body(body)
             .show();
     }
 }

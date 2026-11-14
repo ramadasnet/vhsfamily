@@ -1,6 +1,7 @@
 <script setup lang="ts">
 import { computed, ref } from 'vue'
 import { api } from '../api'
+import { t } from '../i18n'
 import { go, store } from '../store'
 
 const stopping = ref(false)
@@ -36,16 +37,16 @@ async function stop() {
   <div class="mx-auto flex max-w-md flex-col items-center px-4 pt-20 text-center">
     <div class="flex items-center gap-2 text-sm text-neutral-400">
       <span class="inline-block h-2.5 w-2.5 animate-pulse rounded-full bg-red-600" />
-      Recording {{ store.capture?.device }}
+      {{ t('recording', { device: store.capture?.device ?? '' }) }}
     </div>
     <p class="mt-6 font-mono text-6xl font-light tabular-nums">{{ elapsed }}</p>
-    <p class="mt-2 text-xs text-neutral-500">Press stop at the end of the tape. The master is saved continuously, so quitting is safe.</p>
+    <p class="mt-2 text-xs text-neutral-500">{{ t('recordHint') }}</p>
     <button
       class="mt-10 rounded-lg bg-red-600 px-10 py-3 font-semibold text-white transition hover:bg-red-500 disabled:opacity-50"
       :disabled="stopping"
       @click="stop"
     >
-      {{ stopping ? 'Finishing…' : 'Stop' }}
+      {{ stopping ? t('finishing') : t('stop') }}
     </button>
   </div>
 </template>

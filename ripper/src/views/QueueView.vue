@@ -1,6 +1,7 @@
 <script setup lang="ts">
 import { computed } from 'vue'
 import { api, type JobView } from '../api'
+import { t } from '../i18n'
 import { go, store } from '../store'
 
 const hasFinished = computed(() => store.jobs.some(j => j.status === 'done' || j.status === 'cancelled'))
@@ -15,17 +16,17 @@ function fmtSize(bytes: number): string {
 function statusLabel(j: JobView): string {
   switch (j.status) {
     case 'queued':
-      return 'Waiting'
+      return t('waiting')
     case 'encoding':
-      return 'Preparing'
+      return t('preparing')
     case 'uploading':
-      return `Uploading ${Math.round(j.progress * 100)}%`
+      return t('uploading', { pct: Math.round(j.progress * 100) })
     case 'done':
-      return 'Done'
+      return t('done')
     case 'failed':
-      return 'Failed'
+      return t('failed')
     case 'cancelled':
-      return 'Cancelled'
+      return t('cancelled')
   }
 }
 
@@ -44,12 +45,12 @@ async function hide() {
   <div class="mx-auto max-w-2xl px-4 py-6">
     <div class="flex items-center justify-between">
       <div>
-        <h1 class="text-xl font-semibold">Upload queue</h1>
+        <h1 class="text-xl font-semibold">{{ t('uploadQueue') }}</h1>
         <p v-if="store.activeJobs" class="mt-1 text-sm text-neutral-400">
-          {{ store.activeJobs }} video{{ store.activeJobs === 1 ? '' : 's' }} to go. Closing the window keeps working in the tray.
+          {{ t(store.activeJobs === 1 ? 'toGoOne' : 'toGoMany', { count: store.activeJobs }) }}
         </p>
-        <p v-else-if="allDone" class="mt-1 text-sm text-green-400">All uploads finished. Local copies were deleted.</p>
-        <p v-else class="mt-1 text-sm text-neutral-500">Nothing queued yet.</p>
+        <p v-else-if="allDone" class="mt-1 text-sm text-green-400">{{ t('allDone') }}</p>
+        <p v-else class="mt-1 text-sm text-neutral-500">{{ t('nothingQueued') }}</p>
       </div>
       <div class="flex gap-2">
         <button
@@ -57,28 +58,28 @@ async function hide() {
           class="rounded-lg border border-neutral-700 px-3 py-2 text-xs text-neutral-300 hover:bg-neutral-800"
           @click="api.clearFinished()"
         >
-          Clear finished
+          {{ t('clearFinished') }}
         </button>
         <button
           v-if="store.activeJobs"
           class="rounded-lg border border-neutral-700 px-3 py-2 text-xs text-neutral-300 hover:bg-neutral-800"
           @click="hide"
         >
-          Minimize to tray
+          {{ t('minimizeToTray') }}
         </button>
         <button
           v-if="store.capture"
           class="rounded-lg bg-red-600 px-3 py-2 text-xs font-semibold text-white hover:bg-red-500"
           @click="go('record')"
         >
-          Back to recording
+          {{ t('backToRecording') }}
         </button>
         <button
           v-else
           class="rounded-lg bg-red-600 px-3 py-2 text-xs font-semibold text-white hover:bg-red-500"
           @click="go('device')"
         >
-          Rip another tape
+          {{ t('ripAnother') }}
         </button>
       </div>
     </div>
@@ -107,10 +108,10 @@ async function hide() {
         <p v-if="j.error" class="mt-1.5 truncate text-xs text-red-400" :title="j.error">{{ j.error }}</p>
         <div v-if="j.status === 'failed' || j.status === 'uploading' || j.status === 'queued' || j.status === 'encoding'" class="mt-2 flex gap-2">
           <button v-if="j.status === 'failed'" class="rounded bg-neutral-800 px-2.5 py-1 text-xs hover:bg-neutral-700" @click="retry(j)">
-            Retry
+            {{ t('retry') }}
           </button>
           <button class="rounded bg-neutral-800 px-2.5 py-1 text-xs text-neutral-400 hover:bg-neutral-700 hover:text-red-400" @click="cancel(j)">
-            Cancel
+            {{ t('cancel') }}
           </button>
         </div>
       </li>

@@ -1,6 +1,7 @@
 <script setup lang="ts">
 import { computed, ref } from 'vue'
 import { api } from '../api'
+import { t } from '../i18n'
 import { go, store } from '../store'
 
 const album = ref('')
@@ -30,14 +31,14 @@ async function upload() {
 
 <template>
   <div class="mx-auto max-w-md px-4 pt-10">
-    <h1 class="text-xl font-semibold">Name the album</h1>
+    <h1 class="text-xl font-semibold">{{ t('nameAlbum') }}</h1>
     <p class="mt-1 text-sm text-neutral-400">
-      {{ segments.length }} video{{ segments.length === 1 ? '' : 's' }} will land in a new album on VHS Family.
+      {{ t(segments.length === 1 ? 'landedOne' : 'landedMany', { count: segments.length }) }}
     </p>
 
     <ul class="mt-4 space-y-1 rounded-lg border border-neutral-800 p-3 text-sm">
       <li v-for="(s, i) in segments" :key="i" class="flex justify-between gap-2">
-        <span class="truncate">{{ s.title || `Video ${i + 1}` }}</span>
+        <span class="truncate">{{ s.title || t('defaultTitle', { n: i + 1 }) }}</span>
         <span class="shrink-0 text-neutral-500">{{ Math.round(s.end - s.start) }}s</span>
       </li>
     </ul>
@@ -45,7 +46,7 @@ async function upload() {
     <input
       v-model="album"
       class="mt-4 w-full rounded-md bg-neutral-900 px-3 py-3"
-      placeholder="e.g. Summer 1994 — Lake house"
+      :placeholder="t('albumPlaceholder')"
       @keydown.enter="upload"
     />
 
@@ -54,10 +55,10 @@ async function upload() {
       :disabled="!canSubmit || submitting"
       @click="upload"
     >
-      {{ submitting ? 'Starting…' : 'Upload to VHS Family' }}
+      {{ submitting ? t('starting') : t('upload') }}
     </button>
     <p class="mt-3 text-xs text-neutral-500">
-      Uploads continue in the tray if you close the window. Files are deleted from this PC once they are safely uploaded.
+      {{ t('uploadHint') }}
     </p>
     <p v-if="error" class="mt-3 text-sm text-red-400">{{ error }}</p>
   </div>
