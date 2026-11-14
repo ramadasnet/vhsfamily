@@ -117,7 +117,7 @@ const roleNames = computed(() => ({ owner: t('family.roles.owner'), member: t('f
           <h1 class="text-3xl font-black md:text-4xl">{{ family.name }}</h1>
           <button v-if="isOwner" type="button" class="rounded-sm bg-white/10 px-2.5 py-1 text-xs font-semibold hover:bg-white/20" @click="newName = family.name; renaming = true">{{ $t('family.rename') }}</button>
         </div>
-        <p class="mt-1 text-sm text-muted">{{ $t('common.members', { count: data.members.length }) }} · {{ $t('family.since', { date: date(family.createdAt, { month: 'long', year: 'numeric' }) }) }}</p>
+        <p class="mt-1 text-sm text-muted">{{ data.members.length }} {{ $t('common.members', { count: data.members.length }) }} · {{ $t('family.since', { date: date(family.createdAt, { month: 'long', year: 'numeric' }) }) }}</p>
       </div>
       <span
         class="rounded-sm px-3 py-1 text-xs font-black uppercase tracking-wide"
