@@ -1,10 +1,11 @@
 <script setup lang="ts">
 defineProps<{ compact?: boolean }>()
 
+const { t } = useI18n()
 const providers = [
-  { id: 'google', label: 'Continue with Google', href: '/auth/google' },
-  { id: 'microsoft', label: 'Continue with Microsoft', href: '/auth/microsoft' },
-  { id: 'x', label: 'Continue with X', href: '/auth/x' },
+  { id: 'google', name: 'Google', href: '/auth/google' },
+  { id: 'microsoft', name: 'Microsoft', href: '/auth/microsoft' },
+  { id: 'x', name: 'X', href: '/auth/x' },
 ] as const
 </script>
 
@@ -33,7 +34,7 @@ const providers = [
       <svg v-else class="h-5 w-5" viewBox="0 0 24 24" fill="currentColor">
         <path d="M18.9 2H22l-7.5 8.6L23 22h-6.8l-5.3-6.9L4.8 22H1.7l8-9.2L1 2h7l4.8 6.3L18.9 2zm-1.2 18h1.9L7.4 3.9H5.4L17.7 20z" />
       </svg>
-      {{ p.label }}
+      {{ t('login.continueWith', { provider: p.name }) }}
     </a>
   </div>
 </template>

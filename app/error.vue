@@ -2,11 +2,12 @@
 import type { NuxtError } from '#app'
 
 const props = defineProps<{ error: NuxtError }>()
-const title = computed(() => (props.error.statusCode === 404 ? 'Lost the tape?' : 'Something went wrong'))
+const { t } = useI18n()
+const title = computed(() => (props.error.statusCode === 404 ? t('errorPage.notFoundTitle') : t('errorPage.genericTitle')))
 const message = computed(() =>
   props.error.statusCode === 404
-    ? "We couldn't find what you were looking for."
-    : props.error.statusMessage || props.error.message || 'Please try again.',
+    ? t('errorPage.notFoundText')
+    : props.error.statusMessage || props.error.message || t('errorPage.genericText'),
 )
 </script>
 
@@ -17,7 +18,7 @@ const message = computed(() =>
     <h1 class="-mt-6 text-3xl font-black">{{ title }}</h1>
     <p class="mt-2 max-w-md text-white/60">{{ message }}</p>
     <button type="button" class="mt-8 rounded-sm bg-white px-6 py-2.5 font-bold text-black transition hover:bg-white/80" @click="clearError({ redirect: '/' })">
-      Back home
+      {{ $t('errorPage.backHome') }}
     </button>
   </div>
 </template>

@@ -43,7 +43,7 @@ watch(albums, (list) => {
         :disabled="!albums.length"
         @click="mode = 'existing'"
       >
-        Existing album
+        {{ $t('picker.existing') }}
       </button>
       <button
         type="button"
@@ -51,12 +51,12 @@ watch(albums, (list) => {
         :class="mode === 'new' ? 'bg-white text-black' : 'text-white/70 hover:text-white'"
         @click="mode = 'new'"
       >
-        New album
+        {{ $t('picker.new') }}
       </button>
     </div>
 
     <div v-if="mode === 'existing'">
-      <p v-if="pending" class="text-sm text-muted">Loading albums…</p>
+      <p v-if="pending" class="text-sm text-muted">{{ $t('picker.loading') }}</p>
       <div v-else class="grid max-h-56 gap-1 overflow-y-auto pr-1">
         <label
           v-for="a in albums"
@@ -70,7 +70,7 @@ watch(albums, (list) => {
           </div>
           <div class="min-w-0">
             <p class="truncate text-sm font-semibold">{{ a.name }}</p>
-            <p class="text-xs text-muted">{{ a.videoCount }} {{ a.videoCount === 1 ? 'video' : 'videos' }}</p>
+            <p class="text-xs text-muted">{{ $t('browse.videosCount', { count: a.videoCount }) }}</p>
           </div>
         </label>
       </div>
@@ -78,13 +78,13 @@ watch(albums, (list) => {
 
     <div v-else class="space-y-2">
       <div v-if="!canCreate" class="rounded-sm border border-amber-400/40 bg-amber-400/10 p-3 text-sm text-amber-200">
-        Free families can have up to {{ PLAN_LIMITS.free.maxAlbums }} albums.
-        <NuxtLink to="/family#plan" class="font-semibold underline">Go Premium</NuxtLink> for unlimited albums.
+        {{ $t('picker.limit', { max: PLAN_LIMITS.free.maxAlbums }) }}
+        <NuxtLink to="/family#plan" class="font-semibold underline">{{ $t('common.goPremium') }}</NuxtLink> {{ $t('albums.premiumForUnlimited') }}
       </div>
       <input
         v-model="newName"
         type="text"
-        placeholder="Album name, e.g. Summer in Portugal 2019"
+        :placeholder="$t('picker.namePlaceholder')"
         maxlength="80"
         class="w-full rounded-sm border border-white/15 bg-black/40 px-3 py-2 text-sm outline-none transition placeholder:text-white/30 focus:border-white/60"
         :disabled="!canCreate"
@@ -92,7 +92,7 @@ watch(albums, (list) => {
       <textarea
         v-model="newDescription"
         rows="2"
-        placeholder="Optional description (helps the AI paint a better cover)"
+        :placeholder="$t('picker.descriptionPlaceholder')"
         maxlength="500"
         class="w-full resize-none rounded-sm border border-white/15 bg-black/40 px-3 py-2 text-sm outline-none transition placeholder:text-white/30 focus:border-white/60"
         :disabled="!canCreate"

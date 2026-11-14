@@ -45,7 +45,7 @@ onMounted(() => {
           :class="to ? 'inline-flex items-center gap-2 hover:text-white' : ''"
         >
           {{ title }}
-          <span v-if="to" class="text-xs font-semibold text-sky-300 opacity-0 transition group-hover/row:opacity-100">Explore all ›</span>
+          <span v-if="to" class="text-xs font-semibold text-sky-300 opacity-0 transition group-hover/row:opacity-100">{{ $t('browse.exploreAll') }}</span>
         </component>
         <p v-if="subtitle" class="text-xs text-muted">{{ subtitle }}</p>
       </div>
@@ -57,7 +57,7 @@ onMounted(() => {
         v-show="canLeft"
         type="button"
         class="absolute inset-y-0 left-0 z-20 hidden w-12 items-center justify-center bg-black/50 opacity-0 transition group-hover/row:opacity-100 md:flex"
-        aria-label="Scroll left"
+        :aria-label="$t('player.scrollLeft')"
         @click="scrollBy(-1)"
       >
         <svg class="h-8 w-8" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5"><path d="M15 6l-6 6 6 6" /></svg>
@@ -73,7 +73,7 @@ onMounted(() => {
         v-show="canRight"
         type="button"
         class="absolute inset-y-0 right-0 z-20 hidden w-12 items-center justify-center bg-black/50 opacity-0 transition group-hover/row:opacity-100 md:flex"
-        aria-label="Scroll right"
+        :aria-label="$t('player.scrollRight')"
         @click="scrollBy(1)"
       >
         <svg class="h-8 w-8" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5"><path d="M9 6l6 6-6 6" /></svg>

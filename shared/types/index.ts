@@ -2,6 +2,7 @@
  * Types shared between the Nuxt app (client) and the Nitro server.
  * Everything in `shared/types` is auto-imported on both sides.
  */
+import type { MessageKey } from '../i18n'
 
 export type Plan = 'free' | 'premium'
 export type FamilyRole = 'owner' | 'member'
@@ -30,6 +31,7 @@ export interface SessionUser {
   avatarUrl: string | null
   familyId: string
   role: FamilyRole
+  locale: string | null
 }
 
 export interface FamilyDTO {
@@ -159,8 +161,10 @@ export interface GooglePhotosPickedItem {
 /** Video filters applied in the player (purely client-side CSS). */
 export interface VideoFilterPreset {
   id: string
-  label: string
-  description: string
+  /** i18n key of the filter name, under `filters`. */
+  labelKey: MessageKey
+  /** i18n key of the filter description, under `filters`. */
+  descriptionKey: MessageKey
   /** CSS `filter` value applied to the <video> element. */
   css: string
   /** Optional overlay effects rendered above the video. */

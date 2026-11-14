@@ -32,7 +32,7 @@ const meta = computed(() =>
 
     <div class="absolute inset-x-0 bottom-[14%] px-4 md:px-12">
       <p class="mb-2 text-xs font-bold uppercase tracking-[0.2em] text-white/70">
-        {{ resume ? 'Continue watching' : 'Newest memory' }} · {{ video.albumName }}
+        {{ resume ? $t('browse.continueWatching') : $t('browse.newestMemory') }} · {{ video.albumName }}
       </p>
       <h1 class="max-w-3xl text-3xl font-black leading-tight drop-shadow-lg md:text-6xl">
         {{ video.title }}
@@ -49,14 +49,14 @@ const meta = computed(() =>
           class="inline-flex items-center gap-2 rounded-sm bg-white px-6 py-2.5 text-base font-bold text-black transition hover:bg-white/80"
         >
           <svg class="h-6 w-6" viewBox="0 0 24 24" fill="currentColor"><path d="M8 5v14l11-7z" /></svg>
-          {{ resume ? `Resume from ${formatDuration(resume)}` : 'Play' }}
+          {{ resume ? $t('browse.resumeFrom', { time: formatDuration(resume) }) : $t('common.play') }}
         </NuxtLink>
         <NuxtLink
           :to="`/albums/${video.albumId}`"
           class="inline-flex items-center gap-2 rounded-sm bg-white/25 px-6 py-2.5 text-base font-semibold text-white backdrop-blur transition hover:bg-white/35"
         >
           <svg class="h-6 w-6" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="9" /><path d="M12 11v5M12 8h.01" /></svg>
-          Open album
+          {{ $t('browse.openAlbum') }}
         </NuxtLink>
       </div>
     </div>

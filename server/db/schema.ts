@@ -46,6 +46,8 @@ export const users = sqliteTable(
       .references(() => families.id, { onDelete: 'cascade' }),
     /** 'owner' can manage the family (rename, invite, remove members, billing). */
     role: text({ enum: ['owner', 'member'] }).notNull().default('member'),
+    /** Preferred UI language (see shared/i18n `locales`); null means "no saved preference". */
+    locale: text(),
     createdAt: timestamp(),
     lastLoginAt: timestamp(),
   },

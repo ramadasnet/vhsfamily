@@ -8,6 +8,7 @@ declare module '#auth-utils' {
     avatarUrl: string | null
     familyId: string
     role: FamilyRole
+    locale: string | null
   }
 
   interface UserSession {

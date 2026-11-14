@@ -50,6 +50,7 @@ export function toSessionUser(user: User): SessionUser {
     avatarUrl: user.avatarUrl ?? null,
     familyId: user.familyId,
     role: user.role,
+    locale: user.locale ?? null,
   }
 }
 

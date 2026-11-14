@@ -181,7 +181,7 @@ onBeforeUnmount(() => {
       @playing="loading = false"
       @canplay="loading = false"
       @ended="playing = false; reportProgress(); emit('ended')"
-      @error="error = 'This video could not be played in your browser.'; loading = false"
+      @error="error = $t('player.playError'); loading = false"
       @click="togglePlay"
     />
 
@@ -197,7 +197,7 @@ onBeforeUnmount(() => {
     </div>
     <div v-if="error" class="absolute inset-0 flex flex-col items-center justify-center gap-3 bg-black/70 p-6 text-center">
       <p class="text-lg font-semibold">{{ error }}</p>
-      <a :href="video.streamUrl" download class="rounded-sm bg-white px-4 py-2 text-sm font-semibold text-black">Download the file instead</a>
+      <a :href="video.streamUrl" download class="rounded-sm bg-white px-4 py-2 text-sm font-semibold text-black">{{ $t('player.downloadInstead') }}</a>
     </div>
 
     <!-- Big play button when paused -->
@@ -205,7 +205,7 @@ onBeforeUnmount(() => {
       v-if="!playing && !loading && !error"
       type="button"
       class="absolute left-1/2 top-1/2 flex h-20 w-20 -translate-x-1/2 -translate-y-1/2 items-center justify-center rounded-full bg-white/90 text-black shadow-2xl transition hover:scale-105"
-      aria-label="Play"
+      :aria-label="$t('player.play')"
       @click="togglePlay"
     >
       <svg class="ml-1 h-10 w-10" viewBox="0 0 24 24" fill="currentColor"><path d="M8 5v14l11-7z" /></svg>
@@ -232,19 +232,19 @@ onBeforeUnmount(() => {
       </div>
 
       <div class="flex items-center gap-3 md:gap-5">
-        <button type="button" class="ctl" :aria-label="playing ? 'Pause' : 'Play'" @click="togglePlay">
+        <button type="button" class="ctl" :aria-label="playing ? $t('player.pause') : $t('player.play')" @click="togglePlay">
           <svg v-if="!playing" class="h-7 w-7" viewBox="0 0 24 24" fill="currentColor"><path d="M8 5v14l11-7z" /></svg>
           <svg v-else class="h-7 w-7" viewBox="0 0 24 24" fill="currentColor"><path d="M6 5h4v14H6zM14 5h4v14h-4z" /></svg>
         </button>
-        <button type="button" class="ctl hidden sm:block" aria-label="Back 10 seconds" @click="skip(-10)">
+        <button type="button" class="ctl hidden sm:block" :aria-label="$t('player.back10')" @click="skip(-10)">
           <svg class="h-6 w-6" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M3 12a9 9 0 109-9H8" /><path d="M11 1L8 3l3 2" /><text x="8" y="16" font-size="7" fill="currentColor" stroke="none" font-weight="700">10</text></svg>
         </button>
-        <button type="button" class="ctl hidden sm:block" aria-label="Forward 10 seconds" @click="skip(10)">
+        <button type="button" class="ctl hidden sm:block" :aria-label="$t('player.forward10')" @click="skip(10)">
           <svg class="h-6 w-6" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M21 12a9 9 0 11-9-9h4" /><path d="M13 1l3 2-3 2" /><text x="8" y="16" font-size="7" fill="currentColor" stroke="none" font-weight="700">10</text></svg>
         </button>
 
         <div class="group/vol flex items-center gap-2">
-          <button type="button" class="ctl" :aria-label="muted ? 'Unmute' : 'Mute'" @click="toggleMute">
+          <button type="button" class="ctl" :aria-label="muted ? $t('player.unmute') : $t('player.mute')" @click="toggleMute">
             <svg v-if="muted || volume === 0" class="h-6 w-6" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M11 5L6 9H3v6h3l5 4zM22 9l-6 6M16 9l6 6" /></svg>
             <svg v-else class="h-6 w-6" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M11 5L6 9H3v6h3l5 4zM15.5 8.5a5 5 0 010 7M18.5 5.5a9 9 0 010 13" /></svg>
           </button>
@@ -255,7 +255,7 @@ onBeforeUnmount(() => {
             step="0.05"
             :value="muted ? 0 : volume"
             class="w-0 accent-brand opacity-0 transition-all group-hover/vol:w-20 group-hover/vol:opacity-100"
-            aria-label="Volume"
+            :aria-label="$t('player.volume')"
             @input="setVolume"
           >
         </div>
@@ -273,7 +273,7 @@ onBeforeUnmount(() => {
               @click="filterMenu = !filterMenu"
             >
               <svg class="h-4 w-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="9" cy="12" r="6" /><circle cx="15" cy="12" r="6" /></svg>
-              <span class="hidden sm:inline">Filter:</span> {{ active.label }}
+              <span class="hidden sm:inline">{{ $t('player.filter') }}:</span> {{ $t(active.labelKey) }}
             </button>
             <Transition name="fade">
               <div
@@ -281,7 +281,7 @@ onBeforeUnmount(() => {
                 class="absolute bottom-full right-0 mb-3 w-72 rounded-sm border border-white/10 bg-black/95 p-2 shadow-2xl"
                 role="menu"
               >
-                <p class="px-2 pb-2 pt-1 text-[11px] font-bold uppercase tracking-wider text-white/50">Look &amp; feel</p>
+                <p class="px-2 pb-2 pt-1 text-[11px] font-bold uppercase tracking-wider text-white/50">{{ $t('player.lookFeel') }}</p>
                 <button
                   v-for="f in filters"
                   :key="f.id"
@@ -296,8 +296,8 @@ onBeforeUnmount(() => {
                     <img v-if="video.thumbnailUrl" :src="video.thumbnailUrl" alt="" class="h-full w-full object-cover" :style="{ filter: f.css }">
                   </span>
                   <span class="min-w-0">
-                    <span class="block text-sm font-semibold">{{ f.label }}</span>
-                    <span class="block truncate text-xs text-white/60">{{ f.description }}</span>
+                    <span class="block text-sm font-semibold">{{ $t(f.labelKey) }}</span>
+                    <span class="block truncate text-xs text-white/60">{{ $t(f.descriptionKey) }}</span>
                   </span>
                   <svg v-if="f.id === activeId" class="ml-auto mt-1 h-4 w-4 shrink-0 text-brand" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3"><path d="M5 12l5 5L20 7" /></svg>
                 </button>
@@ -305,7 +305,7 @@ onBeforeUnmount(() => {
             </Transition>
           </div>
 
-          <button type="button" class="ctl" :aria-label="fullscreen ? 'Exit fullscreen' : 'Fullscreen'" @click="toggleFullscreen">
+          <button type="button" class="ctl" :aria-label="fullscreen ? $t('player.exitFullscreen') : $t('player.fullscreen')" @click="toggleFullscreen">
             <svg v-if="!fullscreen" class="h-6 w-6" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M4 9V4h5M20 9V4h-5M4 15v5h5M20 15v5h-5" /></svg>
             <svg v-else class="h-6 w-6" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M9 4v5H4M15 4v5h5M9 20v-5H4M15 20v-5h5" /></svg>
           </button>
