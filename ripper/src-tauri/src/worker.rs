@@ -272,18 +272,24 @@ async fn upload(app: &Arc<App>, id: &str) -> Result<()> {
     Ok(())
 }
 
-/// POST /api/upload/init for one job; writes the resolved album id to the
-/// whole batch so sibling segments land in the same album.
+/// POST /api/upload/init for one job. The album comes from the job's own
+/// album_id or any same-owner batch-mate's — so segments adopted into the
+/// account later still land in the tape's album — and the resolved id is
+/// persisted so following siblings reuse it.
 async fn do_init(app: &Arc<App>, id: &str, api: &crate::api::Api) -> Result<crate::api::UploadInit> {
-    let (batch_id, owner, album_id, album_name, title, size, dur, w, h, filename) = {
+    let (album_id, album_name, title, size, dur, w, h, filename) = {
         let s = app.store.lock().unwrap();
         let Some(j) = s.jobs.iter().find(|j| j.id == id) else {
             bail!("job was removed");
         };
+        let album_id = j.album_id.clone().or_else(|| {
+            s.jobs
+                .iter()
+                .find(|k| k.batch_id == j.batch_id && k.owner == j.owner && k.album_id.is_some())
+                .and_then(|k| k.album_id.clone())
+        });
         (
-            j.batch_id.clone(),
-            j.owner.clone(),
-            j.album_id.clone(),
+            album_id,
             j.album_name.clone(),
             j.title.clone(),
             j.size_bytes,
@@ -296,18 +302,7 @@ async fn do_init(app: &Arc<App>, id: &str, api: &crate::api::Api) -> Result<crat
     let init = api
         .upload_init(&filename, &title, size, album_id.as_deref(), &album_name, dur, w, h)
         .await?;
-    // All segments of the batch share the album created by the first init —
-    // but only siblings owned by the same account; an adopted batch-mate
-    // must init its own album under its own family.
-    let mut s = app.store.lock().unwrap();
-    for j in s
-        .jobs
-        .iter_mut()
-        .filter(|j| j.batch_id == batch_id && j.owner == owner && j.album_id.is_none())
-    {
-        j.album_id = Some(init.album_id.clone());
-    }
-    let _ = s.save_jobs();
+    update_job(app, id, |j| j.album_id = Some(init.album_id.clone()));
     Ok(init)
 }
 
