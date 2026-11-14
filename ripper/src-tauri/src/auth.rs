@@ -36,6 +36,7 @@ struct AppTokenResponse {
 #[derive(Deserialize)]
 #[serde(rename_all = "camelCase")]
 struct UserInfo {
+    id: String,
     name: String,
     email: Option<String>,
     role: String,
@@ -52,6 +53,7 @@ pub async fn exchange_code(site_url: &str, code: &str) -> Result<(String, Profil
     let resp: AppTokenResponse =
         crate::api::Api::post_public(site_url, "/api/auth/app/token", &serde_json::json!({ "code": code })).await?;
     let profile = Profile {
+        id: resp.user.id,
         name: resp.user.name,
         email: resp.user.email,
         family_name: resp.family.name,

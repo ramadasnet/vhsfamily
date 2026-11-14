@@ -13,12 +13,17 @@ pub fn spawn_worker(app: Arc<App>) {
     tauri::async_runtime::spawn(async move {
         loop {
             let next = {
-                app.store
-                    .lock()
-                    .unwrap()
-                    .jobs
+                let s = app.store.lock().unwrap();
+                // Only work jobs belonging to the signed-in account; empty
+                // owner is a legacy wildcard. Foreign jobs wait for their
+                // original owner instead of crossing into another family.
+                let me = s.profile.as_ref().map(|p| p.id.clone());
+                s.jobs
                     .iter()
-                    .find(|j| matches!(j.status, JobStatus::Queued | JobStatus::Encoding | JobStatus::Uploading))
+                    .find(|j| {
+                        matches!(j.status, JobStatus::Queued | JobStatus::Encoding | JobStatus::Uploading)
+                            && (j.owner.is_empty() || Some(&j.owner) == me.as_ref())
+                    })
                     .map(|j| j.id.clone())
             };
             match next {
@@ -67,12 +72,15 @@ fn is_cancelled(app: &App, id: &str) -> bool {
         .unwrap_or(true)
 }
 
-fn update_job<R>(app: &App, id: &str, f: impl FnOnce(&mut Job) -> R) -> R {
+/// Mutates a job and persists it. The job may have been removed mid-flight
+/// (cancel + clear finished), so a missing job yields None instead of
+/// panicking while holding the store mutex.
+fn update_job<R>(app: &App, id: &str, f: impl FnOnce(&mut Job) -> R) -> Option<R> {
     let mut store = app.store.lock().unwrap();
-    let job = store.jobs.iter_mut().find(|j| j.id == id).expect("job exists");
+    let job = store.jobs.iter_mut().find(|j| j.id == id)?;
     let out = f(job);
     let _ = store.save_jobs();
-    out
+    Some(out)
 }
 
 async fn process_job(app: &Arc<App>, id: &str) -> Result<()> {
@@ -109,7 +117,9 @@ async fn process_job(app: &Arc<App>, id: &str) -> Result<()> {
     // ------------------------------------------------------------------
     // Step 3: poster, cleanup, done.
     // ------------------------------------------------------------------
-    let (poster, file) = update_job(app, id, |j| (j.poster.clone(), j.file.clone()));
+    let Some((poster, file)) = update_job(app, id, |j| (j.poster.clone(), j.file.clone())) else {
+        return Ok(());
+    };
     if let (Some(video_id), Some(p)) = (video_id(app, id), poster.clone()) {
         let api = app.api()?;
         if p.exists() {
@@ -141,7 +151,9 @@ fn video_id(app: &App, id: &str) -> Option<String> {
 async fn encode_segment(app: &Arc<App>, id: &str) -> Result<()> {
     let (master, start, end, deinterlace, out, poster_out) = {
         let s = app.store.lock().unwrap();
-        let j = s.jobs.iter().find(|j| j.id == id).unwrap();
+        let Some(j) = s.jobs.iter().find(|j| j.id == id) else {
+            return Ok(());
+        };
         (j.master.clone(), j.start, j.end, j.deinterlace, j.file.clone(), j.poster.clone().unwrap_or_else(|| j.file.with_extension("jpg")))
     };
     if !master.exists() {
@@ -201,8 +213,9 @@ async fn encode_segment(app: &Arc<App>, id: &str) -> Result<()> {
             .all(|j| j.encoded)
     };
     if all_encoded {
-        let master = update_job(app, id, |j| j.master.clone());
-        let _ = std::fs::remove_file(master);
+        if let Some(master) = update_job(app, id, |j| j.master.clone()) {
+            let _ = std::fs::remove_file(master);
+        }
     }
 
     ffmpeg::poster(&ff.ffmpeg, &out, &poster_out).await.ok();
@@ -245,12 +258,14 @@ async fn upload(app: &Arc<App>, id: &str) -> Result<()> {
         }
     }
 
-    let (video_id, parts) = update_job(app, id, |j| {
+    let Some((video_id, parts)) = update_job(app, id, |j| {
         (
             j.video_id.clone().unwrap_or_default(),
             j.parts.iter().map(|(n, e)| (*n, e.clone())).collect::<Vec<_>>(),
         )
-    });
+    }) else {
+        return Ok(());
+    };
     api.upload_complete(&video_id, &parts).await?;
     Ok(())
 }
@@ -260,7 +275,9 @@ async fn upload(app: &Arc<App>, id: &str) -> Result<()> {
 async fn do_init(app: &Arc<App>, id: &str, api: &crate::api::Api) -> Result<crate::api::UploadInit> {
     let (batch_id, album_id, album_name, title, size, dur, w, h, filename) = {
         let s = app.store.lock().unwrap();
-        let j = s.jobs.iter().find(|j| j.id == id).unwrap();
+        let Some(j) = s.jobs.iter().find(|j| j.id == id) else {
+            bail!("job was removed");
+        };
         (
             j.batch_id.clone(),
             j.album_id.clone(),
@@ -288,7 +305,9 @@ async fn do_init(app: &Arc<App>, id: &str, api: &crate::api::Api) -> Result<crat
 async fn push_parts(app: &Arc<App>, id: &str, api: &crate::api::Api) -> Result<()> {
     let (video_id, file, part_size, size_bytes) = {
         let s = app.store.lock().unwrap();
-        let j = s.jobs.iter().find(|j| j.id == id).unwrap();
+        let Some(j) = s.jobs.iter().find(|j| j.id == id) else {
+            return Ok(());
+        };
         (
             j.video_id.clone().ok_or_else(|| anyhow!("missing video id"))?,
             j.file.clone(),
@@ -337,23 +356,27 @@ async fn push_parts(app: &Arc<App>, id: &str, api: &crate::api::Api) -> Result<(
                 .sum();
             JobView::from(&*j)
         });
-        let _ = app.handle.emit("job-progress", &view);
+        if let Some(view) = view {
+            let _ = app.handle.emit("job-progress", &view);
+        }
         app.update_tray_tooltip();
     }
     Ok(())
 }
 
-/// Deletes the master capture once every job of its batch resolved.
+/// Deletes the master capture once no batch job still needs it — i.e. every
+/// sibling is either encoded or cancelled. A failed-but-unencoded job keeps
+/// the master so a retry can still cut it.
 fn cleanup_master_if_batch_done(app: &Arc<App>, id: &str) {
     let s = app.store.lock().unwrap();
     let Some(job) = s.jobs.iter().find(|j| j.id == id) else { return };
     let batch = job.batch_id.clone();
     let master = job.master.clone();
-    let open = s
+    let needed = s
         .jobs
         .iter()
-        .any(|j| j.batch_id == batch && !matches!(j.status, JobStatus::Done | JobStatus::Cancelled | JobStatus::Failed));
-    if !open {
+        .any(|j| j.batch_id == batch && !j.encoded && j.status != JobStatus::Cancelled);
+    if !needed {
         let _ = std::fs::remove_file(master);
     }
 }

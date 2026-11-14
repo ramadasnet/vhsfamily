@@ -32,6 +32,10 @@ pub struct App {
     pub capture: Mutex<Option<Capture>>,
     pub ffmpeg: Mutex<Option<Ffmpeg>>,
     pub ffmpeg_downloading: AtomicBool,
+    /// Set when the user starts a sign-in; deep-link codes are only accepted
+    /// while a login is pending, so a stray vhsfamily:// link can't silently
+    /// swap the signed-in account.
+    pub pending_login: AtomicBool,
     pub queue: Notify,
 }
 
@@ -131,6 +135,12 @@ fn set_site_url(url: String, app: State<'_, Arc<App>>) -> Result<(), String> {
     if !url.starts_with("https://") && !url.starts_with("http://") {
         return Err("Enter a full URL starting with https://".into());
     }
+    if let Some(rest) = url.strip_prefix("http://") {
+        let host = rest.split(['/', ':', '?']).next().unwrap_or_default();
+        if host != "localhost" && host != "127.0.0.1" && host != "[::1]" {
+            return Err("Use https:// for remote servers; http:// is only allowed for localhost".into());
+        }
+    }
     let mut store = app.store.lock().unwrap();
     if store.settings.site_url != url {
         store.settings.site_url = url;
@@ -147,7 +157,9 @@ fn set_site_url(url: String, app: State<'_, Arc<App>>) -> Result<(), String> {
 #[tauri::command]
 fn start_login(app: State<'_, Arc<App>>) -> Result<(), String> {
     let site = app.store.lock().unwrap().settings.site_url.clone();
-    open::that(format!("{site}/auth/app")).map_err(|e| e.to_string())
+    open::that(format!("{site}/auth/app")).map_err(|e| e.to_string())?;
+    app.pending_login.store(true, Ordering::SeqCst);
+    Ok(())
 }
 
 #[tauri::command]
@@ -293,7 +305,10 @@ fn start_monitor(app: Arc<App>) {
         };
 
         // Device rejected the requested format: retry once letting it choose.
-        if !status.success() && c.strict && !c.retried {
+        // Only when the master is still a stub — a real recording that died
+        // mid-way (e.g. disk full) must never be truncated by the retry.
+        let stub = std::fs::metadata(&c.output).map(|m| m.len() < 1024 * 1024).unwrap_or(true);
+        if !status.success() && c.strict && !c.retried && stub {
             c.retried = true;
             c.strict = false;
             if let Ok(ff) = app.ffmpeg() {
@@ -399,6 +414,13 @@ fn queue_segments(
             return Err(format!("Segment {} ends before it starts", i + 1));
         }
     }
+    let owner = {
+        let store = app.store.lock().unwrap();
+        let Some(p) = store.profile.clone() else {
+            return Err("Sign in first".into());
+        };
+        p.id
+    };
     let dir = app.store.lock().unwrap().captures_dir();
     let batch_id = Uuid::new_v4().simple().to_string();
     let now = std::time::SystemTime::now()
@@ -415,6 +437,7 @@ fn queue_segments(
                 id: id.clone(),
                 batch_id: batch_id.clone(),
                 album_name: album_name.clone(),
+                owner: owner.clone(),
                 album_id: None,
                 title: if seg.title.trim().is_empty() {
                     format!("Video {}", i + 1)
@@ -454,11 +477,16 @@ fn queue_segments(
 fn retry_job(id: String, app: State<'_, Arc<App>>) -> Result<(), String> {
     {
         let mut store = app.store.lock().unwrap();
+        // Retrying adopts the job into the currently signed-in account.
+        let owner = store.profile.as_ref().map(|p| p.id.clone());
         let Some(job) = store.jobs.iter_mut().find(|j| j.id == id) else {
             return Err("Job not found".into());
         };
         job.status = if job.encoded { JobStatus::Uploading } else { JobStatus::Queued };
         job.error = None;
+        if let Some(o) = owner {
+            job.owner = o;
+        }
         store.save_jobs().map_err(|e| e.to_string())?;
     }
     app.queue.notify_one();
@@ -476,6 +504,16 @@ async fn cancel_job(id: String, app: State<'_, Arc<App>>) -> Result<(), String> 
         };
         job.status = JobStatus::Cancelled;
         let snapshot = (job.video_id.clone(), job.file.clone());
+        // Free the master when no sibling still needs it for encoding.
+        let batch = job.batch_id.clone();
+        let master = job.master.clone();
+        let needed = store
+            .jobs
+            .iter()
+            .any(|j| j.batch_id == batch && !j.encoded && j.status != JobStatus::Cancelled);
+        if !needed {
+            let _ = std::fs::remove_file(master);
+        }
         let _ = store.save_jobs();
         snapshot
     };
@@ -536,6 +574,7 @@ async fn restore_session(app: Arc<App>) {
     match Api::new(&base, &token).me().await {
         Ok(me) => {
             let profile = Profile {
+                id: me["user"]["id"].as_str().unwrap_or_default().to_string(),
                 name: me["user"]["name"].as_str().unwrap_or("User").to_string(),
                 email: me["user"]["email"].as_str().map(String::from),
                 family_name: me["family"]["name"].as_str().unwrap_or("Family").to_string(),
@@ -585,6 +624,10 @@ fn handle_auth_url(app: &AppHandle, raw: &str) {
         return;
     };
     let state = state.inner().clone();
+    // Ignore deep links that didn't follow an explicit Sign in click.
+    if !state.pending_login.swap(false, Ordering::SeqCst) {
+        return;
+    }
     tauri::async_runtime::spawn(async move {
         if let Err(e) = finish_login(&state, &code).await {
             let _ = state.handle.emit("auth-error", e.to_string());
@@ -634,6 +677,7 @@ pub fn run() {
                 capture: Mutex::new(None),
                 ffmpeg: Mutex::new(ffmpeg::locate(&data_dir)),
                 ffmpeg_downloading: AtomicBool::new(false),
+                pending_login: AtomicBool::new(false),
                 queue: Notify::new(),
             });
             app.manage(state.clone());

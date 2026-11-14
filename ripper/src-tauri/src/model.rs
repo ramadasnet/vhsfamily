@@ -6,6 +6,8 @@ use std::path::PathBuf;
 #[derive(Serialize, Deserialize, Clone, Debug)]
 #[serde(rename_all = "camelCase")]
 pub struct Profile {
+    #[serde(default)]
+    pub id: String,
     pub name: String,
     pub email: Option<String>,
     pub family_name: String,
@@ -61,6 +63,10 @@ pub struct Job {
     /// Groups the segments of one ripping session into one album.
     pub batch_id: String,
     pub album_name: String,
+    /// User id the job was queued under; uploads only run for that account
+    /// (empty = created before owner stamping, treated as a wildcard).
+    #[serde(default)]
+    pub owner: String,
     /// Filled once the album row exists; siblings of the batch reuse it.
     pub album_id: Option<String>,
     pub title: String,

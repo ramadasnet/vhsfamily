@@ -229,9 +229,11 @@ pub fn capture_args(
         if strict_format {
             args.extend(["-video_size".into(), size.into(), "-framerate".into(), rate.into()]);
         }
+        // Args go straight to ffmpeg's argv (no shell): the device spec must
+        // not carry literal quotes.
         let input = match audio {
-            Some(a) if !a.is_empty() => format!("video=\"{video}\":audio=\"{a}\""),
-            _ => format!("video=\"{video}\""),
+            Some(a) if !a.is_empty() => format!("video={video}:audio={a}"),
+            _ => format!("video={video}"),
         };
         args.extend(["-i".into(), input]);
     }
