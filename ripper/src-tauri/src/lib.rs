@@ -485,7 +485,17 @@ fn retry_job(id: String, app: State<'_, Arc<App>>) -> Result<(), String> {
         job.status = if job.encoded { JobStatus::Uploading } else { JobStatus::Queued };
         job.error = None;
         if let Some(o) = owner {
-            job.owner = o;
+            if job.owner != o {
+                // Adopting a job queued under another account: its video,
+                // album and upload ids belong to the old family, so drop
+                // them and let the job re-initialize under the new one.
+                job.owner = o;
+                job.album_id = None;
+                job.video_id = None;
+                job.upload_id = None;
+                job.parts.clear();
+                job.bytes_done = 0;
+            }
         }
         store.save_jobs().map_err(|e| e.to_string())?;
     }
@@ -739,13 +749,11 @@ pub fn run() {
                         api.prevent_close();
                         let busy = {
                             let state = handle.state::<Arc<App>>();
-                            let active_jobs = state
-                                .store
-                                .lock()
-                                .unwrap()
-                                .jobs
-                                .iter()
-                                .any(|j| matches!(j.status, JobStatus::Queued | JobStatus::Encoding | JobStatus::Uploading));
+                            let s = state.store.lock().unwrap();
+                            // Only jobs this account can actually run keep
+                            // the app alive; foreign jobs wait for their owner.
+                            let me = s.profile.as_ref().map(|p| p.id.clone());
+                            let active_jobs = s.jobs.iter().any(|j| worker::is_runnable(j, me.as_ref()));
                             active_jobs || state.capture.lock().unwrap().is_some()
                         };
                         let win = handle.get_webview_window("main").unwrap();
