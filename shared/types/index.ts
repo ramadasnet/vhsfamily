@@ -31,6 +31,7 @@ export interface SessionUser {
   avatarUrl: string | null
   familyId: string
   role: FamilyRole
+  locale: string | null
 }
 
 export interface FamilyDTO {
