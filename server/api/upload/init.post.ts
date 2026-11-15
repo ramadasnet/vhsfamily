@@ -44,7 +44,7 @@ export default defineEventHandler(async (event): Promise<UploadInitResponse & { 
     })
   }
 
-  const usage = await familyUsage(family.id)
+  const usage = await familyUsage(family.id, family.plan)
   if (!canAddVideo(family.plan, usage.videos)) {
     throw createError({
       statusCode: 402,

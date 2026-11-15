@@ -1,34 +1,34 @@
 <script setup lang="ts">
-import type { GooglePhotosPickedItem, GooglePhotosSessionDTO, VideoDTO } from '~~/shared/types'
+import type {GooglePhotosPickedItem, GooglePhotosSessionDTO, VideoDTO} from "~~/shared/types"
 
 interface ProviderInfo {
-  id: string
-  label: string
-  connected: boolean
-  connectUrl: string
+    id: string
+    label: string
+    connected: boolean
+    connectUrl: string
 }
-type PickedItem = GooglePhotosPickedItem & { alreadyImported: boolean }
+type PickedItem = GooglePhotosPickedItem & {alreadyImported: boolean}
 
 const route = useRoute()
-const providerId = computed(() => String(route.params.provider).replace('-', '_'))
+const providerId = computed(() => String(route.params.provider).replace("-", "_"))
 
-const { data: providers, refresh: refreshProviders } = await useFetch<ProviderInfo[]>('/api/imports/providers', { default: () => [] })
-const provider = computed(() => providers.value.find(p => p.id === providerId.value) ?? null)
-if (!provider.value) throw createError({ statusCode: 404, statusMessage: 'Unknown import provider', fatal: true })
+const {data: providers, refresh: refreshProviders} = await useFetch<ProviderInfo[]>("/api/imports/providers", {default: () => []})
+const provider = computed(() => providers.value.find((p) => p.id === providerId.value) ?? null)
+if (!provider.value) throw createError({statusCode: 404, statusMessage: "Unknown import provider", fatal: true})
 
-useSeoMeta({ title: () => `Import from ${provider.value?.label ?? ''}` })
+useSeoMeta({title: () => `Import from ${provider.value?.label ?? ""}`})
 
-const { videosLeft, isPremium, refresh: refreshMe } = useMe()
+const {videosLeft, isPremium, refresh: refreshMe} = useMe()
 
-const step = ref<'connect' | 'pick' | 'select' | 'importing' | 'done'>(provider.value.connected ? 'pick' : 'connect')
+const step = ref<"connect" | "pick" | "select" | "importing" | "done">(provider.value.connected ? "pick" : "connect")
 const session = ref<GooglePhotosSessionDTO | null>(null)
 const items = ref<PickedItem[]>([])
 const selected = ref<Set<string>>(new Set())
-const target = ref<{ albumId?: string, newAlbum?: { name: string, description?: string } }>({})
-const error = ref<string | null>(route.query.error === 'denied' ? 'Access to Google Photos was not granted.' : null)
+const target = ref<{albumId?: string; newAlbum?: {name: string; description?: string}}>({})
+const error = ref<string | null>(route.query.error === "denied" ? "Access to Google Photos was not granted." : null)
 const busy = ref(false)
-const progress = ref<{ done: number, total: number, current: string | null, failures: string[] }>({ done: 0, total: 0, current: null, failures: [] })
-const result = ref<{ albumId: string | null, imported: VideoDTO[] }>({ albumId: null, imported: [] })
+const progress = ref<{done: number; total: number; current: string | null; failures: string[]}>({done: 0, total: 0, current: null, failures: []})
+const result = ref<{albumId: string | null; imported: VideoDTO[]}>({albumId: null, imported: []})
 
 let pollTimer: ReturnType<typeof setTimeout> | undefined
 let pickerWindow: Window | null = null
@@ -39,261 +39,248 @@ const overLimit = computed(() => !isPremium.value && videosLeft.value !== null &
 const canImport = computed(() => selectedCount.value > 0 && targetValid.value && !overLimit.value && !busy.value)
 
 async function openPicker() {
-  error.value = null
-  busy.value = true
-  try {
-    session.value = await $fetch<GooglePhotosSessionDTO>(`/api/imports/${providerId.value}/sessions`, { method: 'POST' })
-    // `/autoclose` closes the Google Photos tab once the user is done.
-    pickerWindow = window.open(`${session.value.pickerUri}/autoclose`, '_blank', 'noopener')
-    step.value = 'pick'
-    schedulePoll(session.value.pollIntervalMs)
-  } catch (e) {
-    if (isNotConnected(e)) {
-      step.value = 'connect'
-      await refreshProviders()
-    } else {
-      error.value = errorMessage(e)
+    error.value = null
+    busy.value = true
+    try {
+        session.value = await $fetch<GooglePhotosSessionDTO>(`/api/imports/${providerId.value}/sessions`, {method: "POST"})
+        // `/autoclose` closes the Google Photos tab once the user is done.
+        pickerWindow = window.open(`${session.value.pickerUri}/autoclose`, "_blank", "noopener")
+        step.value = "pick"
+        schedulePoll(session.value.pollIntervalMs)
+    } catch (e) {
+        if (isNotConnected(e)) {
+            step.value = "connect"
+            await refreshProviders()
+        } else {
+            error.value = errorMessage(e)
+        }
+    } finally {
+        busy.value = false
     }
-  } finally {
-    busy.value = false
-  }
 }
 
 function schedulePoll(ms: number) {
-  clearTimeout(pollTimer)
-  pollTimer = setTimeout(poll, ms)
+    clearTimeout(pollTimer)
+    pollTimer = setTimeout(poll, ms)
 }
 
 async function poll() {
-  if (!session.value) return
-  try {
-    const s = await $fetch<GooglePhotosSessionDTO>(`/api/imports/${providerId.value}/sessions/${session.value.id}`)
-    session.value = s
-    if (s.mediaItemsSet) {
-      await loadItems()
-      return
+    if (!session.value) return
+    try {
+        const s = await $fetch<GooglePhotosSessionDTO>(`/api/imports/${providerId.value}/sessions/${session.value.id}`)
+        session.value = s
+        if (s.mediaItemsSet) {
+            await loadItems()
+            return
+        }
+        schedulePoll(s.pollIntervalMs)
+    } catch (e) {
+        error.value = errorMessage(e)
     }
-    schedulePoll(s.pollIntervalMs)
-  } catch (e) {
-    error.value = errorMessage(e)
-  }
 }
 
 async function loadItems() {
-  if (!session.value) return
-  busy.value = true
-  try {
-    items.value = await $fetch<PickedItem[]>(`/api/imports/${providerId.value}/sessions/${session.value.id}/items`)
-    selected.value = new Set(items.value.filter(i => !i.alreadyImported).map(i => i.id))
-    step.value = 'select'
-    pickerWindow?.close()
-  } catch (e) {
-    error.value = errorMessage(e)
-  } finally {
-    busy.value = false
-  }
+    if (!session.value) return
+    busy.value = true
+    try {
+        items.value = await $fetch<PickedItem[]>(`/api/imports/${providerId.value}/sessions/${session.value.id}/items`)
+        selected.value = new Set(items.value.filter((i) => !i.alreadyImported).map((i) => i.id))
+        step.value = "select"
+        pickerWindow?.close()
+    } catch (e) {
+        error.value = errorMessage(e)
+    } finally {
+        busy.value = false
+    }
 }
 
 function toggle(id: string) {
-  const next = new Set(selected.value)
-  if (next.has(id)) next.delete(id)
-  else next.add(id)
-  selected.value = next
+    const next = new Set(selected.value)
+    if (next.has(id)) next.delete(id)
+    else next.add(id)
+    selected.value = next
 }
 function selectAll(on: boolean) {
-  selected.value = on ? new Set(items.value.filter(i => !i.alreadyImported).map(i => i.id)) : new Set()
+    selected.value = on ? new Set(items.value.filter((i) => !i.alreadyImported).map((i) => i.id)) : new Set()
 }
 
 async function startImport() {
-  const list = items.value.filter(i => selected.value.has(i.id))
-  if (!list.length) return
-  step.value = 'importing'
-  busy.value = true
-  error.value = null
-  progress.value = { done: 0, total: list.length, current: null, failures: [] }
-  result.value = { albumId: target.value.albumId ?? null, imported: [] }
+    const list = items.value.filter((i) => selected.value.has(i.id))
+    if (!list.length) return
+    step.value = "importing"
+    busy.value = true
+    error.value = null
+    progress.value = {done: 0, total: list.length, current: null, failures: []}
+    result.value = {albumId: target.value.albumId ?? null, imported: []}
 
-  for (const item of list) {
-    progress.value.current = item.filename
-    try {
-      const res = await $fetch<{ video: VideoDTO, skipped: boolean, albumId?: string }>(`/api/imports/${providerId.value}/import`, {
-        method: 'POST',
-        body: {
-          ref: item.ref,
-          title: titleFromFilename(item.filename),
-          albumId: result.value.albumId ?? target.value.albumId,
-          newAlbum: result.value.albumId ? undefined : target.value.newAlbum,
-        },
-      })
-      result.value.albumId = res.albumId ?? res.video.albumId
-      if (!res.skipped) result.value.imported.push(res.video)
-    } catch (e) {
-      progress.value.failures.push(`${item.filename}: ${errorMessage(e)}`)
-      if (isLimitError(e)) break
-    } finally {
-      progress.value.done++
+    for (const item of list) {
+        progress.value.current = item.filename
+        try {
+            const res = await $fetch<{video: VideoDTO; skipped: boolean; albumId?: string}>(`/api/imports/${providerId.value}/import`, {
+                method: "POST",
+                body: {
+                    ref: item.ref,
+                    title: titleFromFilename(item.filename),
+                    albumId: result.value.albumId ?? target.value.albumId,
+                    newAlbum: result.value.albumId ? undefined : target.value.newAlbum
+                }
+            })
+            result.value.albumId = res.albumId ?? res.video.albumId
+            if (!res.skipped) result.value.imported.push(res.video)
+        } catch (e) {
+            progress.value.failures.push(`${item.filename}: ${errorMessage(e)}`)
+            if (isLimitError(e)) break
+        } finally {
+            progress.value.done++
+        }
     }
-  }
 
-  progress.value.current = null
-  busy.value = false
-  step.value = 'done'
-  await refreshMe()
-  if (result.value.albumId && result.value.imported.length) {
-    $fetch(`/api/albums/${result.value.albumId}/cover`, { method: 'POST' }).catch(() => {})
-  }
+    progress.value.current = null
+    busy.value = false
+    step.value = "done"
+    await refreshMe()
+    if (result.value.albumId && result.value.imported.length) {
+        // `auto` limits the cover to the included allowance so credits are never spent silently.
+        $fetch(`/api/albums/${result.value.albumId}/cover`, {method: "POST", body: {auto: true}}).catch(() => {})
+    }
 }
 
 function reset() {
-  session.value = null
-  items.value = []
-  selected.value = new Set()
-  step.value = 'pick'
-  error.value = null
+    session.value = null
+    items.value = []
+    selected.value = new Set()
+    step.value = "pick"
+    error.value = null
 }
 
 function isNotConnected(e: unknown) {
-  return (e as { data?: { data?: { code?: string } } })?.data?.data?.code === 'not_connected'
+    return (e as {data?: {data?: {code?: string}}})?.data?.data?.code === "not_connected"
 }
 function isLimitError(e: unknown) {
-  const code = (e as { data?: { data?: { code?: string } } })?.data?.data?.code
-  return code === 'limit_videos' || code === 'limit_albums'
+    const code = (e as {data?: {data?: {code?: string}}})?.data?.data?.code
+    return code === "limit_videos" || code === "limit_albums"
 }
 
 onBeforeUnmount(() => clearTimeout(pollTimer))
 </script>
 
 <template>
-  <div class="mx-auto max-w-5xl px-4 pb-20 pt-8 md:px-8">
-    <div class="mb-6">
-      <h1 class="text-3xl font-black md:text-4xl">Import from {{ provider?.label }}</h1>
-      <p class="mt-1 text-sm text-muted">
-        Pick videos in {{ provider?.label }} and we'll copy them into your family library. Photos are skipped.
-      </p>
+    <div class="mx-auto max-w-5xl px-4 pb-20 pt-8 md:px-8">
+        <div class="mb-6">
+            <h1 class="text-3xl font-black md:text-4xl">Import from {{ provider?.label }}</h1>
+            <p class="mt-1 text-sm text-muted">Pick videos in {{ provider?.label }} and we'll copy them into your family library. Photos are skipped.</p>
+        </div>
+
+        <p v-if="error" class="mb-4 rounded-sm border border-red-400/40 bg-red-500/10 px-3 py-2 text-sm text-red-200">{{ error }}</p>
+
+        <!-- Step: connect -->
+        <section v-if="step === 'connect'" class="rounded-md border border-white/10 bg-surface-2 p-8 text-center">
+            <p class="text-lg font-semibold">Connect {{ provider?.label }}</p>
+            <p class="mx-auto mt-2 max-w-md text-sm text-white/60">You'll be asked to allow VHS Family to access <em>only the items you pick</em>. We never see the rest of your library.</p>
+            <a :href="provider?.connectUrl" class="mt-6 inline-block rounded-sm bg-white px-6 py-2.5 font-bold text-black transition hover:bg-white/80"> Connect {{ provider?.label }} </a>
+        </section>
+
+        <!-- Step: pick -->
+        <section v-else-if="step === 'pick'" class="rounded-md border border-white/10 bg-surface-2 p-8 text-center">
+            <template v-if="!session">
+                <p class="text-lg font-semibold">Choose videos in {{ provider?.label }}</p>
+                <p class="mx-auto mt-2 max-w-md text-sm text-white/60">A {{ provider?.label }} tab will open where you select the videos to import. Come back here when you're done.</p>
+                <button type="button" class="mt-6 rounded-sm bg-white px-6 py-2.5 font-bold text-black transition hover:bg-white/80 disabled:opacity-50" :disabled="busy" @click="openPicker">
+                    {{ busy ? "Opening…" : `Open ${provider?.label}` }}
+                </button>
+            </template>
+            <template v-else>
+                <span class="mx-auto block h-10 w-10 animate-spin rounded-full border-4 border-white/20 border-t-brand" />
+                <p class="mt-4 text-lg font-semibold">Waiting for your selection…</p>
+                <p class="mt-1 text-sm text-white/60">Finish picking in the {{ provider?.label }} tab. This page updates automatically.</p>
+                <div class="mt-5 flex justify-center gap-3 text-sm">
+                    <a :href="`${session.pickerUri}/autoclose`" target="_blank" rel="noopener" class="rounded-sm bg-white/10 px-4 py-2 font-semibold hover:bg-white/20">Re-open picker</a>
+                    <button type="button" class="rounded-sm px-4 py-2 font-semibold text-white/60 hover:text-white" @click="reset">Cancel</button>
+                </div>
+            </template>
+        </section>
+
+        <!-- Step: select -->
+        <div v-else-if="step === 'select'" class="grid gap-8 lg:grid-cols-[1fr_360px]">
+            <div>
+                <div class="mb-3 flex items-center justify-between text-sm">
+                    <p class="text-white/70">{{ items.length }} videos picked · {{ selectedCount }} selected</p>
+                    <div class="flex gap-3">
+                        <button type="button" class="font-semibold text-white/70 hover:text-white" @click="selectAll(true)">Select all</button>
+                        <button type="button" class="font-semibold text-white/70 hover:text-white" @click="selectAll(false)">None</button>
+                        <button type="button" class="font-semibold text-white/70 hover:text-white" @click="reset">Pick again</button>
+                    </div>
+                </div>
+                <div v-if="!items.length" class="rounded-md border border-dashed border-white/15 p-10 text-center text-white/60">
+                    No videos were selected (photos are not imported). <button type="button" class="text-white underline" @click="reset">Try again</button>.
+                </div>
+                <ul v-else class="grid grid-cols-2 gap-3 sm:grid-cols-3">
+                    <li v-for="item in items" :key="item.id">
+                        <button
+                            type="button"
+                            class="group relative block w-full overflow-hidden rounded-sm border-2 text-left transition"
+                            :class="[selected.has(item.id) ? 'border-brand' : 'border-transparent', item.alreadyImported ? 'opacity-50' : '']"
+                            :disabled="item.alreadyImported"
+                            @click="toggle(item.id)"
+                        >
+                            <div class="aspect-video bg-surface-3">
+                                <img v-if="item.thumbnailUrl" :src="item.thumbnailUrl" alt="" loading="lazy" class="h-full w-full object-cover" />
+                            </div>
+                            <div class="absolute inset-x-0 bottom-0 bg-gradient-to-t from-black/90 to-transparent p-2">
+                                <p class="truncate text-xs font-semibold">{{ titleFromFilename(item.filename) }}</p>
+                                <p class="text-[10px] text-white/60">{{ formatDate(item.createTime) }}<span v-if="item.alreadyImported"> · already imported</span></p>
+                            </div>
+                            <span class="absolute left-2 top-2 flex h-5 w-5 items-center justify-center rounded-full border-2 text-[10px] font-black" :class="selected.has(item.id) ? 'border-brand bg-brand text-white' : 'border-white/70 bg-black/40'">
+                                <svg v-if="selected.has(item.id)" class="h-3 w-3" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="4"><path d="M5 12l5 5L20 7" /></svg>
+                            </span>
+                        </button>
+                    </li>
+                </ul>
+            </div>
+
+            <aside class="space-y-4 lg:sticky lg:top-24 lg:self-start">
+                <div class="rounded-md border border-white/10 bg-surface-2 p-4">
+                    <h2 class="mb-3 text-sm font-bold uppercase tracking-wider text-white/60">Import into</h2>
+                    <AlbumPicker v-model="target" />
+                </div>
+                <div v-if="overLimit" class="rounded-sm border border-amber-400/40 bg-amber-400/10 p-3 text-sm text-amber-100">
+                    Only {{ videosLeft }} video slot{{ videosLeft === 1 ? "" : "s" }} remain on the Free plan. Deselect some or <NuxtLink to="/family#plan" class="font-semibold underline">go Premium</NuxtLink>.
+                </div>
+                <button type="button" class="w-full rounded-sm bg-brand py-3 font-bold transition hover:bg-brand-dark disabled:cursor-not-allowed disabled:opacity-40" :disabled="!canImport" @click="startImport">
+                    Import {{ selectedCount }} {{ selectedCount === 1 ? "video" : "videos" }}
+                </button>
+            </aside>
+        </div>
+
+        <!-- Step: importing / done -->
+        <section v-else class="rounded-md border border-white/10 bg-surface-2 p-8">
+            <div class="flex items-center gap-4">
+                <span v-if="step === 'importing'" class="h-10 w-10 shrink-0 animate-spin rounded-full border-4 border-white/20 border-t-brand" />
+                <svg v-else class="h-10 w-10 shrink-0 text-emerald-300" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+                    <circle cx="12" cy="12" r="9" />
+                    <path d="M8 12l3 3 5-6" />
+                </svg>
+                <div>
+                    <p class="text-lg font-semibold">
+                        <template v-if="step === 'importing'">Importing {{ progress.done + 1 }} of {{ progress.total }}…</template>
+                        <template v-else>Imported {{ result.imported.length }} {{ result.imported.length === 1 ? "video" : "videos" }}</template>
+                    </p>
+                    <p v-if="progress.current" class="truncate text-sm text-white/60">{{ progress.current }}</p>
+                    <p v-else-if="step === 'done' && result.imported.length" class="text-sm text-white/60">We're painting an AI cover for the album in the background.</p>
+                </div>
+            </div>
+            <div class="mt-4 h-1.5 w-full overflow-hidden rounded bg-white/10">
+                <div class="h-full bg-brand transition-all" :style="{width: `${progress.total ? Math.round((progress.done / progress.total) * 100) : 0}%`}" />
+            </div>
+            <ul v-if="progress.failures.length" class="mt-4 space-y-1 text-sm text-red-200">
+                <li v-for="(f, i) in progress.failures" :key="i">{{ f }}</li>
+            </ul>
+            <div v-if="step === 'done'" class="mt-6 flex flex-wrap gap-2">
+                <NuxtLink v-if="result.albumId" :to="`/albums/${result.albumId}`" class="rounded-sm bg-white px-4 py-2 text-sm font-bold text-black">Open album</NuxtLink>
+                <button type="button" class="rounded-sm bg-white/10 px-4 py-2 text-sm font-semibold hover:bg-white/20" @click="reset">Import more</button>
+            </div>
+        </section>
+
+        <p class="mt-8 text-xs text-white/40">More sources (Apple Photos, OneDrive…) are on the roadmap. Videos are copied at the high-quality version {{ provider?.label }} provides.</p>
     </div>
-
-    <p v-if="error" class="mb-4 rounded-sm border border-red-400/40 bg-red-500/10 px-3 py-2 text-sm text-red-200">{{ error }}</p>
-
-    <!-- Step: connect -->
-    <section v-if="step === 'connect'" class="rounded-md border border-white/10 bg-surface-2 p-8 text-center">
-      <p class="text-lg font-semibold">Connect {{ provider?.label }}</p>
-      <p class="mx-auto mt-2 max-w-md text-sm text-white/60">
-        You'll be asked to allow VHS Family to access <em>only the items you pick</em>. We never see the rest of your library.
-      </p>
-      <a :href="provider?.connectUrl" class="mt-6 inline-block rounded-sm bg-white px-6 py-2.5 font-bold text-black transition hover:bg-white/80">
-        Connect {{ provider?.label }}
-      </a>
-    </section>
-
-    <!-- Step: pick -->
-    <section v-else-if="step === 'pick'" class="rounded-md border border-white/10 bg-surface-2 p-8 text-center">
-      <template v-if="!session">
-        <p class="text-lg font-semibold">Choose videos in {{ provider?.label }}</p>
-        <p class="mx-auto mt-2 max-w-md text-sm text-white/60">
-          A {{ provider?.label }} tab will open where you select the videos to import. Come back here when you're done.
-        </p>
-        <button type="button" class="mt-6 rounded-sm bg-white px-6 py-2.5 font-bold text-black transition hover:bg-white/80 disabled:opacity-50" :disabled="busy" @click="openPicker">
-          {{ busy ? 'Opening…' : `Open ${provider?.label}` }}
-        </button>
-      </template>
-      <template v-else>
-        <span class="mx-auto block h-10 w-10 animate-spin rounded-full border-4 border-white/20 border-t-brand" />
-        <p class="mt-4 text-lg font-semibold">Waiting for your selection…</p>
-        <p class="mt-1 text-sm text-white/60">Finish picking in the {{ provider?.label }} tab. This page updates automatically.</p>
-        <div class="mt-5 flex justify-center gap-3 text-sm">
-          <a :href="`${session.pickerUri}/autoclose`" target="_blank" rel="noopener" class="rounded-sm bg-white/10 px-4 py-2 font-semibold hover:bg-white/20">Re-open picker</a>
-          <button type="button" class="rounded-sm px-4 py-2 font-semibold text-white/60 hover:text-white" @click="reset">Cancel</button>
-        </div>
-      </template>
-    </section>
-
-    <!-- Step: select -->
-    <div v-else-if="step === 'select'" class="grid gap-8 lg:grid-cols-[1fr_360px]">
-      <div>
-        <div class="mb-3 flex items-center justify-between text-sm">
-          <p class="text-white/70">{{ items.length }} videos picked · {{ selectedCount }} selected</p>
-          <div class="flex gap-3">
-            <button type="button" class="font-semibold text-white/70 hover:text-white" @click="selectAll(true)">Select all</button>
-            <button type="button" class="font-semibold text-white/70 hover:text-white" @click="selectAll(false)">None</button>
-            <button type="button" class="font-semibold text-white/70 hover:text-white" @click="reset">Pick again</button>
-          </div>
-        </div>
-        <div v-if="!items.length" class="rounded-md border border-dashed border-white/15 p-10 text-center text-white/60">
-          No videos were selected (photos are not imported). <button type="button" class="text-white underline" @click="reset">Try again</button>.
-        </div>
-        <ul v-else class="grid grid-cols-2 gap-3 sm:grid-cols-3">
-          <li v-for="item in items" :key="item.id">
-            <button
-              type="button"
-              class="group relative block w-full overflow-hidden rounded-sm border-2 text-left transition"
-              :class="[
-                selected.has(item.id) ? 'border-brand' : 'border-transparent',
-                item.alreadyImported ? 'opacity-50' : '',
-              ]"
-              :disabled="item.alreadyImported"
-              @click="toggle(item.id)"
-            >
-              <div class="aspect-video bg-surface-3">
-                <img v-if="item.thumbnailUrl" :src="item.thumbnailUrl" alt="" loading="lazy" class="h-full w-full object-cover">
-              </div>
-              <div class="absolute inset-x-0 bottom-0 bg-gradient-to-t from-black/90 to-transparent p-2">
-                <p class="truncate text-xs font-semibold">{{ titleFromFilename(item.filename) }}</p>
-                <p class="text-[10px] text-white/60">{{ formatDate(item.createTime) }}<span v-if="item.alreadyImported"> · already imported</span></p>
-              </div>
-              <span
-                class="absolute left-2 top-2 flex h-5 w-5 items-center justify-center rounded-full border-2 text-[10px] font-black"
-                :class="selected.has(item.id) ? 'border-brand bg-brand text-white' : 'border-white/70 bg-black/40'"
-              >
-                <svg v-if="selected.has(item.id)" class="h-3 w-3" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="4"><path d="M5 12l5 5L20 7" /></svg>
-              </span>
-            </button>
-          </li>
-        </ul>
-      </div>
-
-      <aside class="space-y-4 lg:sticky lg:top-24 lg:self-start">
-        <div class="rounded-md border border-white/10 bg-surface-2 p-4">
-          <h2 class="mb-3 text-sm font-bold uppercase tracking-wider text-white/60">Import into</h2>
-          <AlbumPicker v-model="target" />
-        </div>
-        <div v-if="overLimit" class="rounded-sm border border-amber-400/40 bg-amber-400/10 p-3 text-sm text-amber-100">
-          Only {{ videosLeft }} video slot{{ videosLeft === 1 ? '' : 's' }} remain on the Free plan. Deselect some or
-          <NuxtLink to="/family#plan" class="font-semibold underline">go Premium</NuxtLink>.
-        </div>
-        <button type="button" class="w-full rounded-sm bg-brand py-3 font-bold transition hover:bg-brand-dark disabled:cursor-not-allowed disabled:opacity-40" :disabled="!canImport" @click="startImport">
-          Import {{ selectedCount }} {{ selectedCount === 1 ? 'video' : 'videos' }}
-        </button>
-      </aside>
-    </div>
-
-    <!-- Step: importing / done -->
-    <section v-else class="rounded-md border border-white/10 bg-surface-2 p-8">
-      <div class="flex items-center gap-4">
-        <span v-if="step === 'importing'" class="h-10 w-10 shrink-0 animate-spin rounded-full border-4 border-white/20 border-t-brand" />
-        <svg v-else class="h-10 w-10 shrink-0 text-emerald-300" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="9" /><path d="M8 12l3 3 5-6" /></svg>
-        <div>
-          <p class="text-lg font-semibold">
-            <template v-if="step === 'importing'">Importing {{ progress.done + 1 }} of {{ progress.total }}…</template>
-            <template v-else>Imported {{ result.imported.length }} {{ result.imported.length === 1 ? 'video' : 'videos' }}</template>
-          </p>
-          <p v-if="progress.current" class="truncate text-sm text-white/60">{{ progress.current }}</p>
-          <p v-else-if="step === 'done' && result.imported.length" class="text-sm text-white/60">We're painting an AI cover for the album in the background.</p>
-        </div>
-      </div>
-      <div class="mt-4 h-1.5 w-full overflow-hidden rounded bg-white/10">
-        <div class="h-full bg-brand transition-all" :style="{ width: `${progress.total ? Math.round((progress.done / progress.total) * 100) : 0}%` }" />
-      </div>
-      <ul v-if="progress.failures.length" class="mt-4 space-y-1 text-sm text-red-200">
-        <li v-for="(f, i) in progress.failures" :key="i">{{ f }}</li>
-      </ul>
-      <div v-if="step === 'done'" class="mt-6 flex flex-wrap gap-2">
-        <NuxtLink v-if="result.albumId" :to="`/albums/${result.albumId}`" class="rounded-sm bg-white px-4 py-2 text-sm font-bold text-black">Open album</NuxtLink>
-        <button type="button" class="rounded-sm bg-white/10 px-4 py-2 text-sm font-semibold hover:bg-white/20" @click="reset">Import more</button>
-      </div>
-    </section>
-
-    <p class="mt-8 text-xs text-white/40">
-      More sources (Apple Photos, OneDrive…) are on the roadmap. Videos are copied at the high-quality version {{ provider?.label }} provides.
-    </p>
-  </div>
 </template>

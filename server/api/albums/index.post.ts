@@ -9,7 +9,7 @@ export default defineEventHandler(async (event) => {
   const { user, family } = await requireUser(event)
   const body = await readValidatedBody(event, schema.parse)
 
-  const usage = await familyUsage(family.id)
+  const usage = await familyUsage(family.id, family.plan)
   if (!canCreateAlbum(family.plan, usage.albums)) {
     throw createError({
       statusCode: 402,

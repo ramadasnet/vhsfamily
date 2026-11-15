@@ -47,7 +47,7 @@ export default defineEventHandler(async (event) => {
     .limit(1)
   if (dup) return { video: await getVideo(family.id, user.id, dup.id), skipped: true }
 
-  const usage = await familyUsage(family.id)
+  const usage = await familyUsage(family.id, family.plan)
   if (!canAddVideo(family.plan, usage.videos)) {
     throw createError({
       statusCode: 402,

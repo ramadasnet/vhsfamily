@@ -4,15 +4,15 @@ Netflix-style streaming for your own family videos. Nuxt 4 on Cloudflare Workers
 
 ## Stack
 
-| Concern | Choice |
-| --- | --- |
-| Runtime / tooling | Bun, TypeScript, Nuxt 4 (Nitro `cloudflare_module` preset) |
-| Database | Cloudflare D1 (SQLite) via `@nuxthub/core` + Drizzle ORM |
-| Video storage | Cloudflare R2 (multipart uploads, HTTP range streaming) |
-| Auth | `nuxt-auth-utils` – Google, Microsoft, X |
-| Imports | Google Photos Picker API (provider abstraction in `server/utils/imports/`) |
-| AI | OpenRouter – album cover images now, video stories later |
-| UI | Vue 3 + Tailwind CSS 4 |
+| Concern           | Choice                                                                     |
+| ----------------- | -------------------------------------------------------------------------- |
+| Runtime / tooling | Bun, TypeScript, Nuxt 4 (Nitro `cloudflare_module` preset)                 |
+| Database          | Cloudflare D1 (SQLite) via `@nuxthub/core` + Drizzle ORM                   |
+| Video storage     | Cloudflare R2 (multipart uploads, HTTP range streaming)                    |
+| Auth              | `nuxt-auth-utils` – Google, Microsoft, X                                   |
+| Imports           | Google Photos Picker API (provider abstraction in `server/utils/imports/`) |
+| AI                | OpenRouter – album cover images now, video stories later                   |
+| UI                | Vue 3 + Tailwind CSS 4                                                     |
 
 ## Local development
 
@@ -24,15 +24,43 @@ bun run dev
 
 Locally, D1 is emulated with a SQLite file in `.data/db/` and R2 with files under `.data/blob/`. Migrations run automatically on boot.
 
-Without OAuth credentials you can still sign in at `http://localhost:3003/auth/dev` (dev only). Add `?name=…&email=…` to create additional test users, e.g. to try the invite flow.
+Without OAuth credentials you can sign in as a dummy user by adding `?test=1` to an app URL, e.g. `http://localhost:3003/?test=1` (dev only). You can also use `http://localhost:3003/auth/dev` and add `?name=…&email=…` to create additional test users, e.g. to try the invite flow.
+
+### Cloudflare Tunnel
+
+`bun run dev` also starts a named Cloudflare Tunnel when configured, giving the dev server a stable HTTPS URL for testing OAuth callbacks and sharing links. One-time setup:
+
+```bash
+brew install cloudflared            # or your platform's package manager
+cloudflared tunnel login            # authorizes a zone in your Cloudflare account
+cloudflared tunnel create <name>
+cloudflared tunnel route dns <name> dev.<your-domain>
+```
+
+Then copy the credentials file the `create` command wrote to `~/.cloudflared/<TUNNEL-ID>.json` into `.cloudflared/credentials.json` (git-ignored) and set `NUXT_PUBLIC_SITE_URL` in `.env` to the tunnel hostname. `bun run dev` generates `.cloudflared/config.yml` automatically and starts both processes; if the site URL is `localhost` or the credentials are missing it runs the dev server alone (`bun run dev:local` always skips the tunnel).
 
 ## Configuring providers
 
 Everything is read from environment variables – see `.env.example` for the exact names and the redirect URIs to register:
 
 - **Google / Microsoft / X login** – `NUXT_OAUTH_<PROVIDER>_CLIENT_ID` / `_CLIENT_SECRET`.
-- **Google Photos import** – enable the *Google Photos Picker API* in the same Google Cloud project; optionally set separate `NUXT_GOOGLE_PHOTOS_*` credentials.
+- **Google Photos import** – enable the _Google Photos Picker API_ in the same Google Cloud project; optionally set separate `NUXT_GOOGLE_PHOTOS_*` credentials.
 - **AI covers** – `NUXT_OPENROUTER_API_KEY`, plus optional `NUXT_OPENROUTER_IMAGE_MODEL` / `NUXT_OPENROUTER_TEXT_MODEL`.
+
+### Secrets from Infisical
+
+Instead of putting every secret in `.env`, the dev processes can load them from Infisical when they start. Create a machine identity with Universal Auth and read access to the project environment, then set only `VHS_INFISICAL_CLIENT_ID`, `VHS_INFISICAL_CLIENT_SECRET` and `VHS_INFISICAL_PROJECT_ID` (plus `VHS_INFISICAL_ENVIRONMENT` if it is not `prod`) in `.env`. Store the other variables in Infisical with the same names.
+
+| Variable                      | Purpose                                                                                         | Default                                        |
+| ----------------------------- | ----------------------------------------------------------------------------------------------- | ---------------------------------------------- |
+| `VHS_INFISICAL_CLIENT_ID`     | Infisical Universal Auth client ID; when set, startup loads the other variables from Infisical. | Unset; Infisical is not used                   |
+| `VHS_INFISICAL_CLIENT_SECRET` | Infisical Universal Auth client secret.                                                         | Unset; required with `VHS_INFISICAL_CLIENT_ID` |
+| `VHS_INFISICAL_PROJECT_ID`    | Infisical project ID.                                                                           | Unset; required with `VHS_INFISICAL_CLIENT_ID` |
+| `VHS_INFISICAL_ENVIRONMENT`   | Infisical environment slug.                                                                     | `prod`                                         |
+| `VHS_INFISICAL_SECRET_PATH`   | Infisical folder path that holds the secrets.                                                   | `/`                                            |
+| `VHS_INFISICAL_SITE_URL`      | Infisical instance URL, for the EU cloud or a self-hosted instance.                             | `https://app.infisical.com`                    |
+
+`bun run dev` and `bun run dev:local` preload `server/preload.ts`, which fills the environment before Nuxt reads it. Builds, typechecks and deploys do not contact Infisical. Variables that already have a value in the environment are kept, so values in `.env` win over Infisical. If Infisical cannot be reached, the process exits on startup. Secrets are never written to disk; rotate a secret in Infisical and restart the dev server to apply it. Production on Cloudflare Workers has no preload step – set secrets there with `wrangler secret put` as described below.
 
 ## Deploying to Cloudflare
 
@@ -60,16 +88,29 @@ server/api/          REST endpoints (albums, videos, upload, imports, family, in
 server/routes/       OAuth callbacks (/auth/*) and authenticated media streaming (/media/*)
 server/db/schema.ts  Drizzle schema (families, users, oauth_accounts, family_invites,
                      albums, videos, watch_progress, ai_jobs)
-server/utils/        auth, media streaming, imports/, ai/, billing stub, DTO mappers
+server/utils/        auth, media streaming, imports/, ai/, billing + Creem client, DTO mappers
+server/tasks/        Scheduled Nitro tasks (daily storage usage report)
 shared/              Types and helpers shared by client and server (plan limits, formatting)
 ```
 
 ## Plans
 
-Limits live in `shared/utils/plans.ts`. Free: 3 albums / 20 videos / 2 GB per file. Premium: unlimited. Plan switching goes through `server/utils/billing.ts`, which is a stub until a payment provider is chosen; in development the plan can be toggled instantly from the Family page.
+Limits live in `shared/utils/plans.ts`. Free: 3 albums / 20 videos / 2 GB per file and 2 lifetime AI creations (extra creations can be bought as AI credits). Premium: unlimited albums and videos, 10 GB per file, 100 GB of included storage (overage is metered, never blocked) and 2 AI creations per UTC month (extras are metered against the credit wallet). Plan state and the AI gate live in `server/utils/billing.ts`; in development the plan can be toggled instantly from the Family page.
+
+## Billing (Creem)
+
+Billing is handled by Creem (https://creem.io), no SDK: `server/utils/creem.ts` calls the REST API with `$fetch`, webhooks arrive at `POST /api/webhooks/creem` (HMAC-SHA256 signature in `creem-signature`). Dashboard setup:
+
+- **Premium product** – recurring subscription with two prepaid usage prices (`target_account: shared`):
+  - _Storage meter_: event `storage_used`, aggregation `average` over property `gb`, unit GB, `free_allowance` 100. The `billing:storage` Nitro task (daily cron `0 2 * * *`, registered in `nuxt.config.ts` via `scheduledTasks` + the wrangler `triggers.crons`) sends one `gb` snapshot per family per UTC day.
+  - _AI meter_: event `ai_creation`, aggregation `count`, `free_allowance` 2 (the included creations per UTC month).
+- **AI credits product** – one-time top-up with a `customerCredits` feature crediting the `default` bucket (`NUXT_CREEM_CREDITS_ACCOUNT`). Free families spend these credits on extra AI creations; Premium metered usage is settled from the same prepaid wallet.
+- `NUXT_CREEM_AI_CREDIT_PRICE` must equal the AI usage price's `unit_price` (minor units per creation) so the app can soft-block when the wallet can't cover an extra creation.
+- Webhook: `<site>/api/webhooks/creem`, events `checkout.completed` + all `subscription.*`.
+
+All variables are `NUXT_CREEM_*` – see `.env.example`. Without `NUXT_CREEM_API_KEY` billing is disabled: upgrades return 501 and usage reporting is skipped.
 
 ## Roadmap hooks
 
 - **More import providers** – implement `MediaImportProvider` (`server/utils/imports/types.ts`) and register it in `server/utils/imports/index.ts`.
 - **AI video stories** – `POST /api/albums/:id/story` and `requestAlbumStory()` in `server/utils/ai/album-cover.ts` are wired up and return 501 today; `ai_jobs` already has a `kind = 'album_story'`.
-- **Billing** – implement `BillingProvider` in `server/utils/billing.ts`.
