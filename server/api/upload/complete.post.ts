@@ -13,6 +13,10 @@ export default defineEventHandler(async (event) => {
   const body = await readValidatedBody(event, schema.parse)
 
   const video = await requireVideoRow(family.id, body.videoId)
+  if (video.status === 'ready') {
+    // Completion already landed — the client only lost the response.
+    return getVideo(family.id, user.id, video.id)
+  }
   if (video.status !== 'uploading' || !video.uploadId) {
     throw createError({ statusCode: 409, statusMessage: 'This upload is no longer active' })
   }

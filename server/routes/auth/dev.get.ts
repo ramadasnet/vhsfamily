@@ -19,5 +19,5 @@ export default defineEventHandler(async (event) => {
     name,
     avatarUrl: null,
   })
-  return sendRedirect(event, '/browse')
+  return sendRedirect(event, postSignInRedirect(event))
 })

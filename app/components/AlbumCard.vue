@@ -35,12 +35,12 @@ defineProps<{
       <div class="absolute inset-0 bg-gradient-to-t from-black/90 via-black/20 to-transparent" />
 
       <div v-if="album.coverStatus === 'generating'" class="absolute right-2 top-2 flex items-center gap-1.5 rounded-sm bg-black/70 px-2 py-1 text-[11px] font-semibold">
-        <span class="h-2 w-2 animate-pulse rounded-full bg-brand" /> Painting cover…
+        <span class="h-2 w-2 animate-pulse rounded-full bg-brand" /> {{ $t('browse.paintingCover') }}
       </div>
 
       <div class="absolute inset-x-0 bottom-0 p-3">
         <h3 class="truncate text-base font-bold drop-shadow md:text-lg">{{ album.name }}</h3>
-        <p class="text-xs text-white/70">{{ album.videoCount }} {{ album.videoCount === 1 ? 'video' : 'videos' }}</p>
+        <p class="text-xs text-white/70">{{ $t('browse.videosCount', { count: album.videoCount }) }}</p>
       </div>
     </div>
   </NuxtLink>

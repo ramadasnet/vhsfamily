@@ -21,12 +21,13 @@ watch(() => route.fullPath, () => {
   mobileOpen.value = false
 })
 
-const links = [
-  { to: '/browse', label: 'Home' },
-  { to: '/albums', label: 'Albums' },
-  { to: '/upload', label: 'Upload' },
-  { to: '/import/google-photos', label: 'Import' },
-]
+const { t } = useI18n()
+const links = computed(() => [
+  { to: '/browse', label: t('nav.home') },
+  { to: '/albums', label: t('nav.albums') },
+  { to: '/upload', label: t('nav.upload') },
+  { to: '/import/google-photos', label: t('nav.import') },
+])
 
 async function logout() {
   await clear()
@@ -64,11 +65,13 @@ const initials = computed(() => (user.value?.name || '?').split(/\s+/).map(p => 
           to="/family#plan"
           class="hidden rounded-sm border border-white/30 px-2.5 py-1 text-xs font-semibold text-white/80 transition hover:border-white hover:text-white sm:inline-block"
         >
-          Go Premium
+          {{ $t('common.goPremium') }}
         </NuxtLink>
         <span v-else class="hidden rounded-sm bg-amber-400/90 px-2 py-0.5 text-[11px] font-black uppercase tracking-wide text-black sm:inline-block">
-          Premium
+          {{ $t('nav.premium') }}
         </span>
+
+        <LanguageSelect />
 
         <div class="relative">
           <button
@@ -102,16 +105,16 @@ const initials = computed(() => (user.value?.name || '?').split(/\s+/).map(p => 
                 <p class="truncate font-semibold">{{ user?.name }}</p>
                 <p class="truncate text-xs text-muted">{{ family?.name }}</p>
               </div>
-              <NuxtLink to="/family" class="block px-4 py-2 text-white/80 hover:bg-white/10 hover:text-white" role="menuitem">Manage family</NuxtLink>
-              <NuxtLink to="/family#plan" class="block px-4 py-2 text-white/80 hover:bg-white/10 hover:text-white" role="menuitem">Plan &amp; billing</NuxtLink>
+              <NuxtLink to="/family" class="block px-4 py-2 text-white/80 hover:bg-white/10 hover:text-white" role="menuitem">{{ $t('nav.manageFamily') }}</NuxtLink>
+              <NuxtLink to="/family#plan" class="block px-4 py-2 text-white/80 hover:bg-white/10 hover:text-white" role="menuitem">{{ $t('nav.planBilling') }}</NuxtLink>
               <button type="button" class="block w-full px-4 py-2 text-left text-white/80 hover:bg-white/10 hover:text-white" role="menuitem" @click="logout">
-                Sign out
+                {{ $t('nav.signOut') }}
               </button>
             </div>
           </Transition>
         </div>
 
-        <button type="button" class="md:hidden" aria-label="Menu" @click="mobileOpen = !mobileOpen">
+        <button type="button" class="md:hidden" :aria-label="$t('nav.menu')" @click="mobileOpen = !mobileOpen">
           <svg class="h-6 w-6" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M4 7h16M4 12h16M4 17h16" /></svg>
         </button>
       </div>

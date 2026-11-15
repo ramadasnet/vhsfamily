@@ -1,7 +1,8 @@
 <script setup lang="ts">
 import type { HomeFeed } from '~~/shared/types'
 
-useSeoMeta({ title: 'Home' })
+const { t } = useI18n()
+useSeoMeta({ title: () => t('browse.title') })
 
 const { data: feed, pending, refresh } = await useFetch<HomeFeed>('/api/home')
 const { family } = useMe()
@@ -12,10 +13,10 @@ const emptyAlbums = computed(() => feed.value?.albums.filter(a => a.videos.lengt
 
 onMounted(() => {
   // Pick up covers that finished generating while we were away.
-  const t = setInterval(() => {
+  const timer = setInterval(() => {
     if (feed.value?.albums.some(a => a.coverStatus === 'generating')) refresh()
   }, 8000)
-  onBeforeUnmount(() => clearInterval(t))
+  onBeforeUnmount(() => clearInterval(timer))
 })
 </script>
 
@@ -25,22 +26,22 @@ onMounted(() => {
       <HeroBanner v-if="feed.featured" :video="feed.featured" />
 
       <div class="relative z-10" :class="feed.featured ? '-mt-24' : 'pt-6'">
-        <MediaRow v-if="feed.continueWatching.length" title="Continue watching">
+        <MediaRow v-if="feed.continueWatching.length" :title="$t('browse.continueWatching')">
           <VideoCard v-for="v in feed.continueWatching" :key="v.id" :video="v" show-album />
         </MediaRow>
 
-        <MediaRow title="Albums" to="/albums">
+        <MediaRow :title="$t('browse.albums')" to="/albums">
           <AlbumCard v-for="a in feed.albums" :key="a.id" :album="a" :videos="a.videos" />
           <NuxtLink
             to="/upload"
             class="flex w-[60vw] shrink-0 snap-start items-center justify-center rounded-sm border-2 border-dashed border-white/20 text-sm font-semibold text-white/60 transition hover:border-white/60 hover:text-white sm:w-[40vw] md:w-[30vw] lg:w-[23vw] xl:w-[19vw]"
             style="aspect-ratio: 16/9"
           >
-            + New album
+            {{ $t('browse.newAlbum') }}
           </NuxtLink>
         </MediaRow>
 
-        <MediaRow title="Recently added">
+        <MediaRow :title="$t('browse.recentlyAdded')">
           <VideoCard v-for="v in feed.recentlyAdded" :key="v.id" :video="v" show-album />
         </MediaRow>
 
@@ -54,7 +55,7 @@ onMounted(() => {
           <VideoCard v-for="v in a.videos" :key="v.id" :video="v" />
         </MediaRow>
 
-        <MediaRow v-if="emptyAlbums.length" title="Waiting for their first video" subtitle="Empty albums">
+        <MediaRow v-if="emptyAlbums.length" :title="$t('browse.waitingFirst')" :subtitle="$t('browse.emptyAlbums')">
           <AlbumCard v-for="a in emptyAlbums" :key="a.id" :album="a" />
         </MediaRow>
       </div>
@@ -64,14 +65,14 @@ onMounted(() => {
       <div class="mb-6 flex h-20 w-20 items-center justify-center rounded-full bg-brand/20 text-brand">
         <svg class="h-10 w-10" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><rect x="3" y="6" width="14" height="12" rx="2" /><path d="M17 10l4-2v8l-4-2z" /></svg>
       </div>
-      <h1 class="text-3xl font-black md:text-4xl">Welcome to {{ family?.name ?? 'your family' }}</h1>
+      <h1 class="text-3xl font-black md:text-4xl">{{ $t('browse.welcome', { family: family?.name ?? $t('browse.welcomeFallback') }) }}</h1>
       <p class="mt-3 text-white/70">
-        Your library is empty. Upload your first video or import from Google Photos and we'll turn it into a movie night.
+        {{ $t('browse.emptyText') }}
       </p>
       <div class="mt-8 flex flex-wrap justify-center gap-3">
-        <NuxtLink to="/upload" class="rounded-sm bg-white px-6 py-2.5 font-bold text-black transition hover:bg-white/80">Upload videos</NuxtLink>
-        <NuxtLink to="/import/google-photos" class="rounded-sm bg-white/20 px-6 py-2.5 font-semibold transition hover:bg-white/30">Import from Google Photos</NuxtLink>
-        <NuxtLink to="/family" class="rounded-sm border border-white/30 px-6 py-2.5 font-semibold transition hover:border-white">Invite family</NuxtLink>
+        <NuxtLink to="/upload" class="rounded-sm bg-white px-6 py-2.5 font-bold text-black transition hover:bg-white/80">{{ $t('browse.uploadVideos') }}</NuxtLink>
+        <NuxtLink to="/import/google-photos" class="rounded-sm bg-white/20 px-6 py-2.5 font-semibold transition hover:bg-white/30">{{ $t('browse.importPhotos') }}</NuxtLink>
+        <NuxtLink to="/family" class="rounded-sm border border-white/30 px-6 py-2.5 font-semibold transition hover:border-white">{{ $t('browse.inviteFamily') }}</NuxtLink>
       </div>
     </div>
 

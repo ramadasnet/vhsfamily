@@ -46,6 +46,8 @@ export const users = sqliteTable(
       .references(() => families.id, { onDelete: 'cascade' }),
     /** 'owner' can manage the family (rename, invite, remove members, billing). */
     role: text({ enum: ['owner', 'member'] }).notNull().default('member'),
+    /** Preferred UI language (see shared/i18n `locales`); null means "no saved preference". */
+    locale: text(),
     createdAt: timestamp(),
     lastLoginAt: timestamp(),
   },
@@ -220,6 +222,15 @@ export const aiJobs = sqliteTable(
   },
   t => [index('ai_jobs_album_idx').on(t.albumId)],
 )
+
+/** Desktop-app login codes already exchanged for a bearer token (single-use). */
+export const redeemedAppCodes = sqliteTable('redeemed_app_codes', {
+  /** The sealed code itself — encrypted/signed, safe to store. */
+  code: text().primaryKey(),
+  /** When the sealed code would have expired; rows past this can be purged. */
+  expiresAt: integer({ mode: 'timestamp_ms' }).notNull(),
+  createdAt: timestamp(),
+})
 
 export type Family = typeof families.$inferSelect
 export type User = typeof users.$inferSelect

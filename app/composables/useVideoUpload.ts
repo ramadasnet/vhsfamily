@@ -264,10 +264,10 @@ function putPartWithProgress(videoId: string, partNumber: number, chunk: Blob, o
         try {
           resolve(JSON.parse(xhr.responseText) as UploadedPart)
         } catch {
-          reject(new Error('Invalid server response'))
+          reject(new Error(useNuxtApp().$t('upload.invalidResponse')))
         }
       } else {
-        let message = `Upload failed (${xhr.status})`
+        let message = useNuxtApp().$t('upload.failed', { status: xhr.status })
         try {
           message = JSON.parse(xhr.responseText).message || JSON.parse(xhr.responseText).statusMessage || message
         } catch {
@@ -276,7 +276,7 @@ function putPartWithProgress(videoId: string, partNumber: number, chunk: Blob, o
         reject(new Error(message))
       }
     }
-    xhr.onerror = () => reject(new Error('Network error during upload'))
+    xhr.onerror = () => reject(new Error(useNuxtApp().$t('upload.networkError')))
     xhr.send(chunk)
   })
 }
@@ -299,7 +299,7 @@ function guessMime(name: string): string {
 export function errorMessage(err: unknown): string {
   if (typeof err === 'object' && err !== null) {
     const e = err as { data?: { statusMessage?: string, message?: string }, statusMessage?: string, message?: string }
-    return e.data?.statusMessage || e.data?.message || e.statusMessage || e.message || 'Something went wrong'
+    return e.data?.statusMessage || e.data?.message || e.statusMessage || e.message || useNuxtApp().$t('common.error')
   }
   return String(err)
 }
