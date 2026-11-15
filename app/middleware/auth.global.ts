@@ -4,17 +4,21 @@
  * are sent straight to the browse screen.
  */
 export default defineNuxtRouteMiddleware((to) => {
-  const { loggedIn } = useUserSession()
-  const isPublic = to.meta.auth === false
+    const {loggedIn} = useUserSession()
+    const isPublic = to.meta.auth === false
 
-  if (isPublic) {
-    if (loggedIn.value && (to.path === '/' || to.path === '/login')) {
-      return navigateTo('/browse')
+    if (import.meta.dev && !loggedIn.value && to.query.test === "1") {
+        return navigateTo("/auth/dev", {external: true})
     }
-    return
-  }
 
-  if (!loggedIn.value) {
-    return navigateTo({ path: '/login', query: to.fullPath !== '/browse' ? { redirect: to.fullPath } : {} })
-  }
+    if (isPublic) {
+        if (loggedIn.value && (to.path === "/" || to.path === "/login")) {
+            return navigateTo("/browse")
+        }
+        return
+    }
+
+    if (!loggedIn.value) {
+        return navigateTo({path: "/login", query: to.fullPath !== "/browse" ? {redirect: to.fullPath} : {}})
+    }
 })

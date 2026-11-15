@@ -21,6 +21,7 @@ logs
 # Cloudflare
 .wrangler
 wrangler.json
+.cloudflared
 
 # OS / IDE
 .DS_Store
