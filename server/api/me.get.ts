@@ -4,7 +4,7 @@ import type { MeResponse } from '~~/shared/types'
 export default defineEventHandler(async (event): Promise<MeResponse> => {
   const { user, family } = await requireUser(event)
   const [usage, accounts] = await Promise.all([
-    familyUsage(family.id),
+    familyUsage(family.id, family.plan),
     db
       .select({ provider: tables.oauthAccounts.provider })
       .from(tables.oauthAccounts)
