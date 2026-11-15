@@ -66,33 +66,50 @@ export async function reserveAiCreation(family: Family, jobId: string, opts: {in
     return {kind: "debited", ...debit}
 }
 
+/** Retries a Creem call a few times to ride out transient failures. */
+async function retryCreem<T>(label: string, fn: () => Promise<T>, attempts = 3): Promise<T> {
+    let lastErr: unknown
+    for (let i = 0; i < attempts; i++) {
+        try {
+            return await fn()
+        } catch (err) {
+            lastErr = err
+            if (i < attempts - 1) await new Promise((resolve) => setTimeout(resolve, 250 * (i + 1)))
+        }
+    }
+    throw lastErr
+}
+
 /**
  * Reports a successful creation to Creem's AI meter. Only Premium usage is
  * metered (Creem's free_allowance covers the 2 included creations); Free
  * creations are billed via wallet debits in `reserveAiCreation` instead.
+ * Retries transient failures; a final failure is logged (event_id is idempotent).
  */
 export async function settleAiCreation(family: Family, jobId: string): Promise<void> {
     if (family.plan !== "premium" || !family.billingCustomerId || !creemEnabled()) return
     try {
-        await ingestUsageEvents([
-            {
-                name: useRuntimeConfig().creem.aiEventName,
-                customer_id: family.billingCustomerId,
-                event_id: `ai:${jobId}`,
-                timestamp: now().toISOString(),
-                properties: {kind: "album_cover"}
-            }
-        ])
+        await retryCreem(`report AI usage for job ${jobId}`, () =>
+            ingestUsageEvents([
+                {
+                    name: useRuntimeConfig().creem.aiEventName,
+                    customer_id: family.billingCustomerId,
+                    event_id: `ai:${jobId}`,
+                    timestamp: now().toISOString(),
+                    properties: {kind: "album_cover"}
+                }
+            ])
+        )
     } catch (err) {
         console.error(`[billing] failed to report AI usage for job ${jobId}`, err)
     }
 }
 
-/** Reverses a wallet debit when the generation it paid for failed. */
+/** Reverses a wallet debit when the generation it paid for failed. Retries transient failures. */
 export async function releaseAiCreation(charge: AiCharge | null): Promise<void> {
     if (charge?.kind !== "debited") return
     try {
-        await reverseCredits(charge.accountId, charge.transactionId)
+        await retryCreem(`reverse credit debit ${charge.transactionId}`, () => reverseCredits(charge.accountId, charge.transactionId))
     } catch (err) {
         console.error(`[billing] failed to reverse credit debit ${charge.transactionId}`, err)
     }
