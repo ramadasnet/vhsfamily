@@ -1,0 +1,151 @@
+@preconcurrency import AVFoundation
+@preconcurrency import Photos
+import Vision
+import CoreImage
+import ImageIO
+
+struct MovieMoment: Sendable, Identifiable {
+    let id: UUID
+    let image: URL
+    let video: URL?
+    let start: Double
+    let duration: Double
+    let date: Date?
+    let latitude: Double?
+    let longitude: Double?
+    let portrait: Bool
+    let focus: CGPoint
+    let score: Float
+    let labels: [String]
+}
+
+enum MovieAnalysis {
+    private struct Assessment {
+        let score: Float
+        let utility: Bool
+        let print: FeaturePrintObservation?
+        let focus: CGPoint
+        let labels: [String]
+    }
+
+    private static func assess(_ image: CGImage) async throws -> Assessment {
+        try Task.checkCancellation()
+        // Vision may not provide every model on a simulator; keep usable media.
+        let aesthetics = try? await CalculateImageAestheticsScoresRequest().perform(on: image)
+        let feature = try? await GenerateImageFeaturePrintRequest().perform(on: image)
+        let faces = try? await DetectFaceRectanglesRequest().perform(on: image)
+        let labels = try? await ClassifyImageRequest().perform(on: image)
+        let rect = faces?.max(by: { $0.boundingBox.width * $0.boundingBox.height < $1.boundingBox.width * $1.boundingBox.height })?.boundingBox
+        let focus = rect.map { CGPoint(x: $0.origin.x + $0.width / 2, y: $0.origin.y + $0.height / 2) } ?? CGPoint(x: 0.5, y: 0.5)
+        return Assessment(score: aesthetics?.overallScore ?? 0, utility: aesthetics?.isUtility ?? false, print: feature, focus: focus, labels: Array((labels ?? []).filter { $0.confidence > 0.15 }.prefix(4).map(\.identifier)))
+    }
+
+    static func run(identifiers: [String], folder: URL, target: Double, mood: MovieMood = .warm, progress: @escaping @Sendable (Double) async -> Void) async throws -> [MovieMoment] {
+        guard !identifiers.isEmpty else { throw APIError.server(String(localized: "Choose a few memories first.")) }
+        var candidates: [(MovieMoment, FeaturePrintObservation?)] = []
+        let context = CIContext()
+        for (index, identifier) in identifiers.enumerated() {
+            try Task.checkCancellation()
+            guard let asset = PHAsset.fetchAssets(withLocalIdentifiers: [identifier], options: nil).firstObject else {
+                throw APIError.server(String(localized: "Some memories are unavailable. Check Photos access and try again."))
+            }
+            let directory = folder.appendingPathComponent(String(index))
+            try FileManager.default.createDirectory(at: directory, withIntermediateDirectories: true)
+            let isVideo = asset.mediaType == .video
+            if asset.mediaSubtypes.contains(.photoScreenshot) { await progress(Double(index + 1) / Double(identifiers.count)); continue }
+            let original: URL
+            if isVideo {
+                original = try await UploadPreparation.export(assetID: identifier, folder: directory).0
+            } else {
+                guard let resource = PHAssetResource.assetResources(for: asset).first(where: { $0.type == .photo || $0.type == .fullSizePhoto }) else { continue }
+                original = directory.appendingPathComponent("original")
+                let options = PHAssetResourceRequestOptions()
+                options.isNetworkAccessAllowed = true
+                try await withCheckedThrowingContinuation { (continuation: CheckedContinuation<Void, Error>) in
+                    PHAssetResourceManager.default().writeData(for: resource, toFile: original, options: options) { error in
+                        if let error { continuation.resume(throwing: error) } else { continuation.resume() }
+                    }
+                }
+            }
+            var samples: [(Double, Assessment)] = []
+            if isVideo {
+                let source = AVURLAsset(url: original)
+                let duration = try await source.load(.duration).seconds
+                guard duration.isFinite, duration > 0 else { continue }
+                let generator = AVAssetImageGenerator(asset: source)
+                generator.appliesPreferredTrackTransform = true
+                generator.maximumSize = CGSize(width: 1280, height: 1280)
+                for second in stride(from: 0.0, to: duration, by: 1) {
+                    try Task.checkCancellation()
+                    let frame = try await generator.image(at: CMTime(seconds: second, preferredTimescale: 600)).image
+                    samples.append((second, try await assess(frame)))
+                    await progress((Double(index) + min(0.95, (second + 1) / duration)) / Double(identifiers.count))
+                }
+                let window = min(5, duration)
+                var windows: [(Double, Assessment)] = []
+                let ranked = samples.sorted { a, b in
+                    func average(_ start: Double) -> Float {
+                        let values = samples.filter { $0.0 >= start && $0.0 < start + window }
+                        return values.reduce(0) { $0 + $1.1.score } / Float(max(1, values.count))
+                    }
+                    return average(min(a.0, duration - window)) > average(min(b.0, duration - window))
+                }
+                let limit = max(1, min(12, Int(ceil(target / 4))))
+                for sample in ranked where windows.count < limit {
+                    let start = max(0, min(sample.0, duration - window))
+                    if !windows.contains(where: { abs($0.0 - start) < window }) {
+                        windows.append((start, sample.1))
+                    }
+                }
+                samples = windows
+                for (number, sample) in samples.enumerated() {
+                    let frame = try await generator.image(at: CMTime(seconds: sample.0, preferredTimescale: 600)).image
+                    let imageURL = directory.appendingPathComponent("frame-\(number).jpg")
+                    try write(frame, to: imageURL)
+                    candidates.append((moment(asset, image: imageURL, video: original, start: sample.0, duration: window, frame: frame, assessment: sample.1), nil))
+                }
+            } else if let image = CIImage(contentsOf: original, options: [.applyOrientationProperty: true]) {
+                let scale = min(1, 2200 / max(image.extent.width, image.extent.height))
+                let resized = image.transformed(by: .init(scaleX: scale, y: scale))
+                if let frame = context.createCGImage(resized, from: resized.extent) {
+                    let assessment = try await assess(frame)
+                    if !assessment.utility {
+                        let imageURL = directory.appendingPathComponent("photo.jpg")
+                        try write(frame, to: imageURL)
+                        candidates.append((moment(asset, image: imageURL, video: nil, start: 0, duration: 0, frame: frame, assessment: assessment), assessment.print))
+                    }
+                }
+            }
+            await progress(Double(index + 1) / Double(identifiers.count))
+        }
+        var chosen: [(MovieMoment, FeaturePrintObservation?)] = []
+        for candidate in candidates.sorted(by: { $0.0.score > $1.0.score }) {
+            try Task.checkCancellation()
+            if let print = candidate.1, chosen.contains(where: { other in
+                guard let feature = other.1 else { return false }
+                return (try? print.distance(to: feature)) .map { $0 < 0.35 } ?? false
+            }) { continue }
+            chosen.append(candidate)
+        }
+        let pace = mood == .upbeat ? 2.5 : (mood == .calm ? 5 : 3.5)
+        let maximum = max(1, Int(target / pace))
+        var selected = chosen.prefix(maximum).map(\.0)
+        if !selected.contains(where: { $0.video != nil }), let video = chosen.first(where: { $0.0.video != nil })?.0 {
+            if selected.count == maximum { selected.removeLast() }
+            selected.append(video)
+        }
+        selected.sort { ($0.date ?? .distantPast, $0.start) < ($1.date ?? .distantPast, $1.start) }
+        guard !selected.isEmpty else { throw APIError.server(String(localized: "Try a few more photos or videos. These look like utility images.")) }
+        return selected
+    }
+
+    private static func moment(_ asset: PHAsset, image: URL, video: URL?, start: Double, duration: Double, frame: CGImage, assessment: Assessment) -> MovieMoment {
+        MovieMoment(id: UUID(), image: image, video: video, start: start, duration: duration, date: asset.creationDate, latitude: asset.location?.coordinate.latitude, longitude: asset.location?.coordinate.longitude, portrait: frame.height > frame.width, focus: assessment.focus, score: assessment.score, labels: assessment.labels)
+    }
+
+    private static func write(_ image: CGImage, to url: URL) throws {
+        guard let destination = CGImageDestinationCreateWithURL(url as CFURL, "public.jpeg" as CFString, 1, nil) else { throw URLError(.cannotCreateFile) }
+        CGImageDestinationAddImage(destination, image, [kCGImageDestinationLossyCompressionQuality: 0.88] as CFDictionary)
+        guard CGImageDestinationFinalize(destination) else { throw URLError(.cannotWriteToFile) }
+    }
+}

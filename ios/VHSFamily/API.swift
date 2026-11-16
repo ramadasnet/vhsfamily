@@ -1,0 +1,172 @@
+import Foundation
+import Security
+import UIKit
+
+struct SessionUser: Codable, Sendable {
+    let id, name: String
+    let email, avatarUrl: String?
+    let familyId, role: String
+    let locale: String?
+}
+
+struct FamilyDTO: Codable, Sendable {
+    let id, name, plan: String
+    let createdAt: Double
+}
+
+struct PlanLimits: Codable, Sendable {
+    let plan: String
+    let maxAlbums, maxVideos: Int?
+    let maxVideoBytes: Double
+    let includedStorageBytes: Double?
+    let includedAiCreations: Int
+    let aiCreationsPeriod: String
+}
+
+struct PlanUsage: Codable, Sendable {
+    let albums, videos: Int
+    let storageBytes: Double
+    let aiCreations: Int
+}
+
+struct MeResponse: Codable, Sendable {
+    let user: SessionUser
+    let family: FamilyDTO
+    let limits: PlanLimits
+    let usage: PlanUsage
+    let connectedProviders: [String]
+}
+
+struct AppTokenResponse: Codable, Sendable {
+    let token: String
+    let user: SessionUser
+    let family: FamilyDTO
+}
+
+struct AlbumDTO: Codable, Identifiable, Hashable, Sendable {
+    let id, name: String
+    let description, coverUrl: String?
+    let coverStatus: String
+    let coverVideoCount, videoCount: Int
+    let createdAt, updatedAt: Double
+}
+
+struct VideoDTO: Codable, Identifiable, Sendable {
+    struct Progress: Codable, Sendable {
+        let positionSec, durationSec: Double
+        let completed: Bool
+    }
+    let id, albumId, albumName, title: String
+    let description: String?
+    let streamUrl: String
+    let thumbnailUrl: String?
+    let mimeType: String
+    let sizeBytes: Double
+    let durationSec: Double?
+    let width, height: Int?
+    let status, source: String
+    let recordedAt: Double?
+    let uploadedByName: String
+    let createdAt: Double
+    let progress: Progress?
+}
+
+struct AlbumDetail: Codable, Sendable {
+    let album: AlbumDTO
+    let videos: [VideoDTO]
+}
+
+enum APIError: LocalizedError {
+    case invalidURL, unauthorized, server(String), http(Int, String)
+    var errorDescription: String? {
+        switch self {
+        case .invalidURL: String(localized: "Enter a valid server URL.")
+        case .unauthorized: String(localized: "Your session expired. Please sign in again.")
+        case .server(let message): message
+        case .http(_, let message): message
+        }
+    }
+}
+
+@MainActor enum TokenStore {
+    private static let query: [String: Any] = [
+        kSecClass as String: kSecClassGenericPassword,
+        kSecAttrService as String: "net.ramadas.vhsfamily",
+        kSecAttrAccount as String: "app-token"
+    ]
+    static func read() -> String? {
+        var request = query
+        request[kSecReturnData as String] = true
+        request[kSecMatchLimit as String] = kSecMatchLimitOne
+        var result: CFTypeRef?
+        guard SecItemCopyMatching(request as CFDictionary, &result) == errSecSuccess,
+              let data = result as? Data else { return nil }
+        return String(data: data, encoding: .utf8)
+    }
+    static func save(_ token: String) throws {
+        var attributes: [String: Any] = [kSecValueData as String: Data(token.utf8)]
+        let status = SecItemUpdate(query as CFDictionary, attributes as CFDictionary)
+        if status == errSecItemNotFound {
+            attributes.merge(query) { current, _ in current }
+            attributes[kSecAttrAccessible as String] = kSecAttrAccessibleAfterFirstUnlockThisDeviceOnly
+            guard SecItemAdd(attributes as CFDictionary, nil) == errSecSuccess else {
+                throw APIError.server(String(localized: "Could not securely save your sign-in."))
+            }
+        } else if status != errSecSuccess {
+            throw APIError.server(String(localized: "Could not securely save your sign-in."))
+        }
+    }
+    static func clear() { SecItemDelete(query as CFDictionary) }
+}
+
+@MainActor
+final class APIClient {
+    var token: String?
+    var onUnauthorized: (() -> Void)?
+    var baseURL: URL {
+        #if DEBUG
+        if let value = UserDefaults.standard.string(forKey: "serverURL"), let url = URL(string: value),
+           ["http", "https"].contains(url.scheme), url.host != nil { return url }
+        #endif
+        return URL(string: "https://vhsfamily.com")!
+    }
+    private let images = NSCache<NSURL, UIImage>()
+
+    func request<T: Decodable>(_ path: String, method: String = "GET", body: Data? = nil) async throws -> T {
+        let data = try await data(from: baseURL.appending(path: path), method: method, body: body)
+        return try JSONDecoder().decode(T.self, from: data)
+    }
+
+    private func data(from url: URL, method: String = "GET", body: Data? = nil) async throws -> Data {
+        guard url.scheme == baseURL.scheme, url.host == baseURL.host, url.port == baseURL.port else { throw APIError.invalidURL }
+        var request = URLRequest(url: url)
+        request.httpMethod = method
+        request.httpBody = body
+        request.timeoutInterval = 30
+        if body != nil { request.setValue("application/json", forHTTPHeaderField: "Content-Type") }
+        if let token { request.setValue("Bearer \(token)", forHTTPHeaderField: "Authorization") }
+        let (data, response) = try await URLSession.shared.data(for: request)
+        guard let response = response as? HTTPURLResponse else { throw URLError(.badServerResponse) }
+        if response.statusCode == 401 {
+            onUnauthorized?()
+            throw APIError.unauthorized
+        }
+        guard (200..<300).contains(response.statusCode) else {
+            struct ServerError: Decodable { let statusMessage: String? }
+            let message = (try? JSONDecoder().decode(ServerError.self, from: data))?.statusMessage
+            throw APIError.http(response.statusCode, message ?? HTTPURLResponse.localizedString(forStatusCode: response.statusCode))
+        }
+        return data
+    }
+
+    func image(_ path: String) async throws -> UIImage {
+        guard let url = URL(string: path, relativeTo: baseURL)?.absoluteURL else { throw APIError.invalidURL }
+        if let cached = images.object(forKey: url as NSURL) { return cached }
+        let bytes = try await data(from: url)
+        guard let image = UIImage(data: bytes) else { throw URLError(.cannotDecodeContentData) }
+        images.setObject(image, forKey: url as NSURL, cost: bytes.count)
+        return image
+    }
+
+    func clearImages() { images.removeAllObjects() }
+}

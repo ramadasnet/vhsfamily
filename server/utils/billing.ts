@@ -88,12 +88,13 @@ async function retryCreem<T>(label: string, fn: () => Promise<T>, attempts = 3):
  */
 export async function settleAiCreation(family: Family, jobId: string): Promise<void> {
     if (family.plan !== "premium" || !family.billingCustomerId || !creemEnabled()) return
+    const customerId = family.billingCustomerId
     try {
         await retryCreem(`report AI usage for job ${jobId}`, () =>
             ingestUsageEvents([
                 {
                     name: useRuntimeConfig().creem.aiEventName,
-                    customer_id: family.billingCustomerId,
+                    customer_id: customerId,
                     event_id: `ai:${jobId}`,
                     timestamp: now().toISOString(),
                     properties: {kind: "album_cover"}

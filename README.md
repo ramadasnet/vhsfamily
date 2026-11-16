@@ -44,6 +44,7 @@ Then copy the credentials file the `create` command wrote to `~/.cloudflared/<TU
 Everything is read from environment variables – see `.env.example` for the exact names and the redirect URIs to register:
 
 - **Google / Microsoft / X login** – `NUXT_OAUTH_<PROVIDER>_CLIENT_ID` / `_CLIENT_SECRET`.
+- **Native Sign in with Apple** – `POST /api/auth/apple` accepts `{ identityToken, fullName? }` and returns the same bearer-token response as `/api/auth/app/token`. Set `NUXT_APPLE_BUNDLE_ID` to the iOS bundle identifier (default `net.ramadas.vhsfamily`); Apple signatures and token claims are verified server-side.
 - **Google Photos import** – enable the _Google Photos Picker API_ in the same Google Cloud project; optionally set separate `NUXT_GOOGLE_PHOTOS_*` credentials.
 - **AI covers** – `NUXT_OPENROUTER_API_KEY`, plus optional `NUXT_OPENROUTER_IMAGE_MODEL` / `NUXT_OPENROUTER_TEXT_MODEL`.
 
