@@ -20,6 +20,8 @@ struct MovieMoment: Sendable, Identifiable {
 }
 
 enum MovieAnalysis {
+    private static let maxSamplesPerVideo = 60
+
     private struct Assessment {
         let score: Float
         let utility: Bool
@@ -75,21 +77,29 @@ enum MovieAnalysis {
                 let generator = AVAssetImageGenerator(asset: source)
                 generator.appliesPreferredTrackTransform = true
                 generator.maximumSize = CGSize(width: 1280, height: 1280)
-                for second in stride(from: 0.0, to: duration, by: 1) {
+                // Cap the Vision work so a long clip costs the same as a short one.
+                let step = max(1, duration / Double(maxSamplesPerVideo))
+                let times = Array(stride(from: 0.0, to: duration, by: step))
+                for (position, second) in times.enumerated() {
                     try Task.checkCancellation()
                     let frame = try await generator.image(at: CMTime(seconds: second, preferredTimescale: 600)).image
                     samples.append((second, try await assess(frame)))
-                    await progress((Double(index) + min(0.95, (second + 1) / duration)) / Double(identifiers.count))
+                    await progress((Double(index) + min(0.95, Double(position + 1) / Double(times.count))) / Double(identifiers.count))
                 }
                 let window = min(5, duration)
                 var windows: [(Double, Assessment)] = []
-                let ranked = samples.sorted { a, b in
-                    func average(_ start: Double) -> Float {
-                        let values = samples.filter { $0.0 >= start && $0.0 < start + window }
-                        return values.reduce(0) { $0 + $1.1.score } / Float(max(1, values.count))
+                // Score each window once instead of inside every sort comparison.
+                let averages = samples.map { sample -> Float in
+                    let start = min(sample.0, duration - window)
+                    var total: Float = 0
+                    var count = 0
+                    for other in samples where other.0 >= start && other.0 < start + window {
+                        total += other.1.score
+                        count += 1
                     }
-                    return average(min(a.0, duration - window)) > average(min(b.0, duration - window))
+                    return total / Float(max(1, count))
                 }
+                let ranked = samples.indices.sorted { averages[$0] > averages[$1] }.map { samples[$0] }
                 let limit = max(1, min(12, Int(ceil(target / 4))))
                 for sample in ranked where windows.count < limit {
                     let start = max(0, min(sample.0, duration - window))
