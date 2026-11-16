@@ -4,6 +4,7 @@ import Photos
 
 struct LibraryTabs: View {
     @Environment(HolidayDetector.self) private var holidays
+    @State private var movieCreation = MovieCreation()
     var body: some View {
         @Bindable var holidays = holidays
         TabView {
@@ -16,6 +17,7 @@ struct LibraryTabs: View {
             }
         }
         .sheet(item: $holidays.presentedTrip) { TripSheet(trip: $0) }
+        .environment(movieCreation)
     }
 }
 

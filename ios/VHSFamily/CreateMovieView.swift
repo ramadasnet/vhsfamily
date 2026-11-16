@@ -1,10 +1,12 @@
 import SwiftUI
 import PhotosUI
 import AVKit
+import Observation
 
 struct CreateMovieView: View {
     @Environment(Session.self) private var session
     @Environment(UploadQueue.self) private var uploads
+    @Environment(MovieCreation.self) private var job
     @State private var identifiers: [String]
     private let suggestedAlbumName: String?
     private let suggestedAlbumID: String?
@@ -12,23 +14,11 @@ struct CreateMovieView: View {
     @State private var picking = false
     @State private var mood = MovieMood.warm
     @State private var length = 30
-    @State private var stage: String?
-    @State private var progress = 0.0
-    @State private var work: Task<Void, Never>?
-    @State private var folder: URL?
-    @State private var movie: URL?
-    @State private var player: AVPlayer?
-    @State private var title = ""
-    @State private var error: String?
-    @State private var saved = false
-    @State private var queued = false
     @State private var choosingAlbum = false
     @State private var albums: [AlbumDTO] = []
     @State private var albumID = ""
     @State private var newAlbumName = ""
     @State private var settings = false
-    @State private var saving = false
-    @Environment(\.scenePhase) private var scenePhase
 
     init(preselectedAssetIdentifiers: [String] = [], suggestedAlbumName: String? = nil, suggestedAlbumID: String? = nil) {
         _identifiers = State(initialValue: preselectedAssetIdentifiers)
@@ -45,14 +35,14 @@ struct CreateMovieView: View {
                     VStack(alignment: .leading, spacing: 26) {
                         Label("THE DIRECTOR'S CUT", systemImage: "sparkles")
                             .font(.system(.caption2, design: .monospaced).bold()).tracking(2).foregroundStyle(Color.tape)
-                        if let stage {
+                        if let stage = job.stage {
                             progressView(stage)
-                        } else if let movie {
+                        } else if let movie = job.movie {
                             resultView(movie)
                         } else {
                             setupView
                         }
-                        if let error { ErrorBanner(message: error) }
+                        if let error = job.error { ErrorBanner(message: error) }
                     }.padding(22)
                 }
             }.navigationTitle("Create")
@@ -63,12 +53,9 @@ struct CreateMovieView: View {
                 .onChange(of: selection) {
                     guard !selection.isEmpty else { return }
                     identifiers = selection.compactMap(\.itemIdentifier)
-                    error = identifiers.count == selection.count ? nil : String(localized: "Some memories are unavailable. Check Photos access and try again.")
+                    job.error = identifiers.count == selection.count ? nil : String(localized: "Some memories are unavailable. Check Photos access and try again.")
                 }
-                .onChange(of: scenePhase) {
-                    if scenePhase == .background && work != nil { cancel(); error = String(localized: "Creation paused. Keep the app open while making your film.") }
-                }
-                .onDisappear { player?.pause(); work?.cancel() }
+                .onDisappear { job.player?.pause() }
         }
     }
 
@@ -82,7 +69,7 @@ struct CreateMovieView: View {
                 Task {
                     let status = await PHPhotoLibrary.requestAuthorization(for: .readWrite)
                     if status == .authorized || status == .limited { picking = true }
-                    else { error = String(localized: "Allow Photos access in Settings to add original videos.") }
+                    else { job.error = String(localized: "Allow Photos access in Settings to add original videos.") }
                 }
             } label: {
                 Label(identifiers.isEmpty ? String(localized: "Choose memories") : String(localized: "Change selection"), systemImage: "photo.on.rectangle.angled")
@@ -104,7 +91,7 @@ struct CreateMovieView: View {
             }.pickerStyle(.segmented)
             Text("Short selections may make a shorter film. Original video audio stays with your memories.")
                 .font(.caption).foregroundStyle(.secondary)
-            Button("Make my movie", systemImage: "wand.and.stars") { create() }
+            Button("Make my movie", systemImage: "wand.and.stars") { job.create(identifiers: identifiers, mood: mood, length: length, suggestedAlbumName: suggestedAlbumName, suggestedAlbumID: suggestedAlbumID) }
                 .buttonStyle(.glassProminent).disabled(identifiers.isEmpty)
         }
     }
@@ -114,35 +101,35 @@ struct CreateMovieView: View {
             TapeArtwork(large: true).frame(height: 240).clipShape(.rect(cornerRadius: 24))
             Text(label).font(.system(.largeTitle, design: .serif).bold())
             Text("A family classic, in the making.").foregroundStyle(Color.tape)
-            ProgressView(value: progress).tint(Color.brand)
-            Text(progress, format: .percent.precision(.fractionLength(0))).font(.system(.caption, design: .monospaced))
+            ProgressView(value: job.progress).tint(Color.brand)
+            Text(job.progress, format: .percent.precision(.fractionLength(0))).font(.system(.caption, design: .monospaced))
             Text("Keep the app open. Your originals never leave your phone during creation.").font(.callout).foregroundStyle(.secondary)
-            Button("Cancel", systemImage: "xmark") { cancel() }.buttonStyle(.glass)
+            Button("Cancel", systemImage: "xmark") { job.cancel() }.buttonStyle(.glass)
         }.padding(22).glassEffect(in: .rect(cornerRadius: 26))
     }
 
     private func resultView(_ movie: URL) -> some View {
-        VStack(alignment: .leading, spacing: 22) {
-            VideoPlayer(player: player).frame(height: 270).clipShape(.rect(cornerRadius: 22))
+        @Bindable var job = job
+        return VStack(alignment: .leading, spacing: 22) {
+            VideoPlayer(player: job.player).frame(height: 270).clipShape(.rect(cornerRadius: 22))
             Text("Your family premiere.").font(.system(.largeTitle, design: .serif).bold())
-            TextField("Movie title", text: $title).textFieldStyle(.roundedBorder)
+            TextField("Movie title", text: $job.title).textFieldStyle(.roundedBorder)
             Button("Upload to album", systemImage: "arrow.up.circle") {
                 Task {
                     do {
                         albums = try await session.api.request("/api/albums")
-                        albumID = suggestedAlbumID.flatMap { id in albums.contains { $0.id == id } ? id : nil } ?? (suggestedAlbumName == nil ? (albums.first?.id ?? "") : "")
+                        albumID = job.suggestedAlbumID.flatMap { id in albums.contains { $0.id == id } ? id : nil } ?? (job.suggestedAlbumName == nil ? (albums.first?.id ?? "") : "")
+                        if newAlbumName.isEmpty { newAlbumName = job.suggestedAlbumName ?? "" }
                         choosingAlbum = true
-                    } catch { self.error = error.localizedDescription }
+                    } catch { job.error = error.localizedDescription }
                 }
-            }.buttonStyle(.glassProminent).disabled(title.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty)
-            if queued { Label("Added to Uploads", systemImage: "checkmark.circle").foregroundStyle(Color.tape) }
-            Button(saved ? String(localized: "Saved to Photos") : String(localized: "Save to Photos"), systemImage: "square.and.arrow.down") { save(movie) }
-                .buttonStyle(.glass).disabled(saving || saved)
+            }.buttonStyle(.glassProminent).disabled(job.title.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty)
+            if job.queued { Label("Added to Uploads", systemImage: "checkmark.circle").foregroundStyle(Color.tape) }
+            Button(job.saved ? String(localized: "Saved to Photos") : String(localized: "Save to Photos"), systemImage: "square.and.arrow.down") { job.save(movie) }
+                .buttonStyle(.glass).disabled(job.saving || job.saved)
             Button("Make another movie", systemImage: "arrow.counterclockwise") {
-                player?.pause(); player = nil; self.movie = nil
-                if let folder { try? FileManager.default.removeItem(at: folder) }
-                folder = nil; saved = false; queued = false; error = nil
-            }.buttonStyle(.glass).disabled(saving)
+                job.reset()
+            }.buttonStyle(.glass).disabled(job.saving)
         }
     }
 
@@ -154,21 +141,47 @@ struct CreateMovieView: View {
                     ForEach(choices) { album in Text(album.name).tag(album.id) }
                 }
                 if albumID.isEmpty { TextField("Album name", text: $newAlbumName) }
-                if let error { Text(error).foregroundStyle(.red) }
+                if let error = job.error { Text(error).foregroundStyle(.red) }
                 Button("Upload to album") {
-                    guard let movie else { return }
+                    guard let movie = job.movie else { return }
                     do {
-                        try uploads.enqueue(localFileURLs: [movie], albumId: albumID.isEmpty ? nil : albumID, newAlbumName: albumID.isEmpty ? newAlbumName : nil, title: title.trimmingCharacters(in: .whitespacesAndNewlines))
-                        queued = true; choosingAlbum = false; error = nil
-                    } catch { self.error = error.localizedDescription }
+                        try uploads.enqueue(localFileURLs: [movie], albumId: albumID.isEmpty ? nil : albumID, newAlbumName: albumID.isEmpty ? newAlbumName : nil, title: job.title.trimmingCharacters(in: .whitespacesAndNewlines))
+                        job.queued = true; choosingAlbum = false; job.error = nil
+                    } catch { job.error = error.localizedDescription }
                 }.disabled(albumID.isEmpty && newAlbumName.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty)
             }.navigationTitle("Give it a home")
                 .toolbar { ToolbarItem(placement: .cancellationAction) { Button("Cancel") { choosingAlbum = false } } }
         }.presentationDetents([.medium, .large])
     }
 
-    private func create() {
+}
+
+@MainActor @Observable
+final class MovieCreation {
+    var stage: String?
+    var progress = 0.0
+    @ObservationIgnored private var work: Task<Void, Never>?
+    private var folder: URL?
+    var movie: URL?
+    var player: AVPlayer?
+    var title = ""
+    var error: String?
+    var saved = false
+    var queued = false
+    var saving = false
+    private(set) var suggestedAlbumName: String?
+    private(set) var suggestedAlbumID: String?
+
+    func reset() {
+        player?.pause(); player = nil; movie = nil
+        if let folder { try? FileManager.default.removeItem(at: folder) }
+        folder = nil; saved = false; queued = false; error = nil
+    }
+
+    func create(identifiers: [String], mood: MovieMood, length: Int, suggestedAlbumName: String?, suggestedAlbumID: String?) {
         guard work == nil else { return }
+        self.suggestedAlbumName = suggestedAlbumName
+        self.suggestedAlbumID = suggestedAlbumID
         error = nil; progress = 0
         stage = String(localized: "Picking the best moments")
         let ids = identifiers
@@ -185,7 +198,7 @@ struct CreateMovieView: View {
                 var workingDirectory = directory
                 try workingDirectory.setResourceValues(values)
                 let moments = try await MovieAnalysis.run(identifiers: ids, folder: directory, target: target, mood: selectedMood) { fraction in
-                    await MainActor.run { progress = fraction * 0.3 }
+                    await MainActor.run { self.progress = fraction * 0.3 }
                 }
                 try Task.checkCancellation()
                 stage = String(localized: "Writing the story"); progress = 0.32
@@ -193,7 +206,7 @@ struct CreateMovieView: View {
                 try Task.checkCancellation()
                 stage = String(localized: "Rendering"); progress = 0.4
                 let result = try await MovieRenderer.render(story: story, mood: selectedMood, target: target, folder: directory) { fraction in
-                    await MainActor.run { progress = 0.4 + fraction * 0.6 }
+                    await MainActor.run { self.progress = 0.4 + fraction * 0.6 }
                 }
                 try Task.checkCancellation()
                 title = story.title
@@ -212,9 +225,9 @@ struct CreateMovieView: View {
         }
     }
 
-    private func cancel() { work?.cancel() }
+    func cancel() { work?.cancel() }
 
-    private func save(_ url: URL) {
+    func save(_ url: URL) {
         saving = true
         Task {
             defer { saving = false }
