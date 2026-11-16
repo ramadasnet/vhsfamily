@@ -140,6 +140,18 @@ export interface ProviderProfile {
  */
 export async function signInWithProvider(event: H3Event, profile: ProviderProfile): Promise<User> {
     const pendingToken = getCookie(event, PENDING_INVITE_COOKIE) || null
+    const user = await resolveProviderUser(profile, pendingToken)
+
+    if (pendingToken) deleteCookie(event, PENDING_INVITE_COOKIE)
+    await setUserSession(event, {
+        user: toSessionUser(user),
+        loggedInAt: Date.now()
+    })
+    return user
+}
+
+/** Finds, links or creates a provider user without setting cookies or a session. */
+export async function resolveProviderUser(profile: ProviderProfile, pendingToken: string | null = null): Promise<User> {
     let user: User | undefined
 
     const [linked] = await db
@@ -170,18 +182,8 @@ export async function signInWithProvider(event: H3Event, profile: ProviderProfil
 
     await upsertOAuthAccount(user.id, profile)
 
-    if (pendingToken) {
-        deleteCookie(event, PENDING_INVITE_COOKIE)
-    }
-
     const [fresh] = await db.select().from(tables.users).where(eq(tables.users.id, user.id)).limit(1)
     user = fresh ?? user
-
-    await setUserSession(event, {
-        user: toSessionUser(user),
-        loggedInAt: Date.now()
-    })
-
     return user
 }
 

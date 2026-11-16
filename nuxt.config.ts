@@ -115,6 +115,7 @@ export default defineNuxtConfig({
     },
 
     runtimeConfig: {
+        appleBundleId: "net.ramadas.vhsfamily",
         // Sealed-cookie session password (>= 32 chars). Set NUXT_SESSION_PASSWORD in production.
         session: {
             name: "vhs-session",

@@ -17,7 +17,7 @@ const schema = z
       })
       .optional(),
     durationSec: z.number().nonnegative().optional(),
-    source: z.enum(['upload', 'vhs_ripper']).optional(),
+    source: z.enum(['upload', 'vhs_ripper', 'apple_photos']).optional(),
     width: z.number().int().positive().optional(),
     height: z.number().int().positive().optional(),
     recordedAt: z.number().int().optional(),
