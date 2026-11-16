@@ -26,7 +26,7 @@ struct SettingsView: View {
                 Section {
                     Toggle("Upload over cellular", isOn: $cellular)
                     Toggle("Holiday reminders", isOn: $reminders)
-                } header: { Text("Make room for memories") } footer: { Text("Saved for later. Uploads and trip reminders are not enabled yet.") }
+                } header: { Text("Make room for memories") } footer: { Text("Cellular changes apply to future upload tasks. Holiday reminders are not enabled yet.") }
                 #if DEBUG
                 Section {
                     TextField("Server URL", text: $server).keyboardType(.URL).textContentType(.URL).textInputAutocapitalization(.never).autocorrectionDisabled()

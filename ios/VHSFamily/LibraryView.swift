@@ -1,4 +1,6 @@
 import SwiftUI
+import PhotosUI
+import Photos
 
 struct LibraryTabs: View {
     var body: some View {
@@ -8,7 +10,7 @@ struct LibraryTabs: View {
                 PlaceholderView(title: "The next family classic.", subtitle: "Your photos. A little movie magic. Coming soon.", navigation: "Create")
             }
             Tab("Uploads", systemImage: "arrow.up.circle") {
-                PlaceholderView(title: "Ready when you are.", subtitle: "Your family films will find their way home here. Coming soon.", navigation: "Uploads")
+                UploadsView()
             }
         }
     }
@@ -29,6 +31,7 @@ struct PlaceholderView: View {
 
 struct AlbumsView: View {
     @Environment(Session.self) private var session
+    @Environment(UploadQueue.self) private var uploads
     @State private var albums: [AlbumDTO] = []
     @State private var loading = true
     @State private var error: String?
@@ -87,6 +90,7 @@ struct AlbumsView: View {
             .sheet(isPresented: $newAlbum) { NewAlbumView { album in albums.insert(album, at: 0) } }
             .sheet(isPresented: $settings) { SettingsView() }
             .task { await load() }
+            .onChange(of: uploads.revision) { Task { await load() } }
         }
     }
     private func load() async {
@@ -99,10 +103,14 @@ struct AlbumsView: View {
 
 struct AlbumDetailView: View {
     @Environment(Session.self) private var session
+    @Environment(UploadQueue.self) private var uploads
     let album: AlbumDTO
     @State private var detail: AlbumDetail?
     @State private var error: String?
     @State private var loading = true
+    @State private var picking = false
+    @State private var selection: [PhotosPickerItem] = []
+    @State private var queued = false
     var body: some View {
         ZStack {
             CinemaBackground()
@@ -118,6 +126,15 @@ struct AlbumDetailView: View {
                         if let description = album.description, !description.isEmpty { Text(description).foregroundStyle(.secondary) }
                         Text("\(detail?.videos.count ?? album.videoCount) films").font(.system(.caption, design: .monospaced)).foregroundStyle(Color.tape)
                     }
+                    Button {
+                        Task {
+                            let authorization = await PHPhotoLibrary.requestAuthorization(for: .readWrite)
+                            if authorization == .authorized || authorization == .limited { picking = true }
+                            else { error = String(localized: "Allow Photos access in Settings to add original videos.") }
+                        }
+                    } label: { Label("Add videos", systemImage: "plus").frame(maxWidth: .infinity).padding(.vertical, 8) }
+                        .buttonStyle(.glassProminent)
+                    if queued { Label("Added to Uploads", systemImage: "checkmark.circle").font(.callout).foregroundStyle(Color.tape) }
                     if let error { ErrorBanner(message: error); Button("Try again") { Task { await load() } }.buttonStyle(.glass) }
                     if loading { ProgressView().frame(maxWidth: .infinity) }
                     else if let detail, detail.videos.isEmpty {
@@ -148,6 +165,24 @@ struct AlbumDetailView: View {
                 }.padding(22)
             }.refreshable { await load() }
         }.navigationTitle("Album").navigationBarTitleDisplayMode(.inline).task { await load() }
+            .photosPicker(isPresented: $picking, selection: $selection, matching: .videos, preferredItemEncoding: .current, photoLibrary: .shared())
+            .onChange(of: selection) {
+                guard !selection.isEmpty else { return }
+                do {
+                    let identifiers = selection.compactMap(\.itemIdentifier)
+                    let fetched = PHAsset.fetchAssets(withLocalIdentifiers: identifiers, options: nil)
+                    var assets: [PHAsset] = []
+                    fetched.enumerateObjects { asset, _, _ in assets.append(asset) }
+                    guard assets.count == selection.count else {
+                        throw APIError.server(String(localized: "Some videos are unavailable. Allow access to them in Photos settings and try again."))
+                    }
+                    try uploads.enqueue(assets: assets, albumId: album.id)
+                    queued = true
+                    error = nil
+                } catch { self.error = error.localizedDescription }
+                selection = []
+            }
+            .onChange(of: uploads.revision) { Task { await load() } }
     }
     private func load() async {
         error = nil

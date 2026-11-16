@@ -77,12 +77,13 @@ struct AlbumDetail: Codable, Sendable {
 }
 
 enum APIError: LocalizedError {
-    case invalidURL, unauthorized, server(String)
+    case invalidURL, unauthorized, server(String), http(Int, String)
     var errorDescription: String? {
         switch self {
         case .invalidURL: String(localized: "Enter a valid server URL.")
         case .unauthorized: String(localized: "Your session expired. Please sign in again.")
         case .server(let message): message
+        case .http(_, let message): message
         }
     }
 }
@@ -153,7 +154,7 @@ final class APIClient {
         guard (200..<300).contains(response.statusCode) else {
             struct ServerError: Decodable { let statusMessage: String? }
             let message = (try? JSONDecoder().decode(ServerError.self, from: data))?.statusMessage
-            throw APIError.server(message ?? HTTPURLResponse.localizedString(forStatusCode: response.statusCode))
+            throw APIError.http(response.statusCode, message ?? HTTPURLResponse.localizedString(forStatusCode: response.statusCode))
         }
         return data
     }

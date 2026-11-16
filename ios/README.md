@@ -16,4 +16,8 @@ The Apple bundle ID `net.ramadas.vhsfamily` must match the backend's `NUXT_APPLE
 
 For local HTTP web authentication in Safari, run `NUXT_SESSION_COOKIE='{"secure":false}' bun run dev:local`. Never use this override in production. The backend's development-only `/auth/dev` route can be used within the authentication session when OAuth credentials are unavailable.
 
-Cellular upload and holiday reminder settings are persisted preferences only in this foundation. Create and Uploads are placeholders.
+Open an album and choose **Add videos** to select original videos from Photos. Uploads shows preparation, network progress, retry and cancellation. The cellular preference applies when each new background transfer is created; existing tasks keep their network policy. Jobs and their working files live in Application Support/Uploads, excluded from device backups, and successful or cancelled jobs delete their working files.
+
+Future creation flows can call `UploadQueue.shared.enqueue(assets: [PHAsset], albumId: ...)` or `enqueue(localFileURLs: [URL], newAlbumName: ...)` on the main actor. Local files are copied before returning. Jobs are scoped to the signed-in user and server; sign-out stops scheduling and cancels active transfers without discarding the queue.
+
+Export and initialization use iOS 26 continued processing (`net.ramadas.vhsfamily.upload.*`). If the system declines a request, preparation resumes when the app next launches. File-backed URLSession transfers continue independently. Force-quitting from the app switcher prevents iOS background delivery until reopening the app. Real-device testing is required for iCloud downloads, cellular policy and continued-processing system UI. Create and holiday reminders remain placeholders.

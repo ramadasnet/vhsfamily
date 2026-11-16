@@ -4,6 +4,7 @@ import SwiftUI
 
 @MainActor @Observable
 final class Session: NSObject, ASWebAuthenticationPresentationContextProviding {
+    static let shared = Session()
     let api = APIClient()
     var user: SessionUser?
     var family: FamilyDTO?
@@ -34,6 +35,7 @@ final class Session: NSObject, ASWebAuthenticationPresentationContextProviding {
         api.clearImages()
         user = nil
         family = nil
+        UploadQueue.shared.credentialsChanged()
     }
 
     private func accept(_ response: AppTokenResponse) throws {
@@ -42,6 +44,7 @@ final class Session: NSObject, ASWebAuthenticationPresentationContextProviding {
         user = response.user
         family = response.family
         error = nil
+        UploadQueue.shared.credentialsChanged()
     }
 
     func apple(_ result: Result<ASAuthorization, Error>) {
