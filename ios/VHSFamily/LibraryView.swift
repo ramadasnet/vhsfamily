@@ -7,7 +7,7 @@ struct LibraryTabs: View {
         TabView {
             Tab("Albums", systemImage: "rectangle.stack") { AlbumsView() }
             Tab("Create", systemImage: "sparkles") {
-                PlaceholderView(title: "The next family classic.", subtitle: "Your photos. A little movie magic. Coming soon.", navigation: "Create")
+                CreateMovieView()
             }
             Tab("Uploads", systemImage: "arrow.up.circle") {
                 UploadsView()

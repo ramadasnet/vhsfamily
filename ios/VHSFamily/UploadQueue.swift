@@ -19,6 +19,7 @@ struct UploadJob: Codable, Identifiable, Sendable {
     let server: URL
     let assetID: String?
     var localFile: String?
+    var requestedTitle: String?
     var albumId: String?
     var newAlbumName: String?
     var title = String(localized: "Preparing your film")
@@ -122,7 +123,7 @@ final class UploadQueue {
     }
 
     /// Copies local inputs before returning so callers may delete their original files.
-    func enqueue(assets: [PHAsset] = [], localFileURLs: [URL] = [], albumId: String? = nil, newAlbumName: String? = nil) throws {
+    func enqueue(assets: [PHAsset] = [], localFileURLs: [URL] = [], albumId: String? = nil, newAlbumName: String? = nil, title: String? = nil) throws {
         guard storageError == nil else { throw APIError.server(storageError!) }
         guard let user = Session.shared.user else { throw APIError.unauthorized }
         let name = newAlbumName?.trimmingCharacters(in: .whitespacesAndNewlines)
@@ -141,6 +142,7 @@ final class UploadQueue {
                 var job = UploadJob(id: UUID(), batch: batch, userID: user.id, server: Session.shared.api.baseURL, assetID: nil, albumId: albumId, newAlbumName: name)
                 try FileManager.default.createDirectory(at: folder(job.id), withIntermediateDirectories: true)
                 job.localFile = "original.\(url.pathExtension.isEmpty ? "mp4" : url.pathExtension)"
+                job.requestedTitle = title.map { String($0.prefix(120)) }
                 added.append(job)
                 let access = url.startAccessingSecurityScopedResource()
                 defer { if access { url.stopAccessingSecurityScopedResource() } }
@@ -255,6 +257,7 @@ final class UploadQueue {
         try Task.checkCancellation()
         if jobs[i].metadata == nil {
             jobs[i].metadata = try await UploadPreparation.metadata(file: file, date: date, location: location, folder: directory)
+            if let title = jobs[i].requestedTitle, !title.isEmpty { jobs[i].metadata?.title = title }
             jobs[i].title = jobs[i].metadata!.title
             jobs[i].progress = 0.06
             try persist()
