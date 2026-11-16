@@ -218,8 +218,12 @@ final class UploadQueue {
         guard !recovering, storageError == nil, let i = index(id), !jobs[i].terminal, jobs[i].error == nil,
               owns(jobs[i]), workers[id] == nil, active[id] == nil else { return }
         let job = jobs[i]
-        if job.albumId == nil, !job.cancelRequested,
-           jobs.first(where: { $0.batch == job.batch && !$0.terminal })?.id != id { return }
+        // One job creates the shared album. A failed job must not hold the gate, or its siblings stay in Preparing.
+        if job.albumId == nil, !job.cancelRequested {
+            let leader = jobs.first { $0.batch == job.batch && !$0.terminal && $0.error == nil }
+            let creating = jobs.contains { $0.batch == job.batch && $0.id != id && !$0.terminal && workers[$0.id] != nil }
+            if leader?.id != id || creating { return }
+        }
         workers[id] = Task {
             do {
                 if let date = job.retryAt, date > Date() { try await Task.sleep(for: .seconds(date.timeIntervalSinceNow)) }
@@ -230,6 +234,10 @@ final class UploadQueue {
                 fail(id, error)
             }
             workers[id] = nil
+            if let i = index(id), jobs[i].error != nil, jobs[i].albumId == nil {
+                let batch = jobs[i].batch
+                for sibling in jobs where sibling.batch == batch && sibling.id != id { drive(sibling.id) }
+            }
             // Preparation persists its next phase before handing work to URLSession.
             if let i = index(id), jobs[i].phase != .preparing || jobs[i].cancelRequested { drive(id) }
         }

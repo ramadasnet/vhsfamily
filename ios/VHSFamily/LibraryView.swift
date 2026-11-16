@@ -1,4 +1,5 @@
 import SwiftUI
+import AVKit
 import PhotosUI
 import Photos
 
@@ -124,6 +125,35 @@ struct AlbumsView: View {
     }
 }
 
+struct AlbumVideoPlayer: View {
+    @Environment(Session.self) private var session
+    @Environment(\.dismiss) private var dismiss
+    let video: VideoDTO
+    @State private var player: AVPlayer?
+    @State private var error: String?
+    var body: some View {
+        ZStack(alignment: .topTrailing) {
+            Color.black.ignoresSafeArea()
+            if let player { VideoPlayer(player: player).ignoresSafeArea() }
+            else if let error { ErrorBanner(message: error).padding(.horizontal, 22).frame(maxHeight: .infinity) }
+            else { ProgressView().tint(.white).frame(maxWidth: .infinity, maxHeight: .infinity) }
+            Button { dismiss() } label: { Image(systemName: "xmark").font(.headline).padding(12) }
+                .buttonStyle(.glass).padding(16).accessibilityLabel(Text("Close"))
+        }
+        .task {
+            do {
+                let player = AVPlayer(playerItem: try session.api.playerItem(video.streamUrl))
+                if let progress = video.progress, !progress.completed, progress.positionSec > 1 {
+                    await player.seek(to: CMTime(seconds: progress.positionSec, preferredTimescale: 600))
+                }
+                self.player = player
+                player.play()
+            } catch { self.error = error.localizedDescription }
+        }
+        .onDisappear { player?.pause(); player = nil }
+    }
+}
+
 struct AlbumDetailView: View {
     @Environment(Session.self) private var session
     @Environment(UploadQueue.self) private var uploads
@@ -134,6 +164,7 @@ struct AlbumDetailView: View {
     @State private var picking = false
     @State private var selection: [PhotosPickerItem] = []
     @State private var queued = false
+    @State private var playing: VideoDTO?
     var body: some View {
         ZStack {
             CinemaBackground()
@@ -169,6 +200,7 @@ struct AlbumDetailView: View {
                         }.padding(30).frame(maxWidth: .infinity).glassEffect(in: .rect(cornerRadius: 24))
                     } else if let detail {
                         ForEach(detail.videos) { video in
+                            Button { playing = video } label: {
                             HStack(spacing: 16) {
                                 AuthenticatedImage(path: video.thumbnailUrl).frame(width: 132, height: 82).clipShape(RoundedRectangle(cornerRadius: 12))
                                     .overlay(alignment: .bottomTrailing) {
@@ -182,12 +214,16 @@ struct AlbumDetailView: View {
                                     Text(video.uploadedByName).font(.caption).foregroundStyle(.secondary)
                                 }
                                 Spacer(minLength: 0)
-                            }
+                                Image(systemName: "play.circle.fill").font(.title2).foregroundStyle(Color.tape)
+                            }.contentShape(.rect)
+                            }.buttonStyle(.plain).disabled(video.status != "ready")
+                                .accessibilityLabel(Text("Play \(video.title)"))
                         }
                     }
                 }.padding(22)
             }.refreshable { await load() }
         }.navigationTitle("Album").navigationBarTitleDisplayMode(.inline).task { await load() }
+            .fullScreenCover(item: $playing) { video in AlbumVideoPlayer(video: video) }
             .photosPicker(isPresented: $picking, selection: $selection, matching: .videos, preferredItemEncoding: .current, photoLibrary: .shared())
             .onChange(of: selection) {
                 guard !selection.isEmpty else { return }

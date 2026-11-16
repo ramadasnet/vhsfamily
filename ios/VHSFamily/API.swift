@@ -1,3 +1,4 @@
+import AVFoundation
 import Foundation
 import Security
 import UIKit
@@ -166,6 +167,15 @@ final class APIClient {
         guard let image = UIImage(data: bytes) else { throw URLError(.cannotDecodeContentData) }
         images.setObject(image, forKey: url as NSURL, cost: bytes.count)
         return image
+    }
+
+    /// Streams a same-origin media path with the bearer credential attached to every range request.
+    func playerItem(_ path: String) throws -> AVPlayerItem {
+        guard let url = URL(string: path, relativeTo: baseURL)?.absoluteURL,
+              url.scheme == baseURL.scheme, url.host == baseURL.host, url.port == baseURL.port else { throw APIError.invalidURL }
+        guard let token else { throw APIError.unauthorized }
+        let headers = ["Authorization": "Bearer \(token)"]
+        return AVPlayerItem(asset: AVURLAsset(url: url, options: ["AVURLAssetHTTPHeaderFieldsKey": headers]))
     }
 
     func clearImages() { images.removeAllObjects() }
