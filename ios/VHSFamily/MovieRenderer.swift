@@ -43,7 +43,7 @@ enum MovieRenderer {
             scenes.append(Scene(moment: moment, image: image, overlay: caption.isEmpty ? nil : try textImage(caption, subtitle: "", size: size, card: false), generator: generator, start: cursor, duration: duration))
             cursor += duration - fade
         }
-        scenes.append(Scene(moment: nil, image: try textImage("VHS family", subtitle: String(localized: "MADE FOR THE MOMENTS THAT MATTER"), size: size, card: true), overlay: nil, generator: nil, start: cursor, duration: 2))
+        scenes.append(Scene(moment: nil, image: try textImage(String(localized: "VHS family", comment: "Brand name on the movie end card"), subtitle: String(localized: "MADE FOR THE MOMENTS THAT MATTER"), size: size, card: true), overlay: nil, generator: nil, start: cursor, duration: 2))
         let frameCount = Int((cursor + 2) * 30)
         let silent = folder.appendingPathComponent("picture.mp4")
         let output = folder.appendingPathComponent("family-film.mp4")

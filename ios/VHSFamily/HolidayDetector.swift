@@ -22,7 +22,7 @@ struct HolidayTrip: Codable, Identifiable, Sendable {
     var videoIDs: [String] = []
     var actioned = false
     var notified = false
-    var suggestedName: String { "\(place) \(start.formatted(.dateTime.month(.wide).year()))" }
+    var suggestedName: String { String(localized: "\(place) \(start.formatted(.dateTime.month(.wide).year()))", comment: "Suggested trip album: city followed by localized month and year") }
 }
 
 struct HolidayAsset: Sendable {
@@ -412,8 +412,9 @@ final class HolidayDetector: NSObject, @preconcurrency CLLocationManagerDelegate
     }
 
     nonisolated static func place(_ coordinate: HolidayCoordinate, country: Bool) async -> String {
-        guard let request = MKReverseGeocodingRequest(location: coordinate.location),
-              let item = try? await request.mapItems.first else { return String(localized: "Your holiday") }
+        guard let request = MKReverseGeocodingRequest(location: coordinate.location) else { return String(localized: "Your holiday") }
+        request.preferredLocale = Locale(identifier: Bundle.main.preferredLocalizations.first ?? "en")
+        guard let item = try? await request.mapItems.first else { return String(localized: "Your holiday") }
         let city = item.addressRepresentations?.cityName ?? item.address?.shortAddress
         if country { return [city, item.addressRepresentations?.regionName].compactMap { $0 }.joined(separator: ", ") }
         return city ?? String(localized: "Your holiday")

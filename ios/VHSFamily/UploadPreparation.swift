@@ -52,10 +52,12 @@ enum UploadPreparation {
         let displayDate = recorded ?? Date()
         let dateTitle = displayDate.formatted(date: .abbreviated, time: .omitted)
         var title = dateTitle
-        if let location, let request = MKReverseGeocodingRequest(location: location),
-           let place = try? await request.mapItems.first,
-           let name = place.addressRepresentations?.cityWithContext ?? place.address?.shortAddress {
-            title = "\(name) · \(dateTitle)"
+        if let location, let request = MKReverseGeocodingRequest(location: location) {
+            request.preferredLocale = Locale(identifier: Bundle.main.preferredLocalizations.first ?? "en")
+            if let place = try? await request.mapItems.first,
+               let name = place.addressRepresentations?.cityWithContext ?? place.address?.shortAddress {
+                title = String(localized: "\(name) · \(dateTitle)")
+            }
         }
         let generator = AVAssetImageGenerator(asset: asset)
         generator.appliesPreferredTrackTransform = true

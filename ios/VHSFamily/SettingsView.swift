@@ -21,7 +21,7 @@ struct SettingsView: View {
                             }
                         }.padding(.vertical, 6)
                         LabeledContent("Family", value: session.family?.name ?? "")
-                        LabeledContent("Plan") { Text(session.family?.plan == "premium" ? "Premium" : "Free").foregroundStyle(Color.tape) }
+                        LabeledContent("Plan") { Text(session.family?.plan == "premium" ? String(localized: "Premium") : String(localized: "Free")).foregroundStyle(Color.tape) }
                     }
                 }
                 Section {
