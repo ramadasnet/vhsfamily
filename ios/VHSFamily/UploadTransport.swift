@@ -36,6 +36,7 @@ final class UploadDelegate: NSObject, URLSessionDataDelegate, URLSessionTaskDele
 final class AppDelegate: NSObject, UIApplicationDelegate {
     func application(_ application: UIApplication, didFinishLaunchingWithOptions launchOptions: [UIApplication.LaunchOptionsKey: Any]? = nil) -> Bool {
         UploadQueue.shared.connect()
+        HolidayDetector.shared.registerBackgroundTasks()
         Task {
             await Session.shared.restore()
             await UploadQueue.shared.recover()

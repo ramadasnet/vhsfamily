@@ -26,10 +26,12 @@ final class Session: NSObject, ASWebAuthenticationPresentationContextProviding {
             let me: MeResponse = try await api.request("/api/me")
             user = me.user
             family = me.family
+            HolidayDetector.shared.signedIn()
         } catch { self.error = error.localizedDescription }
     }
 
     func signOut() {
+        HolidayDetector.shared.signOut()
         TokenStore.clear()
         api.token = nil
         api.clearImages()
@@ -43,6 +45,8 @@ final class Session: NSObject, ASWebAuthenticationPresentationContextProviding {
         api.token = response.token
         user = response.user
         family = response.family
+        HolidayDetector.shared.signedIn()
+        if HolidayDetector.shared.homeName == nil { HolidayDetector.shared.requestHome() }
         error = nil
         UploadQueue.shared.credentialsChanged()
     }

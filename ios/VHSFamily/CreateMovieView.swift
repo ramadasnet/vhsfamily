@@ -7,6 +7,7 @@ struct CreateMovieView: View {
     @Environment(UploadQueue.self) private var uploads
     @State private var identifiers: [String]
     private let suggestedAlbumName: String?
+    private let suggestedAlbumID: String?
     @State private var selection: [PhotosPickerItem] = []
     @State private var picking = false
     @State private var mood = MovieMood.warm
@@ -29,9 +30,10 @@ struct CreateMovieView: View {
     @State private var saving = false
     @Environment(\.scenePhase) private var scenePhase
 
-    init(preselectedAssetIdentifiers: [String] = [], suggestedAlbumName: String? = nil) {
+    init(preselectedAssetIdentifiers: [String] = [], suggestedAlbumName: String? = nil, suggestedAlbumID: String? = nil) {
         _identifiers = State(initialValue: preselectedAssetIdentifiers)
         self.suggestedAlbumName = suggestedAlbumName
+        self.suggestedAlbumID = suggestedAlbumID
         _newAlbumName = State(initialValue: suggestedAlbumName ?? "")
     }
 
@@ -66,7 +68,7 @@ struct CreateMovieView: View {
                 .onChange(of: scenePhase) {
                     if scenePhase == .background && work != nil { cancel(); error = String(localized: "Creation paused. Keep the app open while making your film.") }
                 }
-                .onDisappear { player?.pause() }
+                .onDisappear { player?.pause(); work?.cancel() }
         }
     }
 
@@ -128,7 +130,7 @@ struct CreateMovieView: View {
                 Task {
                     do {
                         albums = try await session.api.request("/api/albums")
-                        albumID = suggestedAlbumName == nil ? (albums.first?.id ?? "") : ""
+                        albumID = suggestedAlbumID.flatMap { id in albums.contains { $0.id == id } ? id : nil } ?? (suggestedAlbumName == nil ? (albums.first?.id ?? "") : "")
                         choosingAlbum = true
                     } catch { self.error = error.localizedDescription }
                 }

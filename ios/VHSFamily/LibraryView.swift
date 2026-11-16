@@ -3,7 +3,9 @@ import PhotosUI
 import Photos
 
 struct LibraryTabs: View {
+    @Environment(HolidayDetector.self) private var holidays
     var body: some View {
+        @Bindable var holidays = holidays
         TabView {
             Tab("Albums", systemImage: "rectangle.stack") { AlbumsView() }
             Tab("Create", systemImage: "sparkles") {
@@ -13,6 +15,7 @@ struct LibraryTabs: View {
                 UploadsView()
             }
         }
+        .sheet(item: $holidays.presentedTrip) { TripSheet(trip: $0) }
     }
 }
 
@@ -32,6 +35,7 @@ struct PlaceholderView: View {
 struct AlbumsView: View {
     @Environment(Session.self) private var session
     @Environment(UploadQueue.self) private var uploads
+    @Environment(HolidayDetector.self) private var holidays
     @State private var albums: [AlbumDTO] = []
     @State private var loading = true
     @State private var error: String?
@@ -43,6 +47,23 @@ struct AlbumsView: View {
                 CinemaBackground()
                 ScrollView {
                     VStack(alignment: .leading, spacing: 24) {
+                        if let trip = holidays.pendingTrip {
+                            Button { holidays.presentedTrip = trip } label: {
+                                VStack(alignment: .leading, spacing: 10) {
+                                    Label("A holiday worth rewinding", systemImage: "airplane.arrival").font(.headline)
+                                    Text(trip.suggestedName).font(.system(.subheadline, design: .serif))
+                                    Text("Choose memories").font(.caption.bold())
+                                }.frame(maxWidth: .infinity, alignment: .leading).padding(20)
+                            }.buttonStyle(.glass)
+                        }
+                        if holidays.homeName == nil {
+                            VStack(alignment: .leading, spacing: 12) {
+                                Label("A home base for your memories", systemImage: "house").font(.headline)
+                                Text("Set your home city to recognise a holiday. If location is unavailable, we can find home from recent Photos locations.").font(.callout).foregroundStyle(.secondary)
+                                Button("Use current location", systemImage: "location") { holidays.requestHome() }.buttonStyle(.glass).disabled(holidays.locatingHome)
+                                if let error = holidays.error { ErrorBanner(message: error) }
+                            }.padding(18).glassEffect(in: .rect(cornerRadius: 22))
+                        }
                         HStack {
                             Label("THE HOME COLLECTION", systemImage: "record.circle").font(.system(.caption2, design: .monospaced).bold()).tracking(2).foregroundStyle(Color.tape)
                             Spacer()
@@ -89,7 +110,7 @@ struct AlbumsView: View {
             }
             .sheet(isPresented: $newAlbum) { NewAlbumView { album in albums.insert(album, at: 0) } }
             .sheet(isPresented: $settings) { SettingsView() }
-            .task { await load() }
+            .task { holidays.foreground(); await load() }
             .onChange(of: uploads.revision) { Task { await load() } }
         }
     }

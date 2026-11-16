@@ -2,6 +2,7 @@ import SwiftUI
 
 struct SettingsView: View {
     @Environment(Session.self) private var session
+    @Environment(HolidayDetector.self) private var holidays
     @Environment(\.dismiss) private var dismiss
     @AppStorage("uploadOverCellular") private var cellular = false
     @AppStorage("holidayReminders") private var reminders = false
@@ -26,7 +27,10 @@ struct SettingsView: View {
                 Section {
                     Toggle("Upload over cellular", isOn: $cellular)
                     Toggle("Holiday reminders", isOn: $reminders)
-                } header: { Text("Make room for memories") } footer: { Text("Cellular changes apply to future upload tasks. Holiday reminders are not enabled yet.") }
+                    LabeledContent("Home city", value: holidays.homeName ?? String(localized: "Not set"))
+                    Button("Use current location", systemImage: "location") { holidays.requestHome() }.disabled(holidays.locatingHome)
+                    if let error = holidays.error { ErrorBanner(message: error) }
+                } header: { Text("Make room for memories") } footer: { Text("Cellular changes apply to future uploads. Holiday reminders use visits and significant location changes with Always access, or your Photos locations when it is unavailable.") }
                 #if DEBUG
                 Section {
                     TextField("Server URL", text: $server).keyboardType(.URL).textContentType(.URL).textInputAutocapitalization(.never).autocorrectionDisabled()
@@ -56,6 +60,7 @@ struct SettingsView: View {
             }.navigationTitle("Settings").navigationBarTitleDisplayMode(.inline)
                 .toolbar { ToolbarItem(placement: .confirmationAction) { Button("Done") { dismiss() } } }
                 .onAppear { server = session.api.baseURL.absoluteString }
+                .onChange(of: reminders) { _, value in Task { await holidays.setReminders(value) } }
         }
     }
 }
