@@ -40,7 +40,7 @@
     <string name="done">OK</string>
     <string name="add_videos">Adicionar vídeos</string>
     <string name="added_to_uploads">Adicionado aos envios</string>
-    <string name="videos_unavailable">Alguns vídeos não estão disponíveis. Escolha-os de novo e tente novamente.</string>
+    <string name="google_no_account">Nenhuma conta Google disponível neste dispositivo. Adicione uma nos ajustes do sistema ou use outras opções de acesso.</string>
     <string name="play_video">Reproduzir %1$s</string>
     <string name="your_family">Sua família</string>
     <string name="family">Família</string>
@@ -80,6 +80,7 @@
     <string name="upload_notification_title">Enviando filmes de família</string>
     <plurals name="films_count">
         <item quantity="one">%d filme</item>
+        <item quantity="many">%d filmes</item>
         <item quantity="other">%d filmes</item>
     </plurals>
     <string name="holiday_prompt_title">Uma viagem que merece replay</string>

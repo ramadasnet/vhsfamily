@@ -2,11 +2,13 @@ package net.ramadas.vhsfamily.data
 
 import android.app.Activity
 import android.net.Uri
+import androidx.core.net.toUri
 import androidx.credentials.CredentialManager
 import androidx.credentials.CustomCredential
 import androidx.credentials.GetCredentialRequest
 import androidx.credentials.exceptions.GetCredentialCancellationException
 import androidx.credentials.exceptions.GetCredentialException
+import androidx.credentials.exceptions.NoCredentialException
 import com.google.android.libraries.identity.googleid.GetSignInWithGoogleOption
 import com.google.android.libraries.identity.googleid.GoogleIdTokenCredential
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -108,6 +110,8 @@ class Session(private val app: VhsApplication) {
             val idToken = GoogleIdTokenCredential.createFrom(credential.data).idToken
             accept(api.request("/api/auth/google", "POST", GoogleBody(idToken)))
         } catch (_: GetCredentialCancellationException) {
+        } catch (_: NoCredentialException) {
+            mutable.update { it.copy(error = api.string(R.string.google_no_account)) }
         } catch (error: GetCredentialException) {
             mutable.update { it.copy(error = error.message ?: api.string(R.string.could_not_open_sign_in)) }
         } catch (error: ApiException) {
@@ -118,7 +122,7 @@ class Session(private val app: VhsApplication) {
     }
 
     /** Start of the web flow; the server hands back vhsfamily://auth?code=... */
-    fun webSignInUri(): Uri = Uri.parse(api.resolve("/auth/app").toString())
+    fun webSignInUri(): Uri = api.resolve("/auth/app").toString().toUri()
 
     fun webSignInStarted() = mutable.update { it.copy(signingIn = true, error = null) }
 

@@ -6,6 +6,7 @@ import android.net.Network
 import android.net.NetworkCapabilities
 import android.net.NetworkRequest
 import android.net.Uri
+import androidx.core.net.toUri
 import androidx.work.BackoffPolicy
 import androidx.work.Constraints
 import androidx.work.ExistingWorkPolicy
@@ -13,6 +14,7 @@ import androidx.work.NetworkType
 import androidx.work.OneTimeWorkRequestBuilder
 import androidx.work.WorkManager
 import androidx.work.workDataOf
+import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
@@ -107,7 +109,7 @@ class UploadQueue(private val app: VhsApplication) {
                 synchronized(available) { available.remove(network); mutableWifi.value = available.isNotEmpty() }
             }
         })
-        app.scope.launch {
+        app.scope.launch(Dispatchers.IO) {
             // New and resumed work picks up the network policy; an upload in flight finishes its current part first.
             app.settings.uploadOverCellular.drop(1).collect { for (job in jobs.value) if (!job.terminal && owns(job)) schedule(job.id, ExistingWorkPolicy.KEEP, update = true) }
         }
@@ -214,7 +216,7 @@ class UploadQueue(private val app: VhsApplication) {
 
     fun cleanup(job: UploadJob) {
         folder(job.id).deleteRecursively()
-        job.sourceUri?.let { uri -> runCatching { app.contentResolver.releasePersistableUriPermission(Uri.parse(uri), Intent.FLAG_GRANT_READ_URI_PERMISSION) } }
+        job.sourceUri?.let { uri -> runCatching { app.contentResolver.releasePersistableUriPermission(uri.toUri(), Intent.FLAG_GRANT_READ_URI_PERMISSION) } }
     }
 
     fun status(job: UploadJob): String = app.getString(

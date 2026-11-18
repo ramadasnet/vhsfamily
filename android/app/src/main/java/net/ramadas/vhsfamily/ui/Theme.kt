@@ -22,10 +22,12 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.outlined.AutoAwesome
 import androidx.compose.material.icons.outlined.ErrorOutline
 import androidx.compose.material3.Icon
+import androidx.compose.material3.LocalContentColor
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.material3.darkColorScheme
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
@@ -58,6 +60,8 @@ private val colors = darkColorScheme(
     onPrimary = Color.White,
     secondary = Tape,
     onSecondary = Color.Black,
+    secondaryContainer = Color(0xFF2C2A26),
+    onSecondaryContainer = Tape,
     tertiary = Tape,
     background = Cinema,
     onBackground = Color.White,
@@ -74,7 +78,9 @@ private val colors = darkColorScheme(
 /** Dark cinema theme matching the iOS app, which always renders dark. */
 @Composable
 fun VhsTheme(content: @Composable () -> Unit) {
-    MaterialTheme(colorScheme = colors, content = content)
+    MaterialTheme(colorScheme = colors) {
+        CompositionLocalProvider(LocalContentColor provides colors.onBackground, content = content)
+    }
 }
 
 /** Monospaced, tracked caption used for the section eyebrows ("THE HOME COLLECTION"). */

@@ -43,7 +43,7 @@
     <string name="done">Done</string>
     <string name="add_videos">Add videos</string>
     <string name="added_to_uploads">Added to Uploads</string>
-    <string name="videos_unavailable">Some videos are unavailable. Choose them again and try again.</string>
+    <string name="google_no_account">No Google account is available on this device. Add one in system settings or use other sign-in options.</string>
     <string name="play_video">Play %1$s</string>
     <string name="your_family">Your family</string>
     <string name="family">Family</string>

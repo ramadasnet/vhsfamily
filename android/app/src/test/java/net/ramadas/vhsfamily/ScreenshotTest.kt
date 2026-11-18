@@ -1,0 +1,125 @@
+package net.ramadas.vhsfamily
+
+import android.app.Application
+import androidx.compose.foundation.background
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.CompositionLocalProvider
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.test.junit4.createComposeRule
+import androidx.compose.ui.test.onRoot
+import com.github.takahirom.roborazzi.RobolectricDeviceQualifiers
+import com.github.takahirom.roborazzi.captureRoboImage
+import net.ramadas.vhsfamily.data.AlbumDTO
+import net.ramadas.vhsfamily.data.AlbumDetail
+import net.ramadas.vhsfamily.data.FamilyDTO
+import net.ramadas.vhsfamily.data.SessionState
+import net.ramadas.vhsfamily.data.SessionUser
+import net.ramadas.vhsfamily.data.VideoDTO
+import net.ramadas.vhsfamily.holiday.HolidayTrip
+import net.ramadas.vhsfamily.holiday.HolidayUiState
+import net.ramadas.vhsfamily.ui.AlbumDetailScreen
+import net.ramadas.vhsfamily.ui.AlbumDetailState
+import net.ramadas.vhsfamily.ui.AlbumsScreen
+import net.ramadas.vhsfamily.ui.AlbumsState
+import net.ramadas.vhsfamily.ui.CinemaBackground
+import net.ramadas.vhsfamily.ui.LocalPreviewMode
+import net.ramadas.vhsfamily.ui.SettingsContent
+import net.ramadas.vhsfamily.ui.SettingsState
+import net.ramadas.vhsfamily.ui.SignInScreen
+import net.ramadas.vhsfamily.ui.UploadsScreen
+import net.ramadas.vhsfamily.ui.VhsTheme
+import net.ramadas.vhsfamily.upload.UploadJob
+import net.ramadas.vhsfamily.upload.UploadPhase
+import org.junit.Rule
+import org.junit.Test
+import org.junit.runner.RunWith
+import org.robolectric.RobolectricTestRunner
+import org.robolectric.annotation.Config
+import org.robolectric.annotation.GraphicsMode
+
+/** Screens rendered with sample data; `./gradlew recordRoborazziDebug` writes them to app/build/screenshots. */
+@RunWith(RobolectricTestRunner::class)
+@GraphicsMode(GraphicsMode.Mode.NATIVE)
+@Config(sdk = [36], qualifiers = RobolectricDeviceQualifiers.Pixel7, application = Application::class)
+class ScreenshotTest {
+    @get:Rule
+    val compose = createComposeRule()
+
+    private fun capture(name: String, content: @Composable () -> Unit) {
+        compose.setContent {
+            CompositionLocalProvider(LocalPreviewMode provides true) {
+                VhsTheme { CinemaBackground { content() } }
+            }
+        }
+        compose.onRoot().captureRoboImage("build/screenshots/$name.png")
+    }
+
+    @Test
+    fun signIn() = capture("sign-in") { SignInScreen(SessionState(restoring = false), {}, {}, {}) }
+
+    @Test
+    @Config(qualifiers = "+pt-rBR")
+    fun signInPortuguese() = capture("sign-in-pt-BR") { SignInScreen(SessionState(restoring = false), {}, {}, {}) }
+
+    @Test
+    fun albums() = capture("albums") {
+        AlbumsScreen(AlbumsState(albums, loading = false), HolidayUiState(homeName = "Berlin, Berlin", pendingTrip = trip), {}, {}, {}, {}, {}, {})
+    }
+
+    @Test
+    fun albumsHomeSetup() = capture("albums-home-setup") {
+        AlbumsScreen(AlbumsState(emptyList(), loading = false), HolidayUiState(), {}, {}, {}, {}, {}, {})
+    }
+
+    @Test
+    fun albumDetail() = capture("album-detail") {
+        AlbumDetailScreen(albums[0], AlbumDetailState(AlbumDetail(albums[0], videos), loading = false, queued = true), {}, {}, {}, {})
+    }
+
+    @Test
+    fun uploads() = capture("uploads") {
+        UploadsScreen(jobs, { status(it) }, null, {}, {}, {})
+    }
+
+    @Test
+    fun settings() = capture("settings") {
+        Box(Modifier.fillMaxSize().background(androidx.compose.material3.MaterialTheme.colorScheme.surface)) {
+            SettingsContent(
+                SettingsState(user, family, cellular = false, reminders = true, holidays = HolidayUiState(homeName = "Berlin, Berlin"), serverUrl = "https://vhsfamily.com", showDevelopment = true),
+                {}, {}, {}, {}, {}, {},
+            )
+        }
+    }
+
+    private fun status(job: UploadJob) = when {
+        job.phase == UploadPhase.Done -> "Done"
+        job.error != null -> "Failed"
+        job.phase == UploadPhase.Preparing -> "Preparing"
+        else -> "Uploading"
+    }
+
+    private companion object {
+        val user = SessionUser("u1", "Ana Ramadas", "ana@example.com", null, "f1", "owner")
+        val family = FamilyDTO("f1", "Ana's Family", "premium", 0.0)
+        val albums = listOf(
+            AlbumDTO("a1", "Lisbon October 2026", "Grandma's 80th and the trams.", null, "ready", 0, 12, 0.0, 0.0),
+            AlbumDTO("a2", "Christmas 1994", null, null, "ready", 0, 7, 0.0, 0.0),
+            AlbumDTO("a3", "First steps", null, null, "ready", 0, 3, 0.0, 0.0),
+            AlbumDTO("a4", "Summer at the lake", null, null, "ready", 0, 21, 0.0, 0.0),
+        )
+        val videos = listOf(
+            VideoDTO("v1", "a1", "Lisbon", "Lisbon · Oct 12, 2026", null, "/media/v1", null, "video/mp4", 1e7, 94.0, 1920, 1080, "ready", "google_photos", null, "Ana Ramadas", 0.0),
+            VideoDTO("v2", "a1", "Lisbon", "Birthday cake", null, "/media/v2", null, "video/mp4", 1e7, 31.0, 1920, 1080, "ready", "google_photos", null, "Igor", 0.0),
+            VideoDTO("v3", "a1", "Lisbon", "Tram 28", null, "/media/v3", null, "video/mp4", 1e7, 12.0, 1080, 1920, "processing", "google_photos", null, "Ana Ramadas", 0.0),
+        )
+        val trip = HolidayTrip("t1", 0, 0, 38.72, -9.14, "Lisbon")
+        val jobs = listOf(
+            UploadJob("j1", "b1", "u1", "s", title = "Lisbon · Oct 12, 2026", phase = UploadPhase.Parts, progress = 0.58),
+            UploadJob("j2", "b1", "u1", "s", title = "Birthday cake", phase = UploadPhase.Parts, progress = 0.31, error = "Could not reach VHS Family. Check your connection and try again."),
+            UploadJob("j3", "b1", "u1", "s", title = null, phase = UploadPhase.Preparing, progress = 0.06),
+            UploadJob("j4", "b2", "u1", "s", title = "Christmas morning", phase = UploadPhase.Done, progress = 1.0, videoComplete = true),
+        )
+    }
+}

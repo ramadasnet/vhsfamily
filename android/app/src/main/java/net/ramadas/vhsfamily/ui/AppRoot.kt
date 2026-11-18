@@ -1,7 +1,7 @@
 package net.ramadas.vhsfamily.ui
 
-import android.app.Activity
 import androidx.activity.compose.BackHandler
+import androidx.activity.compose.LocalActivity
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.PickVisualMediaRequest
 import androidx.activity.result.contract.ActivityResultContracts
@@ -30,7 +30,6 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.stringResource
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import kotlinx.coroutines.launch
@@ -51,7 +50,7 @@ fun AppRoot(onWebSignIn: () -> Unit) {
     val app = VhsApplication.instance
     val session by app.session.state.collectAsStateWithLifecycle()
     var settings by remember { mutableStateOf(false) }
-    val activity = LocalContext.current as Activity
+    val activity = LocalActivity.current ?: return
     val scope = rememberCoroutineScope()
     CinemaBackground {
         when {
