@@ -22,6 +22,10 @@ check:
 typecheck:
 	bun run typecheck
 
+# Run the backend unit tests
+test:
+	bun run test
+
 # Run ESLint only
 lint:
 	bun run lint
@@ -60,4 +64,4 @@ update:
 	npm pkg set version=$(shell date '+%y.%-V%u.1%H%M')
 	$(MAKE) check
 
-.PHONY: clean install build check typecheck lint dev dev-local preview db-generate db-migrate db-migrate-remote deploy update
+.PHONY: clean install build check typecheck test lint dev dev-local preview db-generate db-migrate db-migrate-remote deploy update

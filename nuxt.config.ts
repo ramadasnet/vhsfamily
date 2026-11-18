@@ -116,6 +116,8 @@ export default defineNuxtConfig({
 
     runtimeConfig: {
         appleBundleId: "net.ramadas.vhsfamily",
+        // Accepted audiences (comma-separated OAuth client IDs) of native Google ID tokens; empty uses oauth.google.clientId.
+        googleAudience: "",
         // Sealed-cookie session password (>= 32 chars). Set NUXT_SESSION_PASSWORD in production.
         session: {
             name: "vhs-session",

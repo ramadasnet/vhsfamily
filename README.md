@@ -45,6 +45,7 @@ Everything is read from environment variables – see `.env.example` for the exa
 
 - **Google / Microsoft / X login** – `NUXT_OAUTH_<PROVIDER>_CLIENT_ID` / `_CLIENT_SECRET`.
 - **Native Sign in with Apple** – `POST /api/auth/apple` accepts `{ identityToken, fullName? }` and returns the same bearer-token response as `/api/auth/app/token`. Set `NUXT_APPLE_BUNDLE_ID` to the iOS bundle identifier (default `net.ramadas.vhsfamily`); Apple signatures and token claims are verified server-side.
+- **Native Sign in with Google** – `POST /api/auth/google` accepts `{ idToken }` from Android Credential Manager and returns the same bearer-token response. The token is verified against Google's public keys; its audience must be one of `NUXT_GOOGLE_AUDIENCE` (comma-separated Web client IDs, default `NUXT_OAUTH_GOOGLE_CLIENT_ID`). It links to the same `google` account as the web login.
 - **Google Photos import** – enable the _Google Photos Picker API_ in the same Google Cloud project; optionally set separate `NUXT_GOOGLE_PHOTOS_*` credentials.
 - **AI covers** – `NUXT_OPENROUTER_API_KEY`, plus optional `NUXT_OPENROUTER_IMAGE_MODEL` / `NUXT_OPENROUTER_TEXT_MODEL`.
 
