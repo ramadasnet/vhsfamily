@@ -1,0 +1,32 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="holiday_no_recent_photos">Ainda não há fotos recentes com localização. Você pode definir sua cidade depois.</string>
+    <string name="holiday_welcome_home">Bem-vindo de volta.</string>
+    <string name="holiday_welcome_body">Você voltou de %1$s — %2$s e %3$s estão prontos para compartilhar</string>
+    <plurals name="holiday_photos">
+        <item quantity="one">%d foto</item>
+        <item quantity="many">%d fotos</item>
+        <item quantity="other">%d fotos</item>
+    </plurals>
+    <plurals name="holiday_videos">
+        <item quantity="one">%d vídeo</item>
+        <item quantity="many">%d vídeos</item>
+        <item quantity="other">%d vídeos</item>
+    </plurals>
+    <plurals name="holiday_selected">
+        <item quantity="one">%d selecionado</item>
+        <item quantity="many">%d selecionados</item>
+        <item quantity="other">%d selecionados</item>
+    </plurals>
+    <string name="holiday_welcome_back">BEM-VINDO DE VOLTA</string>
+    <string name="holiday_intro">Uma viagem que merece replay. Suas memórias já estão selecionadas; escolha suas favoritas.</string>
+    <string name="holiday_select_all">Selecionar tudo</string>
+    <string name="holiday_deselect_all">Desmarcar tudo</string>
+    <string name="holiday_no_memories">Nenhuma memória acessível nestas datas. Verifique o acesso à galeria nas Configurações.</string>
+    <string name="holiday_trip_photo">Foto da viagem</string>
+    <string name="holiday_trip_video">Vídeo da viagem</string>
+    <string name="holiday_upload_videos">Enviar vídeos</string>
+    <string name="holiday_create_movie">Criar um filme</string>
+    <string name="holiday_footer">Apenas os vídeos selecionados serão enviados. As fotos podem virar um filme, inteiramente no seu telefone.</string>
+    <string name="holiday_not_now">Agora não</string>
+</resources>
