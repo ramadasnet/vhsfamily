@@ -47,7 +47,7 @@ private struct HolidayState: Codable {
 @MainActor @Observable
 final class HolidayDetector: NSObject, @preconcurrency CLLocationManagerDelegate, UNUserNotificationCenterDelegate {
     static let shared = HolidayDetector()
-    static let refreshID = "net.ramadas.vhsfamily.refresh"
+    static let refreshID = "com.vhsfamily.app.refresh"
     var presentedTrip: HolidayTrip?
     var error: String?
     var locatingHome = false

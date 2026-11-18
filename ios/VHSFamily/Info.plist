@@ -19,5 +19,5 @@
  <key>NSLocationAlwaysAndWhenInUseUsageDescription</key><string>Recognize your return from a trip when holiday reminders are enabled.</string>
  <key>NSUserNotificationsUsageDescription</key><string>Remind you to preserve memories after a holiday.</string>
  <key>UIBackgroundModes</key><array><string>fetch</string><string>processing</string></array>
- <key>BGTaskSchedulerPermittedIdentifiers</key><array><string>net.ramadas.vhsfamily.upload</string><string>net.ramadas.vhsfamily.upload.*</string><string>net.ramadas.vhsfamily.refresh</string></array>
+ <key>BGTaskSchedulerPermittedIdentifiers</key><array><string>com.vhsfamily.app.upload</string><string>com.vhsfamily.app.upload.*</string><string>com.vhsfamily.app.refresh</string></array>
 </dict></plist>
