@@ -1,0 +1,29 @@
+# VHS Family: agent briefing
+
+Private "Netflix for family videos". One backend (Nuxt 4 on Cloudflare Workers, D1 + R2) serves the web app and three native clients.
+
+## Layout
+
+| Path       | What                                                                                                   | Check                                                                       |
+| ---------- | ------------------------------------------------------------------------------------------------------ | --------------------------------------------------------------------------- |
+| `app/`     | Nuxt web app (Vue 3, Tailwind 4)                                                                       | `bun run typecheck`                                                         |
+| `server/`  | Nitro API (`server/api`), OAuth + media routes (`server/routes`), Drizzle schema, utils (auto-imported) | `bun run typecheck`, `bun run test` (bun test, `tests/`)                     |
+| `shared/`  | Types, i18n (en, pt-BR), plan limits shared by client and server                                       |                                                                             |
+| `ios/`     | SwiftUI app, iOS 26, no dependencies                                                                   | Xcode 26 (`ios/README.md`)                                                  |
+| `android/` | Kotlin + Compose app, minSdk 33, targetSdk 37                                                          | `cd android && ./gradlew assembleDebug lintDebug testDebugUnitTest`         |
+| `ripper/`  | Tauri 2 desktop VHS capture app (Windows)                                                              | `ripper/README.md`                                                          |
+
+`bun run lint` calls ESLint, which is not installed in this repo; typecheck and tests are the working backend checks.
+
+## Native app contract
+
+- Auth: native clients get a sealed bearer token (`AppTokenResponse`) from `POST /api/auth/apple {identityToken}` (iOS), `POST /api/auth/google {idToken}` (Android) or the web flow `/auth/app` → `vhsfamily://auth?code=…` → `POST /api/auth/app/token`. Every API call sends `Authorization: Bearer <token>`. ID tokens are verified in `server/utils/id-token.ts` (RS256 against the provider JWKS, WebCrypto). Provider accounts link through `resolveProviderUser` in `server/utils/auth.ts`: the native Google endpoint uses provider `google` with the token `sub`, the same key as the web Google login.
+- Config: `NUXT_APPLE_BUNDLE_ID` (Apple audience), `NUXT_GOOGLE_AUDIENCE` (comma-separated Google Web client IDs; empty falls back to `NUXT_OAUTH_GOOGLE_CLIENT_ID`). Android reads its Web client ID from `android/local.properties` `vhsfamily.googleServerClientId` or `VHSFAMILY_GOOGLE_SERVER_CLIENT_ID` into BuildConfig; never commit client IDs, keystores or keys.
+- Uploads: `POST /api/upload/init` (source `apple_photos` from iOS, `google_photos` from Android) → `PUT /api/upload/part?videoId&partNumber` per part → `POST /api/upload/complete` → `POST /api/upload/poster` (multipart `file`); `POST /api/upload/abort` cancels (404 = gone, 409 = already complete).
+- Both mobile apps are feature twins: when changing one, check the other. Strings live in `ios/VHSFamily/Localizable.xcstrings` and `android/app/src/main/res/values*/strings*.xml` (en + pt-BR).
+
+## Android notes
+
+- Packages: `data/` (API client, session, settings, Keystore token), `ui/` (screens; each has a stateless composable for screenshot tests), `upload/` (WorkManager queue), `movie/` (ML Kit + Gemini Nano + Media3 Transformer), `holiday/` (location, MediaStore scan, notifications, trip sheet).
+- AGP 9 built-in Kotlin: do not apply `org.jetbrains.kotlin.android`. Versions live in `android/gradle/libs.versions.toml`.
+- Screenshots: `./gradlew recordRoborazziDebug` (Robolectric, no emulator) writes `app/build/screenshots`.

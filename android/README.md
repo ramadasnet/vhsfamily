@@ -1,0 +1,42 @@
+# VHS Family for Android
+
+Native Kotlin + Jetpack Compose (Material 3) app with the same features as the iOS app in `ios/`: Sign in with Google, family albums, persistent background uploads, on-device AI movies and holiday reminders. English and pt-BR.
+
+Requires JDK 21 and the Android SDK (platform 37, build-tools 37.0.0). minSdk 33 (Android 13), targetSdk 37.
+
+```sh
+cd android
+./gradlew assembleDebug          # app/build/outputs/apk/debug/app-debug.apk
+./gradlew lintDebug testDebugUnitTest
+./gradlew recordRoborazziDebug   # screenshot tests → app/build/screenshots/*.png
+```
+
+## Configuration
+
+Nothing secret is committed. Values are read from `android/local.properties` (git-ignored) or the environment and compiled into `BuildConfig`:
+
+| local.properties                 | Environment                          | Purpose                                                                                   | Default                  |
+| -------------------------------- | ------------------------------------ | ----------------------------------------------------------------------------------------- | ------------------------ |
+| `vhsfamily.googleServerClientId` | `VHSFAMILY_GOOGLE_SERVER_CLIENT_ID`  | Google OAuth **Web** client ID passed to Credential Manager; it becomes the ID token's `aud`. | Empty: the Google button explains it is not configured |
+| `vhsfamily.serverUrl`            | `VHSFAMILY_SERVER_URL`               | API server.                                                                               | `https://vhsfamily.com`  |
+
+The backend accepts the token when its audience is in `NUXT_GOOGLE_AUDIENCE` (comma-separated), which defaults to `NUXT_OAUTH_GOOGLE_CLIENT_ID`. Using the existing web login client therefore needs no backend change, and native and web Google sign-ins resolve to the same account (same `google` provider id, the Google `sub`).
+
+Debug builds expose a Server URL field in Settings (also before sign-in). Use `http://10.0.2.2:3003` from the emulator. Changing servers signs out. Release builds cannot override the server.
+
+### Google Cloud Console
+
+1. In the Google Cloud project that holds the web OAuth client, create an OAuth client of type **Android** for package `net.ramadas.vhsfamily` with the SHA-1 of each signing certificate: the debug keystore (`keytool -list -v -keystore ~/.android/debug.keystore -alias androiddebugkey -storepass android`), the upload key, and the Play App Signing key from Play Console → Setup → App signing. The Android client ID is not used in code; it authorizes the package + certificate.
+2. Put the **Web** client ID in `vhsfamily.googleServerClientId`.
+
+### Play Console
+
+- Declare background location (holiday reminders) with the in-app explanation and a short video, READ_MEDIA_IMAGES / READ_MEDIA_VIDEO under the Photo and Video Permissions policy (holiday detection scans photo locations without user interaction), and the `dataSync` foreground service type (uploads).
+- Data safety: location, photos and videos are processed on device; only videos the user uploads leave the device.
+
+## How it works
+
+- **Sign-in:** Credential Manager `GetSignInWithGoogleOption` → `POST /api/auth/google {idToken}`. "Other sign-in options" opens `/auth/app` in an Auth Tab (Custom Tab fallback); the `vhsfamily://auth?code=…` redirect is exchanged at `/api/auth/app/token`. The bearer token is encrypted with an Android Keystore AES key.
+- **Media:** "Add videos" and "Choose memories" use the system Photo Picker, which includes Google Photos cloud media and needs no permission. Since 2025 the Google Photos Library API only returns app-created items, so it is not used.
+- **Uploads:** jobs are persisted in no-backup storage and run as unique WorkManager work (foreground `dataSync` when allowed) with a Wi-Fi only (unmetered) or any-network constraint from Settings. The worker copies the original, reads metadata, uploads each multipart range directly from the file, then completes and uploads the poster. Jobs survive app close and reboot, retry transient failures three times, and can be cancelled (server abort) or retried.
+- **AI movies, holiday reminders:** see `movie/` and `holiday/`.
