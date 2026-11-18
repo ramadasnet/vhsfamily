@@ -164,7 +164,7 @@ object MovieRenderer {
         effects += Presentation.createForWidthAndHeight(width, height, Presentation.LAYOUT_SCALE_TO_FIT_WITH_CROP)
         if (video == null) effects += KenBurns(clock, focusInFrame(moment, width, height))
         effects += GradeEffect(gradeMatrix(mood))
-        if (caption.isNotEmpty()) effects += OverlayEffect(listOf(CaptionOverlay(captionBitmap(caption, width, height), clock, fade)))
+        if (caption.isNotEmpty()) effects += OverlayEffect(listOf(CaptionOverlay(captionBitmap(caption, width, height), clock, fade, 320f / height - 1f)))
         effects += FadeEffect(clock, fade)
         if (video == null) {
             val item = MediaItem.Builder().setUri(Uri.fromFile(moment.image)).setImageDurationMs((duration * 1000).toLong()).build()
@@ -242,9 +242,9 @@ object MovieRenderer {
     }
 
     /** Caption shown only between the fades. */
-    private class CaptionOverlay(private val bitmap: Bitmap, private val clock: SceneClock, private val fade: Double) : BitmapOverlay() {
-        private val visible = StaticOverlaySettings.Builder().build()
-        private val hidden = StaticOverlaySettings.Builder().setAlphaScale(0f).build()
+    private class CaptionOverlay(private val bitmap: Bitmap, private val clock: SceneClock, private val fade: Double, anchorY: Float) : BitmapOverlay() {
+        private val visible = StaticOverlaySettings.Builder().setBackgroundFrameAnchor(0f, anchorY).build()
+        private val hidden = StaticOverlaySettings.Builder().setBackgroundFrameAnchor(0f, anchorY).setAlphaScale(0f).build()
 
         override fun getBitmap(presentationTimeUs: Long): Bitmap = bitmap
 
@@ -253,6 +253,9 @@ object MovieRenderer {
             return if (local > fade && local < clock.duration - fade) visible else hidden
         }
     }
+
+    private const val BAND_TOP = 260f
+    private const val BAND_HEIGHT = 200
 
     private val ink = Color.rgb(232, 224, 204)
     private val red = Color.rgb(230, 9, 20)
@@ -270,9 +273,14 @@ object MovieRenderer {
         return bitmap
     }
 
+    /**
+     * Only the caption band is rasterized: every caption is held in memory for the whole export, and a full frame
+     * would cost about 8 MB each. The band sits [BAND_TOP] px above the bottom edge and is anchored there.
+     */
     private fun captionBitmap(caption: String, width: Int, height: Int): Bitmap {
-        val bitmap = createBitmap(width, height)
+        val bitmap = createBitmap(width, BAND_HEIGHT)
         val canvas = Canvas(bitmap)
+        canvas.translate(0f, -(height - BAND_TOP))
         canvas.drawRect(55f, height - 250f, width - 55f, height - 80f, Paint().apply { color = Color.argb(122, 0, 0, 0) })
         canvas.drawRect(65f, height - 225f, 70f, height - 100f, Paint().apply { color = red })
         draw(canvas, caption, Typeface.create("sans-serif-medium", Typeface.NORMAL), 38f, 100f, height - 230f, width - 165, 135f)

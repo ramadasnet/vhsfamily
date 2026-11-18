@@ -12,6 +12,7 @@ import androidx.work.ForegroundInfo
 import androidx.work.WorkerParameters
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.NonCancellable
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.withContext
 import kotlinx.serialization.Serializable
@@ -52,6 +53,8 @@ class UploadWorker(context: Context, params: WorkerParameters) : CoroutineWorker
             try {
                 step(job)
             } catch (error: CancellationException) {
+                // A stopped worker still has to abort an upload it already registered, or the row lives on.
+                withContext(NonCancellable) { abortIfNeeded(id) }
                 throw error
             } catch (error: Exception) {
                 val failure = error as? ApiException ?: ApiException(error.message ?: error.toString())
@@ -76,6 +79,14 @@ class UploadWorker(context: Context, params: WorkerParameters) : CoroutineWorker
             UploadPhase.Abort -> abort(job)
             UploadPhase.Done, UploadPhase.Cancelled -> Unit
         }
+    }
+
+    /** Sends the abort for a job whose cancellation arrived after /api/upload/init had already created the video. */
+    private suspend fun abortIfNeeded(id: String) {
+        val job = queue.job(id) ?: return
+        if (job.videoId == null || job.videoComplete || job.terminal) return
+        if (!job.cancelRequested || !queue.owns(job)) return
+        runCatching { abort(job) }
     }
 
     private suspend fun prepare(start: UploadJob) {
@@ -108,15 +119,19 @@ class UploadWorker(context: Context, params: WorkerParameters) : CoroutineWorker
                 }
             }
             val metadata = job.metadata!!
-            val response: InitResponse = api.request(
-                "/api/upload/init", "POST",
-                InitBody(
-                    filename = metadata.filename, mimeType = metadata.mimeType, sizeBytes = metadata.sizeBytes, title = metadata.title,
-                    durationSec = metadata.durationSec, width = metadata.width.takeIf { it > 0 }, height = metadata.height.takeIf { it > 0 },
-                    recordedAt = metadata.recordedAt, albumId = job.albumId,
-                    newAlbum = if (job.albumId == null) job.newAlbumName?.let { NewAlbum(it) } else null,
-                ),
-            )
+            // This call creates the album and video server-side, so it must finish even when the work is being
+            // cancelled: losing its response would strand a row nothing can abort. Cancellation is picked up next.
+            val response: InitResponse = withContext(NonCancellable) {
+                api.request<InitResponse, InitBody>(
+                    "/api/upload/init", "POST",
+                    InitBody(
+                        filename = metadata.filename, mimeType = metadata.mimeType, sizeBytes = metadata.sizeBytes, title = metadata.title,
+                        durationSec = metadata.durationSec, width = metadata.width.takeIf { it > 0 }, height = metadata.height.takeIf { it > 0 },
+                        recordedAt = metadata.recordedAt, albumId = job.albumId,
+                        newAlbum = if (job.albumId == null) job.newAlbumName?.let { NewAlbum(it) } else null,
+                    ),
+                )
+            }
             queue.update(job.id) { it.copy(videoId = response.videoId, partSize = response.partSize) }
             queue.updateBatch(job.batch) { it.copy(albumId = response.albumId) }
             job = queue.job(job.id) ?: return
