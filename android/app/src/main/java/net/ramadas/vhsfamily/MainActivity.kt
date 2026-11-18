@@ -47,9 +47,8 @@ class MainActivity : ComponentActivity() {
 
     private fun webSignIn() {
         if (app.session.state.value.signingIn) return
-        app.session.webSignInStarted()
         try {
-            AuthTabIntent.Builder().build().launch(authTab, app.session.webSignInUri(), "vhsfamily")
+            AuthTabIntent.Builder().build().launch(authTab, app.session.beginWebSignIn(), "vhsfamily")
         } catch (_: Exception) {
             app.session.webSignInEnded(getString(R.string.could_not_open_sign_in))
         }

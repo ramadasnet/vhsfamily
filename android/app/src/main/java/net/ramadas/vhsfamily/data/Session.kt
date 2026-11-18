@@ -19,6 +19,7 @@ import kotlinx.serialization.Serializable
 import net.ramadas.vhsfamily.BuildConfig
 import net.ramadas.vhsfamily.R
 import net.ramadas.vhsfamily.VhsApplication
+import java.util.UUID
 
 data class SessionState(
     val restoring: Boolean = true,
@@ -35,6 +36,7 @@ class Session(private val app: VhsApplication) {
     private val mutable = MutableStateFlow(SessionState())
     val state: StateFlow<SessionState> = mutable.asStateFlow()
     val user: SessionUser? get() = mutable.value.user
+    private var pendingWebState: String? = null
 
     init {
         api.token = tokens.read()
@@ -65,6 +67,7 @@ class Session(private val app: VhsApplication) {
     }
 
     fun signOut() {
+        pendingWebState = null
         app.holidays.signOut()
         tokens.clear()
         api.token = null
@@ -121,19 +124,32 @@ class Session(private val app: VhsApplication) {
         }
     }
 
-    /** Start of the web flow; the server hands back vhsfamily://auth?code=... */
-    fun webSignInUri(): Uri = api.resolve("/auth/app").toString().toUri()
+    /**
+     * Starts the web flow: returns the URL to open and remembers the state the server must echo back,
+     * so a `vhsfamily://auth` link from elsewhere cannot swap the signed-in account.
+     */
+    fun beginWebSignIn(): Uri {
+        val state = UUID.randomUUID().toString()
+        pendingWebState = state
+        mutable.update { it.copy(signingIn = true, error = null) }
+        return api.resolve("/auth/app?state=$state").toString().toUri()
+    }
 
-    fun webSignInStarted() = mutable.update { it.copy(signingIn = true, error = null) }
+    fun webSignInEnded(error: String? = null) {
+        pendingWebState = null
+        mutable.update { it.copy(signingIn = false, error = error ?: it.error) }
+    }
 
-    fun webSignInEnded(error: String? = null) = mutable.update { it.copy(signingIn = false, error = error ?: it.error) }
-
-    /** Completes the web flow from the Auth Tab result or the deep link. */
+    /** Completes the web flow from the Auth Tab result or the deep link; anything else is ignored. */
     suspend fun completeWebSignIn(uri: Uri) {
+        val expected = pendingWebState
+        val ours = uri.scheme == "vhsfamily" && uri.host == "auth"
+        if (!ours || expected == null) return
+        pendingWebState = null
         mutable.update { it.copy(signingIn = true, error = null) }
         try {
-            val code = uri.takeIf { it.scheme == "vhsfamily" && it.host == "auth" }?.getQueryParameter("code")
-                ?: throw ApiException(api.string(R.string.callback_invalid))
+            if (uri.getQueryParameter("state") != expected) throw ApiException(api.string(R.string.callback_invalid))
+            val code = uri.getQueryParameter("code") ?: throw ApiException(api.string(R.string.callback_invalid))
             accept(api.request("/api/auth/app/token", "POST", CodeBody(code)))
         } catch (error: ApiException) {
             mutable.update { it.copy(error = error.message) }

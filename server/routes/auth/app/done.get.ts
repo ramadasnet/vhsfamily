@@ -6,7 +6,9 @@
 export default defineEventHandler(async (event) => {
   const session = await requireUserSession(event)
   const code = await issueAppCode(session.user.id)
-  const deepLink = `vhsfamily://auth?code=${encodeURIComponent(code)}`
+  const state = getCookie(event, APP_STATE_COOKIE)
+  if (state) deleteCookie(event, APP_STATE_COOKIE, {path: '/'})
+  const deepLink = `vhsfamily://auth?code=${encodeURIComponent(code)}${state ? `&state=${encodeURIComponent(state)}` : ''}`
   const escaped = code.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;')
 
   setHeader(event, 'content-type', 'text/html; charset=utf-8')

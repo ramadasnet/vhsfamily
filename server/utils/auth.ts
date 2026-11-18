@@ -10,6 +10,7 @@ export interface AuthContext {
 
 const PENDING_INVITE_COOKIE = "vhs_pending_invite"
 const APP_LOGIN_COOKIE = "vhs_app_login"
+export const APP_STATE_COOKIE = "vhs_app_state"
 const APP_CODE_KIND = "vhs-app-code"
 const APP_TOKEN_KIND = "vhs-app-token"
 const APP_CODE_TTL = 2 * 60 * 1000
