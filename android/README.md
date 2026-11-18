@@ -26,8 +26,10 @@ Debug builds expose a Server URL field in Settings (also before sign-in). Use `h
 
 ### Google Cloud Console
 
-1. In the Google Cloud project that holds the web OAuth client, create an OAuth client of type **Android** for package `net.ramadas.vhsfamily` with the SHA-1 of each signing certificate: the debug keystore (`keytool -list -v -keystore ~/.android/debug.keystore -alias androiddebugkey -storepass android`), the upload key, and the Play App Signing key from Play Console → Setup → App signing. The Android client ID is not used in code; it authorizes the package + certificate.
+1. In the Google Cloud project that holds the web OAuth client, create an OAuth client of type **Android** for package `com.vhsfamily.app` with the SHA-1 of each signing certificate: the debug keystore (`keytool -list -v -keystore ~/.android/debug.keystore -alias androiddebugkey -storepass android`), the upload key, and the Play App Signing key from Play Console → Setup → App signing. The Android client ID is not used in code; it authorizes the package + certificate.
 2. Put the **Web** client ID in `vhsfamily.googleServerClientId`.
+
+The package name is the one the Android client is bound to; the OAuth consent screen's authorised domain (currently ramadas.net) only governs the consent-screen homepage and privacy links. Add vhsfamily.com there if the consent screen should describe the app under its own domain.
 
 ### Play Console
 

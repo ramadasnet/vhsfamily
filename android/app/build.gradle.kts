@@ -16,11 +16,11 @@ fun config(name: String, env: String, default: String = "") =
     localProperties.getProperty(name) ?: System.getenv(env) ?: default
 
 android {
-    namespace = "net.ramadas.vhsfamily"
+    namespace = "com.vhsfamily.app"
     compileSdk = 37
 
     defaultConfig {
-        applicationId = "net.ramadas.vhsfamily"
+        applicationId = "com.vhsfamily.app"
         minSdk = 33
         targetSdk = 37
         versionCode = 1

@@ -1,0 +1,158 @@
+package com.vhsfamily.app.movie
+
+import android.content.ContentValues
+import android.net.Uri
+import android.os.Environment
+import android.provider.MediaStore
+import androidx.annotation.StringRes
+import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.Job
+import kotlinx.coroutines.ensureActive
+import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.flow.asStateFlow
+import kotlinx.coroutines.flow.update
+import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
+import com.vhsfamily.app.R
+import com.vhsfamily.app.VhsApplication
+import java.io.File
+import java.io.IOException
+import java.util.UUID
+
+enum class MovieStage(@param:StringRes val label: Int) {
+    Picking(R.string.movie_stage_picking),
+    Writing(R.string.movie_stage_writing),
+    Rendering(R.string.movie_stage_rendering),
+}
+
+/** Everything the Create screen shows: the setup choices, a running creation, or the finished [movie]. */
+data class CreateMovieUiState(
+    val selection: List<Uri> = emptyList(),
+    val mood: MovieMood = MovieMood.Warm,
+    val length: Int = 30,
+    val stage: MovieStage? = null,
+    val progress: Double = 0.0,
+    val movie: File? = null,
+    val title: String = "",
+    val error: String? = null,
+    val saving: Boolean = false,
+    val saved: Boolean = false,
+    val queued: Boolean = false,
+)
+
+/**
+ * App-wide movie creation, so a film keeps rendering while the user switches tabs. Working files live in the cache;
+ * only the finished movie is kept, until "Make another movie".
+ */
+class MovieCreation(private val app: VhsApplication) {
+    // Anything left here belongs to a process that died mid-creation.
+    private val root = File(app.cacheDir, "movies").apply { deleteRecursively() }
+    private val mutableState = MutableStateFlow(CreateMovieUiState())
+    val state: StateFlow<CreateMovieUiState> = mutableState.asStateFlow()
+    private var work: Job? = null
+    private var folder: File? = null
+    var suggestedAlbumName: String? = null
+        private set
+    var suggestedAlbumId: String? = null
+        private set
+
+    fun select(uris: List<Uri>) = mutableState.update { it.copy(selection = uris, error = null) }
+
+    fun setMood(mood: MovieMood) = mutableState.update { it.copy(mood = mood) }
+
+    fun setLength(seconds: Int) = mutableState.update { it.copy(length = seconds) }
+
+    fun setTitle(title: String) = mutableState.update { it.copy(title = title) }
+
+    fun setError(error: String?) = mutableState.update { it.copy(error = error) }
+
+    fun markQueued() = mutableState.update { it.copy(queued = true, error = null) }
+
+    fun create(suggestedAlbumName: String?, suggestedAlbumId: String?) {
+        if (work != null) return
+        this.suggestedAlbumName = suggestedAlbumName
+        this.suggestedAlbumId = suggestedAlbumId
+        val request = state.value
+        val target = request.length.toDouble()
+        val directory = File(root, UUID.randomUUID().toString())
+        folder = directory
+        mutableState.update { it.copy(error = null, progress = 0.0, stage = MovieStage.Picking) }
+        work = app.scope.launch {
+            var movie: File? = null
+            try {
+                directory.mkdirs()
+                val moments = MovieAnalysis.run(app, request.selection, directory, target, request.mood) { fraction ->
+                    mutableState.update { it.copy(progress = fraction * 0.3) }
+                }
+                ensureActive()
+                mutableState.update { it.copy(stage = MovieStage.Writing, progress = 0.32) }
+                val story = MovieStoryPlanner.make(app, moments, request.mood, suggestedAlbumName)
+                ensureActive()
+                mutableState.update { it.copy(stage = MovieStage.Rendering, progress = 0.4) }
+                val result = MovieRenderer.render(app, story, request.mood, target, directory) { fraction ->
+                    mutableState.update { it.copy(progress = 0.4 + fraction * 0.6) }
+                }
+                ensureActive()
+                withContext(Dispatchers.IO) { directory.listFiles()?.filter { it != result }?.forEach { it.deleteRecursively() } }
+                movie = result
+                mutableState.update { it.copy(title = story.title, movie = result) }
+            } catch (error: Exception) {
+                if (error !is CancellationException) mutableState.update { it.copy(error = error.message ?: error.toString()) }
+            } finally {
+                if (movie == null) {
+                    directory.deleteRecursively()
+                    folder = null
+                }
+                mutableState.update { it.copy(stage = null) }
+                work = null
+            }
+        }
+    }
+
+    fun cancel() {
+        work?.cancel()
+    }
+
+    /** Clears the finished film and its files, keeping the selection and choices for another take. */
+    fun reset() {
+        folder?.deleteRecursively()
+        folder = null
+        mutableState.update { it.copy(movie = null, title = "", saved = false, queued = false, error = null) }
+    }
+
+    /** Copies the film into Movies/VHS Family through MediaStore; no permission is needed for the app's own files. */
+    fun save() {
+        val movie = state.value.movie ?: return
+        mutableState.update { it.copy(saving = true) }
+        app.scope.launch {
+            try {
+                withContext(Dispatchers.IO) {
+                    val resolver = app.contentResolver
+                    val name = state.value.title.trim().replace(Regex("""[\\/:*?"<>|]"""), "").ifEmpty { app.getString(R.string.movie_card_brand) }
+                    val values = ContentValues().apply {
+                        put(MediaStore.Video.Media.DISPLAY_NAME, "$name.mp4")
+                        put(MediaStore.Video.Media.MIME_TYPE, "video/mp4")
+                        put(MediaStore.Video.Media.RELATIVE_PATH, "${Environment.DIRECTORY_MOVIES}/VHS Family")
+                        put(MediaStore.Video.Media.IS_PENDING, 1)
+                    }
+                    val uri = resolver.insert(MediaStore.Video.Media.getContentUri(MediaStore.VOLUME_EXTERNAL_PRIMARY), values)
+                        ?: throw IOException(app.getString(R.string.movie_error_save))
+                    try {
+                        resolver.openOutputStream(uri)?.use { output -> movie.inputStream().use { it.copyTo(output) } } ?: throw IOException(app.getString(R.string.movie_error_save))
+                        resolver.update(uri, ContentValues().apply { put(MediaStore.Video.Media.IS_PENDING, 0) }, null, null)
+                    } catch (error: Exception) {
+                        resolver.delete(uri, null, null)
+                        throw error
+                    }
+                }
+                mutableState.update { it.copy(saved = true) }
+            } catch (error: Exception) {
+                mutableState.update { it.copy(error = error.message ?: error.toString()) }
+            } finally {
+                mutableState.update { it.copy(saving = false) }
+            }
+        }
+    }
+}
