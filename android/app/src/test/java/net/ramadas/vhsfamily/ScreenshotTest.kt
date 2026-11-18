@@ -1,6 +1,7 @@
 package net.ramadas.vhsfamily
 
 import android.app.Application
+import android.net.Uri
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.fillMaxSize
@@ -18,6 +19,13 @@ import net.ramadas.vhsfamily.data.SessionState
 import net.ramadas.vhsfamily.data.SessionUser
 import net.ramadas.vhsfamily.data.VideoDTO
 import net.ramadas.vhsfamily.holiday.HolidayTrip
+import net.ramadas.vhsfamily.holiday.TripMedia
+import net.ramadas.vhsfamily.holiday.TripSheet
+import net.ramadas.vhsfamily.holiday.TripSheetUiState
+import net.ramadas.vhsfamily.movie.CreateMovieScreen
+import net.ramadas.vhsfamily.movie.CreateMovieUiState
+import net.ramadas.vhsfamily.movie.MovieMood
+import net.ramadas.vhsfamily.movie.MovieStage
 import net.ramadas.vhsfamily.holiday.HolidayUiState
 import net.ramadas.vhsfamily.ui.AlbumDetailScreen
 import net.ramadas.vhsfamily.ui.AlbumDetailState
@@ -91,6 +99,26 @@ class ScreenshotTest {
                 {}, {}, {}, {}, {}, {},
             )
         }
+    }
+
+    @Test
+    fun movieSetup() = capture("movie-setup") {
+        CreateMovieScreen(CreateMovieUiState(selection = List(12) { Uri.EMPTY }, mood = MovieMood.Nostalgic, length = 60), {}, {}, {}, {}, {}, {}, {}, {}, {}, {})
+    }
+
+    @Test
+    fun movieProgress() = capture("movie-progress") {
+        CreateMovieScreen(CreateMovieUiState(selection = List(12) { Uri.EMPTY }, stage = MovieStage.Rendering, progress = 0.64), {}, {}, {}, {}, {}, {}, {}, {}, {}, {})
+    }
+
+    @Test
+    fun tripSheet() = capture("trip-sheet") {
+        val media = List(9) { TripMedia(Uri.parse("content://media/external/$it"), video = it % 3 == 2) }
+        val start = 1_794_700_800_000L
+        TripSheet(
+            TripSheetUiState(HolidayTrip("t1", start, start + 4 * 86_400_000L, 38.72, -9.14, "Lisbon"), media, media.take(7).map { it.uri }.toSet()),
+            {}, {}, {}, {}, {}, {}, {},
+        )
     }
 
     private fun status(job: UploadJob) = when {
