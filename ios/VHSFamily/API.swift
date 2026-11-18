@@ -92,7 +92,7 @@ enum APIError: LocalizedError {
 @MainActor enum TokenStore {
     private static let query: [String: Any] = [
         kSecClass as String: kSecClassGenericPassword,
-        kSecAttrService as String: "net.ramadas.vhsfamily",
+        kSecAttrService as String: "com.vhsfamily.app",
         kSecAttrAccount as String: "app-token"
     ]
     static func read() -> String? {

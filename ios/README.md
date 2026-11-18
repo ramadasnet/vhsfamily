@@ -12,7 +12,7 @@ xcodebuild -project ios/VHSFamily.xcodeproj -scheme VHSFamily -destination 'plat
 
 The server defaults to https://vhsfamily.com. Debug builds expose a Server URL field in Settings (also available before sign-in); use http://localhost:3003 for the simulator. Changing servers signs out. Release builds cannot override the server.
 
-The Apple bundle ID `net.ramadas.vhsfamily` must match the backend's `NUXT_APPLE_BUNDLE_ID`.
+The Apple bundle ID `com.vhsfamily.app` must match the backend's `NUXT_APPLE_BUNDLE_ID`.
 
 For local HTTP web authentication in Safari, run `NUXT_SESSION_COOKIE='{"secure":false}' bun run dev:local`. Never use this override in production. The backend's development-only `/auth/dev` route can be used within the authentication session when OAuth credentials are unavailable.
 
@@ -20,7 +20,7 @@ Open an album and choose **Add videos** to select original videos from Photos. U
 
 Future creation flows can call `UploadQueue.shared.enqueue(assets: [PHAsset], albumId: ...)` or `enqueue(localFileURLs: [URL], newAlbumName: ...)` on the main actor. Local files are copied before returning. Jobs are scoped to the signed-in user and server; sign-out stops scheduling and cancels active transfers without discarding the queue.
 
-Export and initialization use iOS 26 continued processing (`net.ramadas.vhsfamily.upload.*`). If the system declines a request, preparation resumes when the app next launches. File-backed URLSession transfers continue independently. Force-quitting from the app switcher prevents iOS background delivery until reopening the app. Real-device testing is required for iCloud downloads, cellular policy and continued-processing system UI.
+Export and initialization use iOS 26 continued processing (`com.vhsfamily.app.upload.*`). If the system declines a request, preparation resumes when the app next launches. File-backed URLSession transfers continue independently. Force-quitting from the app switcher prevents iOS background delivery until reopening the app. Real-device testing is required for iCloud downloads, cellular policy and continued-processing system UI.
 
 Create makes movies locally with Vision, an optional on-device Foundation Models story (six-second timeout with a chronological fallback), and AVFoundation/Core Image rendering. Keep the app foregrounded during creation. Original video audio is retained; no music or server AI is used. Short video-only selections can produce shorter films. Photos access is required; location metadata is reverse-geocoded through MapKit for story context.
 
@@ -30,7 +30,7 @@ The trip sheet presents `CreateMovieView(preselectedAssetIdentifiers: identifier
 
 - **Home city:** completing an interactive sign-in requests When In Use access and automatically saves City, Country and its coordinate. Launch/session restoration never prompts; an Albums home-base card offers setup if still needed. Settings can update it with **Use current location**. If location is denied, Photos locations from the last 90 days provide the most frequent home cluster (no additional prompt beyond Photos access).
 - **Holiday reminders:** enabling the toggle requests notifications and Always location access. Visits and significant-change monitoring wake/relaunch the app without continuous GPS; iOS controls delivery. With only When In Use access, foreground location fixes still detect returns. Turning reminders off stops monitoring, cancels refresh requests and removes holiday notifications.
-- **Photos:** read access (including limited access) finds holidays and preselects trip media; add-only access saves rendered movies. A six-hour `BGAppRefreshTask` request (`net.ramadas.vhsfamily.refresh`) and foreground scans complement location detection. Scheduling is discretionary. Scans revisit 90 days of metadata plus known trips/newly modified assets for backdated imports, and deduplicate overlapping location/Photos trips. A return needs a home location fix or a later home-tagged photo; being away alone never sends a welcome-back reminder.
+- **Photos:** read access (including limited access) finds holidays and preselects trip media; add-only access saves rendered movies. A six-hour `BGAppRefreshTask` request (`com.vhsfamily.app.refresh`) and foreground scans complement location detection. Scheduling is discretionary. Scans revisit 90 days of metadata plus known trips/newly modified assets for backdated imports, and deduplicate overlapping location/Photos trips. A return needs a home location fix or a later home-tagged photo; being away alone never sends a welcome-back reminder.
 - **Privacy:** home/trip state is local, account/server-scoped, stored in Application Support/Holidays and excluded from backups. Sign-out clears it and stops monitoring. Reverse-geocoding uses Apple's MapKit service; no media or trip analysis goes to server AI.
 - **Existing capabilities:** Sign in with Apple, background file-backed URLSession uploads, fetch/processing, and iOS 26 continued processing remain enabled. Real-device testing is required for visits, significant-change relaunches, Always escalation, iCloud and background refresh delivery.
 

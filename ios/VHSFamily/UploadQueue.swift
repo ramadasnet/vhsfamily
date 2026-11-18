@@ -79,7 +79,7 @@ final class UploadQueue {
         let operationQueue = OperationQueue()
         operationQueue.maxConcurrentOperationCount = 1
         for cellular in [false, true] {
-            let config = URLSessionConfiguration.background(withIdentifier: "net.ramadas.vhsfamily.transfer.\(cellular ? "any" : "wifi")")
+            let config = URLSessionConfiguration.background(withIdentifier: "com.vhsfamily.app.transfer.\(cellular ? "any" : "wifi")")
             config.allowsCellularAccess = cellular
             config.allowsExpensiveNetworkAccess = cellular
             config.isDiscretionary = false
@@ -92,7 +92,7 @@ final class UploadQueue {
             let wifi = path.status == .satisfied && !path.isExpensive
             Task { @MainActor in self.wifiAvailable = wifi }
         }
-        monitor.start(queue: DispatchQueue(label: "net.ramadas.vhsfamily.network"))
+        monitor.start(queue: DispatchQueue(label: "com.vhsfamily.app.network"))
     }
 
     func recover() async {
@@ -467,7 +467,7 @@ final class UploadQueue {
 
     private func requestContinued(_ job: UploadJob) {
         guard job.phase == .preparing, UIApplication.shared.applicationState == .active else { return }
-        let identifier = "net.ramadas.vhsfamily.upload.\(job.id.uuidString)"
+        let identifier = "com.vhsfamily.app.upload.\(job.id.uuidString)"
         if registrations.insert(job.id).inserted {
             BGTaskScheduler.shared.register(forTaskWithIdentifier: identifier, using: .main) { task in
                 guard let task = task as? BGContinuedProcessingTask else { return }
@@ -503,7 +503,7 @@ final class UploadQueue {
             if success { task.progress.completedUnitCount = task.progress.totalUnitCount }
             task.setTaskCompleted(success: success)
         }
-        BGTaskScheduler.shared.cancel(taskRequestWithIdentifier: "net.ramadas.vhsfamily.upload.\(id.uuidString)")
+        BGTaskScheduler.shared.cancel(taskRequestWithIdentifier: "com.vhsfamily.app.upload.\(id.uuidString)")
     }
 }
 
