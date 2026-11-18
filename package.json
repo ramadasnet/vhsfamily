@@ -12,6 +12,7 @@
         "postinstall": "nuxt prepare",
         "typecheck": "nuxt typecheck",
         "lint": "eslint .",
+        "test": "bun test tests",
         "db:generate": "nuxt db generate",
         "db:migrate": "nuxt db migrate",
         "db:migrate:remote": "wrangler d1 migrations apply DB --remote",
