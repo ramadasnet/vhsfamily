@@ -14,6 +14,7 @@ import net.ramadas.vhsfamily.data.AppSettings
 import net.ramadas.vhsfamily.data.Session
 import net.ramadas.vhsfamily.data.TokenStore
 import net.ramadas.vhsfamily.holiday.HolidayDetector
+import net.ramadas.vhsfamily.movie.MovieCreation
 import net.ramadas.vhsfamily.upload.UploadQueue
 
 /** Owns the app-wide singletons; WorkManager and notification taps can start the process without an Activity. */
@@ -25,6 +26,7 @@ class VhsApplication : Application(), SingletonImageLoader.Factory {
     val session by lazy { Session(this) }
     val uploads by lazy { UploadQueue(this) }
     val holidays by lazy { HolidayDetector(this) }
+    val movies by lazy { MovieCreation(this) }
 
     override fun onCreate() {
         super.onCreate()
