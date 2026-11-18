@@ -1,0 +1,96 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="app_name" translatable="false">VHS Family</string>
+    <string name="brand_vhs" translatable="false">VHS</string>
+    <string name="brand_family" translatable="false">"\u0020family"</string>
+    <string name="family_archive">FAMILY ARCHIVE</string>
+    <string name="est_always">EST. ALWAYS</string>
+    <string name="play_it_back">PLAY IT BACK.</string>
+    <string name="sign_in_headline">Some things\nare worth rewinding.</string>
+    <string name="sign_in_subtitle">Your people. Your stories. A front-row seat to the moments that made you.</string>
+    <string name="sign_in_google">Sign in with Google</string>
+    <string name="other_sign_in">Other sign-in options</string>
+    <string name="sign_in_footer">A private home for your family films.</string>
+    <string name="google_no_token">Google did not return an identity token.</string>
+    <string name="google_not_configured">Sign in with Google is not configured in this build. Use other sign-in options.</string>
+    <string name="callback_invalid">The sign-in callback was invalid.</string>
+    <string name="could_not_open_sign_in">Could not open sign-in.</string>
+    <string name="could_not_save_sign_in">Could not securely save your sign-in.</string>
+    <string name="session_expired">Your session expired. Please sign in again.</string>
+    <string name="invalid_server_url">Enter a valid server URL.</string>
+    <string name="network_error">Could not reach VHS Family. Check your connection and try again.</string>
+    <string name="settings">Settings</string>
+    <string name="tab_albums">Albums</string>
+    <string name="tab_create">Create</string>
+    <string name="tab_uploads">Uploads</string>
+    <string name="home_collection">THE HOME COLLECTION</string>
+    <string name="try_again">Try again</string>
+    <string name="albums_empty_title">Your stories start here.</string>
+    <string name="albums_empty_subtitle">Make an album for a holiday, a milestone, or just an ordinary, wonderful day.</string>
+    <string name="make_first_album">Make your first album</string>
+    <string name="new_album">New album</string>
+    <string name="family_original">FAMILY ORIGINAL</string>
+    <string name="opening_scene">The opening scene awaits.</string>
+    <string name="opening_scene_subtitle">This album is ready for its first family film.</string>
+    <string name="album">Album</string>
+    <string name="album_name">Album name</string>
+    <string name="album_description">A few words about these memories</string>
+    <string name="album_label_header">A label for the memories</string>
+    <string name="album_label_footer">Give your family films a place to belong.</string>
+    <string name="create">Create</string>
+    <string name="cancel">Cancel</string>
+    <string name="close">Close</string>
+    <string name="done">Done</string>
+    <string name="add_videos">Add videos</string>
+    <string name="added_to_uploads">Added to Uploads</string>
+    <string name="google_no_account">No Google account is available on this device. Add one in system settings or use other sign-in options.</string>
+    <string name="play_video">Play %1$s</string>
+    <string name="your_family">Your family</string>
+    <string name="family">Family</string>
+    <string name="plan">Plan</string>
+    <string name="plan_premium">Premium</string>
+    <string name="plan_free">Free</string>
+    <string name="upload_over_cellular">Upload over cellular</string>
+    <string name="holiday_reminders">Holiday reminders</string>
+    <string name="home_city">Home city</string>
+    <string name="not_set">Not set</string>
+    <string name="use_current_location">Use current location</string>
+    <string name="make_room">Make room for memories</string>
+    <string name="settings_footer">Cellular changes apply to future uploads. Holiday reminders watch for your return home with background location, or use your photo locations when it is unavailable.</string>
+    <string name="server_url">Server URL</string>
+    <string name="apply_server">Apply server</string>
+    <string name="development">Development</string>
+    <string name="development_footer">Changing servers signs you out. Emulator: http://10.0.2.2:3003</string>
+    <string name="sign_out">Sign out</string>
+    <string name="vhs_family_caps" translatable="false">VHS FAMILY</string>
+    <string name="made_for_moments">Made for the moments that matter.</string>
+    <string name="bring_memories_home">BRING THE MEMORIES HOME</string>
+    <string name="uploads_empty_title">Ready for your next rewind.</string>
+    <string name="uploads_empty_subtitle">Open an album and add videos from Google Photos or your gallery. We will take care of the rest.</string>
+    <string name="retry">Retry</string>
+    <string name="status_done">Done</string>
+    <string name="status_cancelled">Cancelled</string>
+    <string name="status_failed">Failed</string>
+    <string name="status_cancelling">Cancelling</string>
+    <string name="status_waiting_wifi">Waiting for Wi-Fi</string>
+    <string name="status_preparing">Preparing</string>
+    <string name="status_uploading">Uploading</string>
+    <string name="preparing_your_film">Preparing your film</string>
+    <string name="choose_album_for_films">Choose an album for these films.</string>
+    <string name="video_unavailable">This video is no longer available. Choose it again.</string>
+    <string name="not_playable">This file does not contain a playable video.</string>
+    <string name="original_missing">The original video file is missing.</string>
+    <string name="upload_channel">Uploads</string>
+    <string name="upload_notification_title">Uploading family films</string>
+    <string name="location_city_date" translatable="false">%1$s · %2$s</string>
+    <plurals name="films_count">
+        <item quantity="one">%d film</item>
+        <item quantity="other">%d films</item>
+    </plurals>
+    <string name="holiday_prompt_title">A holiday worth rewinding</string>
+    <string name="choose_memories">Choose memories</string>
+    <string name="home_base_title">A home base for your memories</string>
+    <string name="home_base_subtitle">Set your home city to recognise a holiday. If location is unavailable, we can find home from your recent photo locations.</string>
+    <string name="your_holiday">Your holiday</string>
+</resources>
+

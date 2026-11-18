@@ -1,0 +1,40 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="movie_directors_cut">THE DIRECTOR\'S CUT</string>
+    <string name="movie_headline">Your memories. A little movie magic.</string>
+    <string name="movie_explainer">Made entirely on your phone. Pick photos and videos; we will find the moments worth rewinding.</string>
+    <string name="movie_change_selection">Change selection</string>
+    <plurals name="movie_memories_selected">
+        <item quantity="one">%d memory selected</item>
+        <item quantity="other">%d memories selected</item>
+    </plurals>
+    <string name="movie_set_the_mood">Set the mood</string>
+    <string name="movie_mood_warm">Warm</string>
+    <string name="movie_mood_upbeat">Upbeat</string>
+    <string name="movie_mood_nostalgic">Nostalgic</string>
+    <string name="movie_mood_calm">Calm</string>
+    <string name="movie_length_seconds" translatable="false">≈%ds</string>
+    <string name="movie_short_selection">Short selections may make a shorter film. Original video audio stays with your memories.</string>
+    <string name="movie_make">Make my movie</string>
+    <string name="movie_stage_picking">Picking the best moments</string>
+    <string name="movie_stage_writing">Writing the story</string>
+    <string name="movie_stage_rendering">Rendering</string>
+    <string name="movie_family_classic">A family classic, in the making.</string>
+    <string name="movie_keep_open">Keep the app open. Your originals never leave your phone during creation.</string>
+    <string name="movie_premiere">Your family premiere.</string>
+    <string name="movie_title">Movie title</string>
+    <string name="movie_upload_to_album">Upload to album</string>
+    <string name="movie_save_to_device">Save to device</string>
+    <string name="movie_saved_to_device">Saved to device</string>
+    <string name="movie_make_another">Make another movie</string>
+    <string name="movie_give_it_a_home">Give it a home</string>
+    <string name="movie_error_choose_first">Choose a few memories first.</string>
+    <string name="movie_error_unavailable">Some memories are unavailable. Choose them again and try again.</string>
+    <string name="movie_error_utility">Try a few more photos or videos. These look like utility images.</string>
+    <string name="movie_error_encoder">This device could not start the movie encoder.</string>
+    <string name="movie_error_save">Could not save your film to this device.</string>
+    <string name="movie_card_family_original">A FAMILY ORIGINAL</string>
+    <string name="movie_card_brand" translatable="false">VHS family</string>
+    <string name="movie_card_moments">MADE FOR THE MOMENTS THAT MATTER</string>
+    <string name="movie_moment_to_keep">A moment to keep</string>
+</resources>

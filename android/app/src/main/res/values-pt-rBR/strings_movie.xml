@@ -1,0 +1,39 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="movie_directors_cut">A VERSÃO DO DIRETOR</string>
+    <string name="movie_headline">Suas memórias. Um pouco de magia do cinema.</string>
+    <string name="movie_explainer">Feito inteiramente no seu telefone. Escolha fotos e vídeos; encontraremos os momentos que merecem um replay.</string>
+    <string name="movie_change_selection">Alterar seleção</string>
+    <plurals name="movie_memories_selected">
+        <item quantity="one">%d memória selecionada</item>
+        <item quantity="many">%d memórias selecionadas</item>
+        <item quantity="other">%d memórias selecionadas</item>
+    </plurals>
+    <string name="movie_set_the_mood">Escolha o clima</string>
+    <string name="movie_mood_warm">Aconchegante</string>
+    <string name="movie_mood_upbeat">Animado</string>
+    <string name="movie_mood_nostalgic">Nostálgico</string>
+    <string name="movie_mood_calm">Tranquilo</string>
+    <string name="movie_short_selection">Seleções curtas podem gerar um filme mais curto. O áudio original dos vídeos acompanha suas memórias.</string>
+    <string name="movie_make">Criar meu filme</string>
+    <string name="movie_stage_picking">Escolhendo os melhores momentos</string>
+    <string name="movie_stage_writing">Escrevendo a história</string>
+    <string name="movie_stage_rendering">Criando o filme</string>
+    <string name="movie_family_classic">Um clássico de família em criação.</string>
+    <string name="movie_keep_open">Mantenha o app aberto. Durante a criação, seus originais não saem do telefone.</string>
+    <string name="movie_premiere">A estreia da sua família.</string>
+    <string name="movie_title">Título do filme</string>
+    <string name="movie_upload_to_album">Enviar para álbum</string>
+    <string name="movie_save_to_device">Salvar no dispositivo</string>
+    <string name="movie_saved_to_device">Salvo no dispositivo</string>
+    <string name="movie_make_another">Criar outro filme</string>
+    <string name="movie_give_it_a_home">Um lar para seu filme</string>
+    <string name="movie_error_choose_first">Escolha algumas memórias primeiro.</string>
+    <string name="movie_error_unavailable">Algumas memórias não estão disponíveis. Escolha-as novamente e tente de novo.</string>
+    <string name="movie_error_utility">Tente outras fotos ou vídeos. Estas imagens parecem ser utilitárias.</string>
+    <string name="movie_error_encoder">Este dispositivo não conseguiu iniciar a criação do filme.</string>
+    <string name="movie_error_save">Não foi possível salvar seu filme neste dispositivo.</string>
+    <string name="movie_card_family_original">UM ORIGINAL DE FAMÍLIA</string>
+    <string name="movie_card_moments">FEITO PARA OS MOMENTOS QUE IMPORTAM</string>
+    <string name="movie_moment_to_keep">Um momento para guardar</string>
+</resources>
