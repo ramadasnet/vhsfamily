@@ -1,0 +1,30 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="holiday_no_recent_photos">No recent location-tagged photos yet. You can set home later.</string>
+    <string name="holiday_welcome_home">Welcome home.</string>
+    <string name="holiday_welcome_body">Welcome back from %1$s — %2$s and %3$s are ready to share</string>
+    <plurals name="holiday_photos">
+        <item quantity="one">%d photo</item>
+        <item quantity="other">%d photos</item>
+    </plurals>
+    <plurals name="holiday_videos">
+        <item quantity="one">%d video</item>
+        <item quantity="other">%d videos</item>
+    </plurals>
+    <plurals name="holiday_selected">
+        <item quantity="one">%d selected</item>
+        <item quantity="other">%d selected</item>
+    </plurals>
+    <string name="holiday_welcome_back">WELCOME BACK</string>
+    <string name="holiday_date_range" translatable="false">%1$s – %2$s</string>
+    <string name="holiday_intro">A holiday worth rewinding. Your memories are already selected; keep your favourites.</string>
+    <string name="holiday_select_all">Select all</string>
+    <string name="holiday_deselect_all">Deselect all</string>
+    <string name="holiday_no_memories">No accessible memories for these dates. Check gallery access in Settings.</string>
+    <string name="holiday_trip_photo">Trip photo</string>
+    <string name="holiday_trip_video">Trip video</string>
+    <string name="holiday_upload_videos">Upload videos</string>
+    <string name="holiday_create_movie">Create a movie</string>
+    <string name="holiday_footer">Only selected videos are uploaded. Photos can become a movie, entirely on your phone.</string>
+    <string name="holiday_not_now">Not now</string>
+</resources>
