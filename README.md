@@ -105,6 +105,31 @@ The workflow installs dependencies, runs the typecheck and tests, builds, applie
 
 App secrets (`NUXT_*`) stay on the Worker itself, set once with `wrangler secret put`; the workflow does not manage them. `make deploy-local` still deploys straight from your machine.
 
+### Publishing native app downloads
+
+The public `/downloads` page shows each link only once it's configured with an HTTPS URL. Add the following as [GitHub Actions repository variables](https://github.com/ramadasnet/vhsfamily/settings/variables/actions) before a tag deploy, or set them in `web/.env` before a local build. These are public URLs, not secrets.
+
+| Variable                            | Release URL                                                        |
+| ----------------------------------- | ------------------------------------------------------------------ |
+| `NUXT_PUBLIC_IOS_TESTFLIGHT_URL`      | Public `https://testflight.apple.com/join/…` invite for the beta.    |
+| `NUXT_PUBLIC_ANDROID_APK_URL`        | Cloudflare R2 URL for the signed Android release APK.                |
+| `NUXT_PUBLIC_WINDOWS_INSTALLER_URL`  | Cloudflare R2 URL for the Windows Ripper installer (`.exe` or `.msi`). |
+
+1. For iOS, add the build to an external testing group in [App Store Connect](https://appstoreconnect.apple.com/), then enable its public TestFlight invite after approval.
+2. For Android and Windows, create a **separate** R2 bucket (e.g. `vhsfamily-downloads`) and [connect a public custom domain](https://developers.cloudflare.com/r2/buckets/public-buckets/#connect-a-bucket-to-a-custom-domain), such as `downloads.vhsfamily.com`. Keep the family media bucket private; don't enable its public access. Leave the `r2.dev` development URL disabled on the downloads bucket.
+3. Upload only release artifacts to versioned object keys. Use the same Android signing key for updates, and register its certificate for Google sign-in as described in `android/README.md`. For example, from `web/`:
+
+   ```bash
+   bunx wrangler r2 object put vhsfamily-downloads/1.0.0/vhsfamily.apk --remote \
+     --file /path/to/signed-release.apk --content-type application/vnd.android.package-archive \
+     --content-disposition 'attachment; filename="vhsfamily.apk"'
+   bunx wrangler r2 object put vhsfamily-downloads/1.0.0/vhs-ripper-setup.exe --remote \
+     --file /path/to/ripper-setup.exe --content-type application/octet-stream \
+     --content-disposition 'attachment; filename="vhs-ripper-setup.exe"'
+   ```
+
+4. Verify both object URLs return `200` with `Content-Disposition: attachment`, then set the variables to those URLs. For updates, publish at new object keys before changing the build variables and deploying the web app again. Leave the variable empty for any app that isn't released yet.
+
 ## Project layout
 
 ```
