@@ -256,11 +256,12 @@ const roleNames = computed(() => ({owner: t("family.roles.owner"), member: t("fa
                         {{ $t("family.premiumUsage", {used: formatBytes(data.usage.storageBytes), max: formatBytes(PLAN_LIMITS.premium.includedStorageBytes), ai: data.usage.aiCreations, maxAi: PLAN_LIMITS.premium.includedAiCreations}) }}
                     </p>
                     <p v-if="extraAiCreations !== null" class="mt-1 text-xs text-muted">{{ $t("family.aiCredits", {count: extraAiCreations}) }}</p>
+                    <p v-if="family.promoEndsAt" class="mt-4 text-sm font-semibold text-amber-800">{{ $t("family.promoNote", {date: date(family.promoEndsAt - 1, {day: "numeric", month: "long", year: "numeric", timeZone: "UTC"})}) }}</p>
                     <div v-if="isOwner" class="mt-4 flex flex-wrap gap-2">
                         <button v-if="family.plan === 'free'" type="button" class="rounded-sm bg-amber-400 px-4 py-2 text-sm font-bold text-black transition hover:bg-amber-300 disabled:opacity-50" :disabled="planBusy" @click="changePlan('premium')">
                             {{ $t("family.upgrade") }}
                         </button>
-                        <button v-else type="button" class="rounded-sm bg-ink/5 px-4 py-2 text-sm font-semibold transition hover:bg-ink/5 disabled:opacity-50" :disabled="planBusy" @click="changePlan('free')">{{ $t("family.manage") }}</button>
+                        <button v-else-if="!family.promoEndsAt" type="button" class="rounded-sm bg-ink/5 px-4 py-2 text-sm font-semibold transition hover:bg-ink/5 disabled:opacity-50" :disabled="planBusy" @click="changePlan('free')">{{ $t("family.manage") }}</button>
                         <button v-if="billing?.canBuyCredits" type="button" class="rounded-sm bg-ink/5 px-4 py-2 text-sm font-semibold transition hover:bg-ink/5 disabled:opacity-50" :disabled="planBusy" @click="buyCredits">
                             {{ $t("family.buyCredits") }}
                         </button>

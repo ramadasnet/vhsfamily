@@ -40,7 +40,7 @@ export default defineEventHandler(async (event): Promise<UploadInitResponse & { 
   if (body.sizeBytes > limits.maxVideoBytes) {
     throw createError({
       statusCode: 413,
-      statusMessage: `Videos must be smaller than ${formatBytes(limits.maxVideoBytes)} on the ${family.plan} plan`,
+      statusMessage: `Videos must be smaller than ${formatBytes(limits.maxVideoBytes)} on the ${limits.plan} plan`,
       data: { code: 'limit_size' },
     })
   }

@@ -252,6 +252,7 @@ const ptBR: Messages = {
         buyCredits: "Comprar créditos de IA",
         upgrade: "Assinar o Premium",
         manage: "Gerenciar assinatura",
+        promoNote: "O Premium é grátis para todas as famílias até {date}. Sem pagamento.",
         ownerOnly: "Somente o responsável pela família pode mudar o plano.",
         devNote: "Modo dev: mudanças de plano aplicadas na hora, sem pagamento.",
         planSwitched: "Plano alterado para {plan} (modo de desenvolvimento).",
