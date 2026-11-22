@@ -82,6 +82,26 @@ CLOUDFLARE_D1_DATABASE_ID=<id> bun run deploy
 
 The build emits `.output/server/wrangler.json` with the `DB` (D1) and `BLOB` (R2) bindings and bundles the Drizzle migrations from `server/db/migrations`; `wrangler d1 migrations apply` runs them against the remote database before each deploy. Set `NUXT_PUBLIC_SITE_URL` to the deployed URL (and register the matching `/auth/*` redirect URIs with each OAuth provider) so invite links and sign-in callbacks resolve correctly.
 
+### Automatic deploys from Git tags
+
+Production deploys run from GitHub Actions (`.github/workflows/deploy.yml`) whenever a `v*` tag is pushed. Pushes to branches and pull requests never deploy. To release, run from an up-to-date, clean `master`:
+
+```bash
+make deploy
+# sets the date-based version in package.json, commits "Release vX", tags vX and pushes both
+```
+
+The workflow installs dependencies, runs the typecheck and tests, builds, applies the remote D1 migrations and runs `wrangler deploy`. It fails before touching Cloudflare if a required secret is missing. Add these under the repository's **Settings > Secrets and variables > Actions**:
+
+| Name                        | Type     | Value                                                                                      |
+| --------------------------- | -------- | ------------------------------------------------------------------------------------------ |
+| `CLOUDFLARE_API_TOKEN`      | Secret   | API token from the "Edit Cloudflare Workers" template, with **Account > D1 > Edit** added. |
+| `CLOUDFLARE_ACCOUNT_ID`     | Secret   | Cloudflare account ID (dashboard > Workers & Pages > Account details).                     |
+| `CLOUDFLARE_D1_DATABASE_ID` | Secret   | `database_id` printed by `wrangler d1 create vhsfamily-db`.                                |
+| `CLOUDFLARE_R2_BUCKET`      | Variable | Optional R2 bucket name, defaults to `vhsfamily-media`.                                    |
+
+App secrets (`NUXT_*`) stay on the Worker itself, set once with `wrangler secret put`; the workflow does not manage them. `make deploy-local` still deploys straight from your machine.
+
 ## Project layout
 
 ```

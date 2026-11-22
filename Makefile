@@ -1,3 +1,5 @@
+VERSION:= $(shell date '+%y.%-V%u.1%H%M')
+
 # Clean compiled resources and dependencies
 clean:
 	rm -rf ./.nuxt
@@ -54,14 +56,27 @@ db-migrate:
 db-migrate-remote:
 	bun run db:migrate:remote
 
-# Deploy to Cloudflare Workers (build, remote D1 migrations, wrangler deploy)
+# Release to production: set the new version, commit, create a vX tag and push it to GitHub.
+# The tag triggers the GitHub Actions workflow which builds and deploys to Cloudflare Workers.
 deploy:
+	@test "$$(git rev-parse --abbrev-ref HEAD)" = "master" || (echo "Releases must be created from the master branch." && exit 1)
+	@git diff --quiet && git diff --cached --quiet || (echo "Commit or stash your changes before releasing." && exit 1)
+	git pull --ff-only
+	@test "$$(git rev-parse HEAD)" = "$$(git rev-parse '@{upstream}')" || (echo "Local master has unpushed commits, push or reset them before releasing." && exit 1)
+	npm pkg set version=$(VERSION)
+	git commit -m "Release v$(VERSION)" -- package.json
+	git tag -a "v$(VERSION)" -m "Release v$(VERSION)"
+	git push
+	git push origin "v$(VERSION)"
+
+# Deploy to Cloudflare Workers directly from this machine (build, remote D1 migrations, wrangler deploy)
+deploy-local:
 	bun run deploy
 
 # Update dependencies (within their semver ranges) and set new version
 update:
 	bun update
-	npm pkg set version=$(shell date '+%y.%-V%u.1%H%M')
+	npm pkg set version=$(VERSION)
 	$(MAKE) check
 
-.PHONY: clean install build check typecheck test lint dev dev-local preview db-generate db-migrate db-migrate-remote deploy update
+.PHONY: clean install build check typecheck test lint dev dev-local preview db-generate db-migrate db-migrate-remote deploy deploy-local update
