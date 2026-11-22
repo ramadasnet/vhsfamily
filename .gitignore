@@ -2,6 +2,7 @@
 .nuxt
 .output
 .data
+web/.data
 .nitro
 .cache
 dist
