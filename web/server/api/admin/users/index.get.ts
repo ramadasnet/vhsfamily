@@ -9,5 +9,5 @@ export default defineEventHandler(async (event): Promise<AdminPage<AdminUser>> =
         db.select().from(tables.users).where(where).orderBy(desc(tables.users.createdAt), tables.users.id).limit(pageSize).offset((page - 1) * pageSize),
         db.select({n: count()}).from(tables.users).where(where)
     ])
-    return {items: await Promise.all(rows.map(toAdminUser)), total: total?.n ?? 0, page, pageSize}
+    return {items: await toAdminUsers(rows), total: total?.n ?? 0, page, pageSize}
 })

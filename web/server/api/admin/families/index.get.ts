@@ -12,5 +12,5 @@ export default defineEventHandler(async (event): Promise<AdminPage<AdminFamily>>
         db.select().from(tables.families).where(where).orderBy(desc(tables.families.createdAt), tables.families.id).limit(pageSize).offset((page - 1) * pageSize),
         db.select({n: count()}).from(tables.families).where(where)
     ])
-    return {items: await Promise.all(rows.map(toAdminFamily)), total: total?.n ?? 0, page, pageSize}
+    return {items: await toAdminFamilies(rows), total: total?.n ?? 0, page, pageSize}
 })

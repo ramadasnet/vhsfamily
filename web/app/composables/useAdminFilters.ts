@@ -2,7 +2,7 @@ export function useAdminFilters() {
     const route = useRoute()
     const router = useRouter()
     const search = ref(String(route.query.q || ""))
-    const page = computed(() => Math.max(1, Number(route.query.page) || 1))
+    const page = computed(() => Math.min(1_000_000, Math.max(1, Math.floor(Number(route.query.page)) || 1)))
     let timer: ReturnType<typeof setTimeout> | undefined
     function update(values: Record<string, string | number | undefined>) {
         return router.replace({query: {...route.query, ...values}})

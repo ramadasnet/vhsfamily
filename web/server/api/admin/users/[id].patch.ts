@@ -23,8 +23,10 @@ export default defineEventHandler(async (event): Promise<AdminUser> => {
     const leavingOwner = user.role === "owner" && (moving || body.role === "member")
     const successor = remaining.find((u) => u.role === "owner") ?? remaining[0]
     // A last owner is replaced by the earliest member. A sole member cannot be demoted;
-    // moving a sole member leaves an empty family, which has no ownership requirement.
+    // moving a sole member leaves an empty family, which has no ownership requirement,
+    // unless it still holds content they would lose access to.
     if (leavingOwner && !moving && !successor) throw createError({statusCode: 400, statusMessage: "A family with members needs an owner"})
+    if (moving && !successor && await adminFamilyHasContent(user.familyId)) throw createError({statusCode: 409, statusMessage: "This user is the only member of a family with videos or albums. Delete that family or add another member before moving them."})
     const updates = [
         db.update(tables.users).set(body).where(eq(tables.users.id, user.id)),
         ...(leavingOwner && successor && successor.role !== "owner" ? [db.update(tables.users).set({role: "owner"}).where(eq(tables.users.id, successor.id))] : []),
