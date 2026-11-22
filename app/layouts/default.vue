@@ -3,9 +3,9 @@ const { loggedIn } = useUserSession()
 </script>
 
 <template>
-  <div class="min-h-screen bg-surface text-white">
+  <div class="mx-auto min-h-screen max-w-[1440px] bg-surface text-ink">
     <AppHeader v-if="loggedIn" />
-    <main :class="loggedIn ? 'pt-16' : ''">
+    <main>
       <slot />
     </main>
     <AppFooter v-if="loggedIn" />

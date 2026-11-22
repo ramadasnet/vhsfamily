@@ -21,11 +21,19 @@ onMounted(() => {
 </script>
 
 <template>
-  <div>
+  <div class="pt-7">
+    <div class="flex flex-wrap items-end justify-between gap-4 px-4 md:px-12">
+      <div>
+        <p class="eyebrow">{{ $t('browse.yourFamilySpace') }}</p>
+        <h1 v-if="!feed?.featured" class="mt-2 text-3xl">{{ family?.name ?? $t('browse.title') }}</h1>
+        <p v-else class="mt-2 font-serif text-2xl">{{ family?.name }}</p>
+      </div>
+      <NuxtLink to="/upload" class="button-secondary">{{ $t('browse.uploadVideos') }} <span aria-hidden="true">+</span></NuxtLink>
+    </div>
     <template v-if="feed && !isEmpty">
       <HeroBanner v-if="feed.featured" :video="feed.featured" />
 
-      <div class="relative z-10" :class="feed.featured ? '-mt-24' : 'pt-6'">
+      <div class="pb-4">
         <MediaRow v-if="feed.continueWatching.length" :title="$t('browse.continueWatching')">
           <VideoCard v-for="v in feed.continueWatching" :key="v.id" :video="v" show-album />
         </MediaRow>
@@ -34,8 +42,7 @@ onMounted(() => {
           <AlbumCard v-for="a in feed.albums" :key="a.id" :album="a" :videos="a.videos" />
           <NuxtLink
             to="/upload"
-            class="flex w-[60vw] shrink-0 snap-start items-center justify-center rounded-sm border-2 border-dashed border-white/20 text-sm font-semibold text-white/60 transition hover:border-white/60 hover:text-white sm:w-[40vw] md:w-[30vw] lg:w-[23vw] xl:w-[19vw]"
-            style="aspect-ratio: 16/9"
+            class="flex min-h-48 w-[68vw] shrink-0 snap-start items-center justify-center rounded-sm border border-dashed border-ink/30 text-sm font-semibold text-muted transition hover:border-brand hover:text-brand sm:w-[36vw] md:w-[27vw] lg:w-[21vw] xl:w-[18vw]"
           >
             {{ $t('browse.newAlbum') }}
           </NuxtLink>
@@ -65,19 +72,19 @@ onMounted(() => {
       <div class="mb-6 flex h-20 w-20 items-center justify-center rounded-full bg-brand/20 text-brand">
         <svg class="h-10 w-10" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><rect x="3" y="6" width="14" height="12" rx="2" /><path d="M17 10l4-2v8l-4-2z" /></svg>
       </div>
-      <h1 class="text-3xl font-black md:text-4xl">{{ $t('browse.welcome', { family: family?.name ?? $t('browse.welcomeFallback') }) }}</h1>
-      <p class="mt-3 text-white/70">
+      <h2 class="text-3xl md:text-4xl">{{ $t('browse.welcome', { family: family?.name ?? $t('browse.welcomeFallback') }) }}</h2>
+      <p class="mt-3 text-muted">
         {{ $t('browse.emptyText') }}
       </p>
       <div class="mt-8 flex flex-wrap justify-center gap-3">
-        <NuxtLink to="/upload" class="rounded-sm bg-white px-6 py-2.5 font-bold text-black transition hover:bg-white/80">{{ $t('browse.uploadVideos') }}</NuxtLink>
-        <NuxtLink to="/import/google-photos" class="rounded-sm bg-white/20 px-6 py-2.5 font-semibold transition hover:bg-white/30">{{ $t('browse.importPhotos') }}</NuxtLink>
-        <NuxtLink to="/family" class="rounded-sm border border-white/30 px-6 py-2.5 font-semibold transition hover:border-white">{{ $t('browse.inviteFamily') }}</NuxtLink>
+        <NuxtLink to="/upload" class="rounded-sm bg-brand px-6 py-2.5 font-bold text-white transition hover:bg-brand-dark">{{ $t('browse.uploadVideos') }}</NuxtLink>
+        <NuxtLink to="/import/google-photos" class="rounded-sm bg-ink/5 px-6 py-2.5 font-semibold transition hover:bg-ink/5">{{ $t('browse.importPhotos') }}</NuxtLink>
+        <NuxtLink to="/family" class="rounded-sm border border-ink/30 px-6 py-2.5 font-semibold transition hover:border-ink">{{ $t('browse.inviteFamily') }}</NuxtLink>
       </div>
     </div>
 
     <div v-else-if="pending" class="flex h-[60vh] items-center justify-center">
-      <span class="h-12 w-12 animate-spin rounded-full border-4 border-white/20 border-t-brand" />
+      <span class="h-12 w-12 animate-spin rounded-full border-4 border-ink/20 border-t-brand" />
     </div>
   </div>
 </template>

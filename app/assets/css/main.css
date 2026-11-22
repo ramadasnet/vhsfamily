@@ -1,21 +1,112 @@
 @import "tailwindcss";
 
 @theme {
-  --color-brand: #e50914;
-  --color-brand-dark: #b20710;
-  --color-surface: #141414;
-  --color-surface-2: #181818;
-  --color-surface-3: #232323;
-  --color-muted: #a3a3a3;
-  --font-sans: "Inter", ui-sans-serif, system-ui, -apple-system, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif;
+  --color-brand: #a04732;
+  --color-brand-dark: #803722;
+  --color-surface: #f6f1e8;
+  --color-surface-2: #fffdf8;
+  --color-surface-3: #e8dfd0;
+  --color-ink: #342e28;
+  --color-muted: #716659;
+  --color-sage: #51624c;
+  --font-sans: "Avenir Next", "Segoe UI", ui-sans-serif, system-ui, sans-serif;
+  --font-serif: "Iowan Old Style", "Palatino Linotype", "Book Antiqua", Georgia, serif;
 }
 
 html,
 body {
   background: var(--color-surface);
-  color: #fff;
+  color: var(--color-ink);
   font-family: var(--font-sans);
   -webkit-font-smoothing: antialiased;
+}
+
+html {
+  color-scheme: light;
+  scroll-padding-top: 6rem;
+}
+
+h1,
+h2,
+h3 {
+  font-family: var(--font-serif);
+  font-weight: 500;
+  letter-spacing: -0.025em;
+  text-wrap: balance;
+}
+
+button,
+a,
+input,
+select,
+textarea {
+  -webkit-tap-highlight-color: transparent;
+}
+
+button:not(:disabled),
+select {
+  cursor: pointer;
+}
+
+:focus-visible {
+  outline: 2px solid var(--color-brand);
+  outline-offset: 4px;
+}
+
+input:focus-visible,
+textarea:focus-visible {
+  outline-offset: 1px;
+}
+
+.eyebrow {
+  font-size: 0.6875rem;
+  font-weight: 700;
+  letter-spacing: 0.16em;
+  text-transform: uppercase;
+  color: var(--color-sage);
+}
+
+.button-primary,
+.button-secondary {
+  display: inline-flex;
+  min-height: 2.75rem;
+  align-items: center;
+  justify-content: center;
+  gap: 0.5rem;
+  border-radius: 0.375rem;
+  padding: 0.625rem 1.25rem;
+  font-size: 0.875rem;
+  font-weight: 600;
+  transition: background-color 0.2s;
+}
+
+.button-primary {
+  background: var(--color-brand);
+  color: #fffdf8;
+}
+
+.button-primary:hover {
+  background: var(--color-brand-dark);
+}
+
+.button-secondary {
+  border: 1px solid var(--color-surface-3);
+  background: var(--color-surface-2);
+  color: var(--color-ink);
+}
+
+.button-secondary:hover {
+  background: var(--color-surface-3);
+}
+
+@media (prefers-reduced-motion: reduce) {
+  *,
+  *::before,
+  *::after {
+    scroll-behavior: auto !important;
+    animation-duration: 0.01ms !important;
+    transition-duration: 0.01ms !important;
+  }
 }
 
 ::selection {

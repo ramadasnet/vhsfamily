@@ -18,47 +18,40 @@ const meta = computed(() =>
 </script>
 
 <template>
-  <section class="relative -mt-16 h-[62vh] min-h-[420px] w-full overflow-hidden md:h-[78vh]">
-    <img
-      v-if="video.thumbnailUrl"
-      :src="video.thumbnailUrl"
-      :alt="video.title"
-      class="absolute inset-0 h-full w-full object-cover"
-    >
-    <div v-else class="absolute inset-0 bg-gradient-to-br from-brand-dark/60 via-surface to-black" />
-
-    <div class="absolute inset-0 bg-gradient-to-r from-black/85 via-black/40 to-transparent" />
-    <div class="absolute inset-x-0 bottom-0 h-40 bg-gradient-to-t from-surface to-transparent" />
-
-    <div class="absolute inset-x-0 bottom-[14%] px-4 md:px-12">
-      <p class="mb-2 text-xs font-bold uppercase tracking-[0.2em] text-white/70">
-        {{ resume ? $t('browse.continueWatching') : $t('browse.newestMemory') }} · {{ video.albumName }}
+  <section class="mx-4 my-8 grid items-center gap-6 rounded-lg border border-ink/15 bg-surface-2 p-5 md:mx-12 md:grid-cols-2 md:gap-10 md:p-8">
+    <div class="order-2 min-w-0 md:order-1">
+      <p class="eyebrow">
+        {{ resume ? $t('browse.continueWatching') : $t('browse.newestMemory') }}
       </p>
-      <h1 class="max-w-3xl text-3xl font-black leading-tight drop-shadow-lg md:text-6xl">
-        {{ video.title }}
-      </h1>
-      <div class="mt-3 flex items-center gap-2 text-sm text-white/80">
-        <span v-for="(m, i) in meta" :key="i" class="after:mx-2 after:text-white/40 after:content-['•'] last:after:content-none">{{ m }}</span>
+      <p class="mt-4 text-sm text-muted">{{ video.albumName }}</p>
+      <h1 class="mt-2 break-words text-4xl leading-tight lg:text-5xl">{{ video.title }}</h1>
+      <div class="mt-4 flex flex-wrap items-center gap-3 text-xs text-muted">
+        <span v-for="(m, i) in meta" :key="i">{{ m }}</span>
       </div>
-      <p v-if="video.description" class="mt-3 line-clamp-3 max-w-xl text-sm text-white/90 md:text-base">
+      <p v-if="video.description" class="mt-4 line-clamp-3 max-w-xl text-sm leading-relaxed text-muted">
         {{ video.description }}
       </p>
       <div class="mt-6 flex flex-wrap gap-3">
-        <NuxtLink
-          :to="`/watch/${video.id}`"
-          class="inline-flex items-center gap-2 rounded-sm bg-white px-6 py-2.5 text-base font-bold text-black transition hover:bg-white/80"
-        >
-          <svg class="h-6 w-6" viewBox="0 0 24 24" fill="currentColor"><path d="M8 5v14l11-7z" /></svg>
+        <NuxtLink :to="`/watch/${video.id}`" class="button-primary">
+          <svg class="h-5 w-5" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M8 5v14l11-7z" /></svg>
           {{ resume ? $t('browse.resumeFrom', { time: formatDuration(resume) }) : $t('common.play') }}
         </NuxtLink>
-        <NuxtLink
-          :to="`/albums/${video.albumId}`"
-          class="inline-flex items-center gap-2 rounded-sm bg-white/25 px-6 py-2.5 text-base font-semibold text-white backdrop-blur transition hover:bg-white/35"
-        >
-          <svg class="h-6 w-6" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="9" /><path d="M12 11v5M12 8h.01" /></svg>
+        <NuxtLink :to="`/albums/${video.albumId}`" class="button-secondary">
           {{ $t('browse.openAlbum') }}
+          <span aria-hidden="true">↗</span>
         </NuxtLink>
       </div>
     </div>
+    <NuxtLink :to="`/watch/${video.id}`" class="group relative order-1 block -rotate-1 border border-ink/15 bg-surface p-2 shadow-sm transition hover:rotate-0 md:order-2" :aria-label="`${$t('common.play')}: ${video.title}`">
+      <div class="aspect-video overflow-hidden bg-surface-3">
+        <img v-if="video.thumbnailUrl" :src="video.thumbnailUrl" :alt="video.title" class="h-full w-full object-cover">
+        <MemoryIllustration v-else />
+      </div>
+      <span class="absolute inset-0 flex items-center justify-center">
+        <span class="flex h-14 w-14 items-center justify-center rounded-full bg-surface-2/95 text-brand shadow-sm transition group-hover:bg-surface">
+          <svg class="ml-1 h-6 w-6" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M8 5v14l11-7z" /></svg>
+        </span>
+      </span>
+    </NuxtLink>
   </section>
 </template>

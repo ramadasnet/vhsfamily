@@ -15,7 +15,7 @@ const providers = [
       v-for="p in providers"
       :key="p.id"
       :href="p.href"
-      class="flex items-center justify-center gap-3 rounded-sm bg-white/95 px-4 font-semibold text-black transition hover:bg-white"
+      class="flex min-h-11 items-center justify-center gap-3 rounded-md border border-ink/20 bg-surface-2 px-4 text-sm font-semibold text-ink transition hover:border-brand hover:bg-surface"
       :class="compact ? 'py-2 text-sm' : 'py-3'"
     >
       <!-- Google -->

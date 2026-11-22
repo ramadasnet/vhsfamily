@@ -19,10 +19,10 @@ onBeforeUnmount(() => document.removeEventListener('pointerdown', onOutside))
 </script>
 
 <template>
-  <div ref="root" class="relative">
+  <div ref="root" class="relative" @keydown.esc="open = false">
     <button
       type="button"
-      class="flex items-center gap-1.5 rounded-sm px-2 py-1 text-xs font-semibold text-white/80 transition hover:text-white"
+      class="flex min-h-11 items-center gap-1.5 rounded-sm px-2 text-xs font-semibold text-muted transition hover:text-brand"
       aria-haspopup="menu"
       :aria-expanded="open"
       :aria-label="$t('common.language')"
@@ -38,14 +38,14 @@ onBeforeUnmount(() => document.removeEventListener('pointerdown', onOutside))
     <Transition name="fade">
       <div
         v-if="open"
-        class="absolute right-0 z-50 mt-3 w-44 rounded-sm border border-white/10 bg-black/95 py-1 text-sm shadow-2xl"
+        class="absolute right-0 z-50 mt-3 w-44 rounded-sm border border-ink/15 bg-surface-2 py-1 text-sm shadow-2xl"
         role="menu"
       >
         <button
           v-for="code in locales"
           :key="code"
           type="button"
-          class="flex w-full items-center justify-between px-4 py-2 text-left text-white/80 hover:bg-white/10 hover:text-white"
+          class="flex w-full items-center justify-between px-4 py-2 text-left text-ink hover:bg-ink/5 hover:text-ink"
           role="menuitemradio"
           :aria-checked="code === locale"
           :lang="code"

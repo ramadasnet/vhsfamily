@@ -35,11 +35,11 @@ watch(albums, (list) => {
 
 <template>
   <div class="space-y-3">
-    <div class="grid grid-cols-2 gap-2 rounded-sm bg-black/40 p-1 text-sm font-semibold">
+    <div class="grid grid-cols-2 gap-2 rounded-sm bg-surface-3 p-1 text-sm font-semibold">
       <button
         type="button"
         class="rounded-sm py-2 transition"
-        :class="mode === 'existing' ? 'bg-white text-black' : 'text-white/70 hover:text-white'"
+        :class="mode === 'existing' ? 'bg-surface-2 text-black' : 'text-muted hover:text-ink'"
         :disabled="!albums.length"
         @click="mode = 'existing'"
       >
@@ -48,7 +48,7 @@ watch(albums, (list) => {
       <button
         type="button"
         class="rounded-sm py-2 transition"
-        :class="mode === 'new' ? 'bg-white text-black' : 'text-white/70 hover:text-white'"
+        :class="mode === 'new' ? 'bg-surface-2 text-black' : 'text-muted hover:text-ink'"
         @click="mode = 'new'"
       >
         {{ $t('picker.new') }}
@@ -62,7 +62,7 @@ watch(albums, (list) => {
           v-for="a in albums"
           :key="a.id"
           class="flex cursor-pointer items-center gap-3 rounded-sm border px-3 py-2 transition"
-          :class="selectedId === a.id ? 'border-white bg-white/10' : 'border-white/10 hover:border-white/40'"
+          :class="selectedId === a.id ? 'border-ink bg-ink/5' : 'border-ink/15 hover:border-ink/40'"
         >
           <input v-model="selectedId" type="radio" :value="a.id" class="accent-brand">
           <div class="h-9 w-16 shrink-0 overflow-hidden rounded-sm bg-surface-3">
@@ -77,7 +77,7 @@ watch(albums, (list) => {
     </div>
 
     <div v-else class="space-y-2">
-      <div v-if="!canCreate" class="rounded-sm border border-amber-400/40 bg-amber-400/10 p-3 text-sm text-amber-200">
+      <div v-if="!canCreate" class="rounded-sm border border-amber-400/40 bg-amber-400/10 p-3 text-sm text-amber-800">
         {{ $t('picker.limit', { max: PLAN_LIMITS.free.maxAlbums }) }}
         <NuxtLink to="/family#plan" class="font-semibold underline">{{ $t('common.goPremium') }}</NuxtLink> {{ $t('albums.premiumForUnlimited') }}
       </div>
@@ -86,7 +86,7 @@ watch(albums, (list) => {
         type="text"
         :placeholder="$t('picker.namePlaceholder')"
         maxlength="80"
-        class="w-full rounded-sm border border-white/15 bg-black/40 px-3 py-2 text-sm outline-none transition placeholder:text-white/30 focus:border-white/60"
+        class="w-full rounded-sm border border-ink/15 bg-surface-2 px-3 py-2 text-sm outline-none transition placeholder:text-muted focus:border-brand"
         :disabled="!canCreate"
       >
       <textarea
@@ -94,7 +94,7 @@ watch(albums, (list) => {
         rows="2"
         :placeholder="$t('picker.descriptionPlaceholder')"
         maxlength="500"
-        class="w-full resize-none rounded-sm border border-white/15 bg-black/40 px-3 py-2 text-sm outline-none transition placeholder:text-white/30 focus:border-white/60"
+        class="w-full resize-none rounded-sm border border-ink/15 bg-surface-2 px-3 py-2 text-sm outline-none transition placeholder:text-muted focus:border-brand"
         :disabled="!canCreate"
       />
     </div>

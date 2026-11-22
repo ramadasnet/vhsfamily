@@ -61,8 +61,8 @@ export default defineNuxtConfig({
             htmlAttrs: {lang: "en"},
             meta: [
                 {name: "viewport", content: "width=device-width, initial-scale=1"},
-                {name: "description", content: "Your family videos, streamed like a movie night."},
-                {name: "theme-color", content: "#141414"}
+                {name: "description", content: "A little home for your family's memories. Save, share and revisit your family videos together."},
+                {name: "theme-color", content: "#f6f1e8"}
             ]
         }
     },
