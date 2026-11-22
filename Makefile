@@ -62,6 +62,7 @@ deploy:
 	@test "$$(git rev-parse --abbrev-ref HEAD)" = "master" || (echo "Releases must be created from the master branch." && exit 1)
 	@git diff --quiet && git diff --cached --quiet || (echo "Commit or stash your changes before releasing." && exit 1)
 	git pull --ff-only
+	@test "$$(git rev-parse HEAD)" = "$$(git rev-parse '@{upstream}')" || (echo "Local master has unpushed commits, push or reset them before releasing." && exit 1)
 	npm pkg set version=$(VERSION)
 	git commit -m "Release v$(VERSION)" -- package.json
 	git tag -a "v$(VERSION)" -m "Release v$(VERSION)"

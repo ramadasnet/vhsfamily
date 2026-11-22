@@ -30,4 +30,4 @@ Private "Netflix for family videos". One backend (Nuxt 4 on Cloudflare Workers, 
 
 ## Releases
 
-- `make deploy` (clean, up-to-date `master` only) sets the date version, commits, tags `vYY.WWD.1HHMM` and pushes; the tag runs `.github/workflows/deploy.yml` (typecheck, test, build, remote D1 migrations, `wrangler deploy`). Needs repo secrets `CLOUDFLARE_API_TOKEN`, `CLOUDFLARE_ACCOUNT_ID`, `CLOUDFLARE_D1_DATABASE_ID`. `make deploy-local` deploys from the local machine.
+- `make deploy` (clean, up-to-date `master` only) sets the date version, commits, tags `vYY.WD.1HHMM` (ISO week without zero padding) and pushes; the tag runs `.github/workflows/deploy.yml` (typecheck, test, build, remote D1 migrations, `wrangler deploy`). Needs repo secrets `CLOUDFLARE_API_TOKEN`, `CLOUDFLARE_ACCOUNT_ID`, `CLOUDFLARE_D1_DATABASE_ID`. `make deploy-local` deploys from the local machine.
