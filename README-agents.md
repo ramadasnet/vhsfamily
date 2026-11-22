@@ -16,6 +16,13 @@ Private "Netflix for family videos". One backend (Nuxt 4 on Cloudflare Workers, 
 
 Paths like `server/utils/…` below are relative to `web/`. `bun run lint` calls ESLint, which is not installed in this repo; typecheck and tests are the working backend checks.
 
+## Admin area
+
+- `/admin` is the English-only dashboard for managing families, users and subscriptions.
+- `NUXT_ADMIN_EMAILS` is a comma-separated, trimmed, case-insensitive email allowlist; empty means no admin access.
+- APIs live under `web/server/api/admin/` and all use `requireAdmin` from `server/utils/admin.ts` (session cookie or bearer token).
+- Login accepts a same-site relative `?redirect=` path. The initial auth request stores it in a short-lived httpOnly cookie; successful login consumes it, with native app-login redirects taking priority.
+
 ## Native app contract
 
 - Auth: native clients get a sealed bearer token (`AppTokenResponse`) from `POST /api/auth/apple {identityToken}` (iOS), `POST /api/auth/google {idToken}` (Android) or the web flow `/auth/app` → `vhsfamily://auth?code=…` → `POST /api/auth/app/token`. Every API call sends `Authorization: Bearer <token>`. ID tokens are verified in `server/utils/id-token.ts` (RS256 against the provider JWKS, WebCrypto). Provider accounts link through `resolveProviderUser` in `server/utils/auth.ts`: the native Google endpoint uses provider `google` with the token `sub`, the same key as the web Google login.

@@ -1,5 +1,6 @@
 <script setup lang="ts">
-defineProps<{ compact?: boolean }>()
+const props = defineProps<{ compact?: boolean; redirect?: string }>()
+const redirectPath = computed(() => props.redirect?.startsWith('/') && !props.redirect.startsWith('//') && !/[\\\u0000-\u0020]/.test(props.redirect) ? props.redirect : null)
 
 const { t } = useI18n()
 const providers = [
@@ -14,7 +15,7 @@ const providers = [
     <a
       v-for="p in providers"
       :key="p.id"
-      :href="p.href"
+      :href="redirectPath ? `${p.href}?redirect=${encodeURIComponent(redirectPath)}` : p.href"
       class="flex min-h-11 items-center justify-center gap-3 rounded-md border border-ink/20 bg-surface-2 px-4 text-sm font-semibold text-ink transition hover:border-brand hover:bg-surface"
       :class="compact ? 'py-2 text-sm' : 'py-3'"
     >

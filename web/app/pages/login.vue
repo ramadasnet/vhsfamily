@@ -30,7 +30,7 @@ const error = computed(() => {
       </p>
 
       <div class="mt-6">
-        <SocialLoginButtons />
+        <SocialLoginButtons :redirect="typeof route.query.redirect === 'string' ? route.query.redirect : undefined" />
       </div>
 
       <p class="mt-6 border-t border-ink/15 pt-5 text-xs leading-relaxed text-muted">
