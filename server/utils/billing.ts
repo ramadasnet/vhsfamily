@@ -48,7 +48,7 @@ export async function reserveAiCreation(family: Family, jobId: string, opts: {in
     if (used < limits.includedAiCreations) return {kind: "included"}
     if (opts.includedOnly) return null
 
-    const message = family.plan === "premium" ? "You have used the AI creations included this month. Buy AI credits to create more." : "You have used the 2 free AI creations. Buy AI credits to create more."
+    const message = limits.aiCreationsPeriod === "month" ? "You have used the AI creations included this month. Buy AI credits to create more." : "You have used the 2 free AI creations. Buy AI credits to create more."
     const price = Number(useRuntimeConfig().creem.aiCreditPrice) || 0
     if (!creemEnabled() || price <= 0 || !family.billingCustomerId) {
         throw createError({statusCode: 402, statusMessage: message, data: {code: "ai_credits_required"}})

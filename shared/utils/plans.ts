@@ -29,8 +29,20 @@ export const PLAN_LIMITS: Record<Plan, PlanLimits> = {
     }
 }
 
-export function getPlanLimits(plan: Plan): PlanLimits {
-    return PLAN_LIMITS[plan] ?? PLAN_LIMITS.free
+/** Launch promo: every family gets Premium for free through February 15, 2027 (UTC). */
+export const PREMIUM_PROMO_ENDS_AT = Date.UTC(2027, 1, 16)
+
+export function premiumPromoActive(at = Date.now()): boolean {
+    return at < PREMIUM_PROMO_ENDS_AT
+}
+
+/** The plan a family is entitled to: its billed plan, upgraded to Premium while the promo runs. */
+export function effectivePlan(plan: Plan, at = Date.now()): Plan {
+    return premiumPromoActive(at) ? "premium" : plan
+}
+
+export function getPlanLimits(plan: Plan, at = Date.now()): PlanLimits {
+    return PLAN_LIMITS[effectivePlan(plan, at)] ?? PLAN_LIMITS.free
 }
 
 export function canCreateAlbum(plan: Plan, currentAlbums: number): boolean {
