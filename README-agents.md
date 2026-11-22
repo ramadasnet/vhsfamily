@@ -27,3 +27,7 @@ Private "Netflix for family videos". One backend (Nuxt 4 on Cloudflare Workers, 
 - Packages: `data/` (API client, session, settings, Keystore token), `ui/` (screens; each has a stateless composable for screenshot tests), `upload/` (WorkManager queue), `movie/` (ML Kit + Gemini Nano + Media3 Transformer), `holiday/` (location, MediaStore scan, notifications, trip sheet).
 - AGP 9 built-in Kotlin: do not apply `org.jetbrains.kotlin.android`. Versions live in `android/gradle/libs.versions.toml`.
 - Screenshots: `./gradlew recordRoborazziDebug` (Robolectric, no emulator) writes `app/build/screenshots`.
+
+## Releases
+
+- `make deploy` (clean, up-to-date `master` only) sets the date version, commits, tags `vYY.WWD.1HHMM` and pushes; the tag runs `.github/workflows/deploy.yml` (typecheck, test, build, remote D1 migrations, `wrangler deploy`). Needs repo secrets `CLOUDFLARE_API_TOKEN`, `CLOUDFLARE_ACCOUNT_ID`, `CLOUDFLARE_D1_DATABASE_ID`. `make deploy-local` deploys from the local machine.
