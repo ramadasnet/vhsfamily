@@ -4,16 +4,17 @@ Private "Netflix for family videos". One backend (Nuxt 4 on Cloudflare Workers, 
 
 ## Layout
 
-| Path       | What                                                                                                   | Check                                                                       |
-| ---------- | ------------------------------------------------------------------------------------------------------ | --------------------------------------------------------------------------- |
-| `app/`     | Nuxt web app (Vue 3, Tailwind 4)                                                                       | `bun run typecheck`                                                         |
-| `server/`  | Nitro API (`server/api`), OAuth + media routes (`server/routes`), Drizzle schema, utils (auto-imported) | `bun run typecheck`, `bun run test` (bun test, `tests/`)                     |
-| `shared/`  | Types, i18n (en, pt-BR), plan limits shared by client and server                                       |                                                                             |
-| `ios/`     | SwiftUI app, iOS 26, no dependencies                                                                   | Xcode 26 (`ios/README.md`)                                                  |
-| `android/` | Kotlin + Compose app, minSdk 33, targetSdk 37                                                          | `cd android && ./gradlew assembleDebug lintDebug testDebugUnitTest`         |
-| `ripper/`  | Tauri 2 desktop VHS capture app (Windows)                                                              | `ripper/README.md`                                                          |
+| Path          | What                                                                                                   | Check                                                                    |
+| ------------- | ------------------------------------------------------------------------------------------------------ | ------------------------------------------------------------------------ |
+| `web/`        | Nuxt project root: `package.json`, `nuxt.config.ts`, `.env`, local `.data/`                            | Run `bun` commands from here (or use the root `Makefile`)                |
+| `web/app/`    | Nuxt web app (Vue 3, Tailwind 4)                                                                       | `bun run typecheck`                                                      |
+| `web/server/` | Nitro API (`server/api`), OAuth + media routes (`server/routes`), Drizzle schema, utils (auto-imported) | `bun run typecheck`, `bun run test` (bun test, `web/tests/`)             |
+| `web/shared/` | Types, i18n (en, pt-BR), plan limits shared by client and server                                       |                                                                          |
+| `ios/`        | SwiftUI app, iOS 26, no dependencies                                                                   | Xcode 26 (`ios/README.md`)                                               |
+| `android/`    | Kotlin + Compose app, minSdk 33, targetSdk 37                                                          | `cd android && ./gradlew assembleDebug lintDebug testDebugUnitTest`      |
+| `ripper/`     | Tauri 2 desktop VHS capture app (Windows)                                                              | `ripper/README.md`                                                       |
 
-`bun run lint` calls ESLint, which is not installed in this repo; typecheck and tests are the working backend checks.
+Paths like `server/utils/…` below are relative to `web/`. `bun run lint` calls ESLint, which is not installed in this repo; typecheck and tests are the working backend checks.
 
 ## Native app contract
 
@@ -30,4 +31,4 @@ Private "Netflix for family videos". One backend (Nuxt 4 on Cloudflare Workers, 
 
 ## Releases
 
-- `make deploy` (clean, up-to-date `master` only) sets the date version, commits, tags `vYY.WD.1HHMM` (ISO week without zero padding) and pushes; the tag runs `.github/workflows/deploy.yml` (typecheck, test, build, remote D1 migrations, `wrangler deploy`). Needs repo secrets `CLOUDFLARE_API_TOKEN`, `CLOUDFLARE_ACCOUNT_ID`, `CLOUDFLARE_D1_DATABASE_ID`. `make deploy-local` deploys from the local machine.
+- `make deploy` (clean, up-to-date `master` only) sets the date version in `web/package.json`, commits, tags `vYY.WD.1HHMM` (ISO week without zero padding) and pushes; the tag runs `.github/workflows/deploy.yml` (in `web/`: typecheck, test, build, remote D1 migrations, `wrangler deploy`). Needs repo secrets `CLOUDFLARE_API_TOKEN`, `CLOUDFLARE_ACCOUNT_ID`, `CLOUDFLARE_D1_DATABASE_ID`. `make deploy-local` deploys from the local machine.

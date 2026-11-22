@@ -14,7 +14,7 @@ The server defaults to https://vhsfamily.com. Debug builds expose a Server URL f
 
 The Apple bundle ID `com.vhsfamily.app` must match the backend's `NUXT_APPLE_BUNDLE_ID`.
 
-For local HTTP web authentication in Safari, run `NUXT_SESSION_COOKIE='{"secure":false}' bun run dev:local`. Never use this override in production. The backend's development-only `/auth/dev` route can be used within the authentication session when OAuth credentials are unavailable.
+For local HTTP web authentication in Safari, run `NUXT_SESSION_COOKIE='{"secure":false}' bun run dev:local` from `web/`. Never use this override in production. The backend's development-only `/auth/dev` route can be used within the authentication session when OAuth credentials are unavailable.
 
 Open an album and choose **Add videos** to select original videos from Photos. Uploads shows preparation, network progress, retry and cancellation. The cellular preference applies when each new background transfer is created; existing tasks keep their network policy. Jobs and their working files live in Application Support/Uploads, excluded from device backups, and successful or cancelled jobs delete their working files.
 

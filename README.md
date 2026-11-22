@@ -2,6 +2,8 @@
 
 Netflix-style streaming for your own family videos. Nuxt 4 on Cloudflare Workers, videos in R2, metadata in D1.
 
+The Nuxt project (web app + the API used by every client) lives in `web/`; the native clients live in `ios/`, `android/` and `ripper/`. Unless stated otherwise, the commands and paths in this README are relative to `web/`. The root `Makefile` wraps the common commands (`make dev`, `make test`, `make deploy`, …) and can be run from the repository root.
+
 ## Stack
 
 | Concern           | Choice                                                                     |
@@ -17,6 +19,7 @@ Netflix-style streaming for your own family videos. Nuxt 4 on Cloudflare Workers
 ## Local development
 
 ```bash
+cd web
 bun install
 cp .env.example .env        # fill in NUXT_SESSION_PASSWORD at minimum
 bun run dev
@@ -88,7 +91,7 @@ Production deploys run from GitHub Actions (`.github/workflows/deploy.yml`) when
 
 ```bash
 make deploy
-# sets the date-based version in package.json, commits "Release vX", tags vX and pushes both
+# sets the date-based version in web/package.json, commits "Release vX", tags vX and pushes both
 ```
 
 The workflow installs dependencies, runs the typecheck and tests, builds, applies the remote D1 migrations and runs `wrangler deploy`. It fails before touching Cloudflare if a required secret is missing. Add these under the repository's **Settings > Secrets and variables > Actions**:
@@ -105,14 +108,19 @@ App secrets (`NUXT_*`) stay on the Worker itself, set once with `wrangler secret
 ## Project layout
 
 ```
-app/                 Nuxt app (pages, components, composables, middleware)
-server/api/          REST endpoints (albums, videos, upload, imports, family, invites)
-server/routes/       OAuth callbacks (/auth/*) and authenticated media streaming (/media/*)
-server/db/schema.ts  Drizzle schema (families, users, oauth_accounts, family_invites,
-                     albums, videos, watch_progress, ai_jobs)
-server/utils/        auth, media streaming, imports/, ai/, billing + Creem client, DTO mappers
-server/tasks/        Scheduled Nitro tasks (daily storage usage report)
-shared/              Types and helpers shared by client and server (plan limits, formatting)
+web/                     Nuxt project (web app + API), deployed to Cloudflare Workers
+web/app/                 Nuxt app (pages, components, composables, middleware)
+web/server/api/          REST endpoints (albums, videos, upload, imports, family, invites)
+web/server/routes/       OAuth callbacks (/auth/*) and authenticated media streaming (/media/*)
+web/server/db/schema.ts  Drizzle schema (families, users, oauth_accounts, family_invites,
+                         albums, videos, watch_progress, ai_jobs)
+web/server/utils/        auth, media streaming, imports/, ai/, billing + Creem client, DTO mappers
+web/server/tasks/        Scheduled Nitro tasks (daily storage usage report)
+web/shared/              Types and helpers shared by client and server (plan limits, formatting)
+web/tests/               Backend unit tests (bun test)
+ios/                     SwiftUI app
+android/                 Kotlin + Compose app
+ripper/                  Tauri desktop VHS capture app
 ```
 
 ## Plans
