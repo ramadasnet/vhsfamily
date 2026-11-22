@@ -73,11 +73,12 @@ export function beginAppLogin(event: H3Event) {
 
 /** Where to send the browser after a successful provider sign-in. */
 export function postSignInRedirect(event: H3Event): string {
+    const redirect = consumeLoginRedirect(event)
     if (getCookie(event, APP_LOGIN_COOKIE)) {
         deleteCookie(event, APP_LOGIN_COOKIE, {path: "/"})
         return "/auth/app/done"
     }
-    return "/browse"
+    return redirect ?? "/browse"
 }
 
 /** One-time code delivered to the app via the vhsfamily:// deep link. */
