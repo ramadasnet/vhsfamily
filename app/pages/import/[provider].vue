@@ -210,11 +210,11 @@ onBeforeUnmount(() => clearTimeout(pollTimer))
         </section>
 
         <!-- Step: select -->
-        <div v-else-if="step === 'select'" class="grid gap-8 lg:grid-cols-[1fr_360px]">
+        <div v-else-if="step === 'select'" class="grid grid-cols-1 gap-8 lg:grid-cols-[minmax(0,1fr)_360px]">
             <div>
-                <div class="mb-3 flex items-center justify-between text-sm">
+                <div class="mb-3 flex flex-wrap items-center justify-between gap-2 text-sm">
                     <p class="text-muted">{{ $t("import.picked", {picked: items.length, selected: selectedCount}) }}</p>
-                    <div class="flex gap-3">
+                    <div class="flex flex-wrap gap-3">
                         <button type="button" class="font-semibold text-muted hover:text-ink" @click="selectAll(true)">{{ $t("import.selectAll") }}</button>
                         <button type="button" class="font-semibold text-muted hover:text-ink" @click="selectAll(false)">{{ $t("import.none") }}</button>
                         <button type="button" class="font-semibold text-muted hover:text-ink" @click="reset">{{ $t("import.pickAgain") }}</button>
