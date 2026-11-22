@@ -235,9 +235,9 @@ onBeforeUnmount(() => clearTimeout(pollTimer))
                             <div class="aspect-video bg-surface-3">
                                 <img v-if="item.thumbnailUrl" :src="item.thumbnailUrl" alt="" loading="lazy" class="h-full w-full object-cover" />
                             </div>
-                            <div class="absolute inset-x-0 bottom-0 bg-gradient-to-t from-black/90 to-transparent p-2">
+                            <div class="absolute inset-x-0 bottom-0 bg-gradient-to-t from-black/90 to-transparent p-2 text-white">
                                 <p class="truncate text-xs font-semibold">{{ titleFromFilename(item.filename) }}</p>
-                                <p class="text-[10px] text-muted">
+                                <p class="text-[10px] text-white/70">
                                     {{ date(item.createTime) }}<span v-if="item.alreadyImported"> · {{ $t("import.alreadyImported") }}</span>
                                 </p>
                             </div>
