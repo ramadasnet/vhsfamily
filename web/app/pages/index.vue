@@ -35,6 +35,9 @@ const features = computed(() => (['memories', 'cinematic', 'watch', 'families'] 
         <div class="mt-8 max-w-sm">
           <SocialLoginButtons />
           <p class="mt-4 text-center text-xs text-muted">{{ $t('landing.freeNote') }}</p>
+          <NuxtLink to="/downloads" class="mt-2 flex min-h-11 items-center justify-center text-sm font-semibold text-brand underline underline-offset-4 hover:text-brand-dark">
+            {{ $t('downloads.title') }}
+          </NuxtLink>
         </div>
       </div>
 
