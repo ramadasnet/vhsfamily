@@ -115,6 +115,7 @@ export default defineNuxtConfig({
     },
 
     runtimeConfig: {
+        adminEmails: "",
         appleBundleId: "com.vhsfamily.app",
         // Accepted audiences (comma-separated OAuth client IDs) of native Google ID tokens; empty uses oauth.google.clientId.
         googleAudience: "",
