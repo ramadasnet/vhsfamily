@@ -23,6 +23,9 @@ jobs:
             CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
             CLOUDFLARE_D1_DATABASE_ID: ${{ secrets.CLOUDFLARE_D1_DATABASE_ID }}
             CLOUDFLARE_R2_BUCKET: ${{ vars.CLOUDFLARE_R2_BUCKET || 'vhsfamily-media' }}
+            NUXT_PUBLIC_IOS_TESTFLIGHT_URL: ${{ vars.NUXT_PUBLIC_IOS_TESTFLIGHT_URL }}
+            NUXT_PUBLIC_ANDROID_APK_URL: ${{ vars.NUXT_PUBLIC_ANDROID_APK_URL }}
+            NUXT_PUBLIC_WINDOWS_INSTALLER_URL: ${{ vars.NUXT_PUBLIC_WINDOWS_INSTALLER_URL }}
         steps:
             - name: Check secrets
               run: |

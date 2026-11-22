@@ -155,7 +155,10 @@ export default defineNuxtConfig({
         },
         public: {
             appName: "VHS Family",
-            siteUrl: "http://localhost:3003"
+            siteUrl: "http://localhost:3003",
+            iosTestflightUrl: process.env.NUXT_PUBLIC_IOS_TESTFLIGHT_URL || "",
+            androidApkUrl: process.env.NUXT_PUBLIC_ANDROID_APK_URL || "",
+            windowsInstallerUrl: process.env.NUXT_PUBLIC_WINDOWS_INSTALLER_URL || ""
         }
     },
 

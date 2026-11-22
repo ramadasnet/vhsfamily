@@ -35,6 +35,27 @@ const en = {
     footer: {
         tagline: "The little moments. Kept close."
     },
+    downloads: {
+        title: "Get the apps",
+        eyebrow: "VHS Family downloads",
+        intro: "Upload and watch family videos from your phone, or digitize your VHS tapes with the Windows app.",
+        unavailable: "Not yet available",
+        ios: {
+            channel: "TestFlight beta",
+            description: "For iPhone and iPad with iOS or iPadOS 26 or later. Apple’s TestFlight app is required.",
+            action: "Join the iOS beta"
+        },
+        android: {
+            channel: "Direct download · APK",
+            description: "For Android 13 or later. You may need to allow your browser to install this app.",
+            action: "Download Android APK"
+        },
+        windows: {
+            channel: "Direct download · Installer",
+            description: "VHS Family Ripper for Windows 11. Capture tapes from a USB video capture device.",
+            action: "Download for Windows"
+        }
+    },
     errorPage: {
         notFoundTitle: "Lost the tape?",
         notFoundText: "We couldn't find what you were looking for.",

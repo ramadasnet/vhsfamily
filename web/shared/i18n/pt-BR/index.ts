@@ -37,6 +37,27 @@ const ptBR: Messages = {
     footer: {
         tagline: "Pequenos momentos. Sempre por perto."
     },
+    downloads: {
+        title: "Baixe os aplicativos",
+        eyebrow: "Downloads do VHS Family",
+        intro: "Envie e assista aos vídeos da família pelo celular ou digitalize suas fitas VHS com o aplicativo para Windows.",
+        unavailable: "Ainda não disponível",
+        ios: {
+            channel: "Beta no TestFlight",
+            description: "Para iPhone e iPad com iOS ou iPadOS 26 ou posterior. É necessário ter o aplicativo TestFlight da Apple.",
+            action: "Participar do beta no iOS"
+        },
+        android: {
+            channel: "Download direto · APK",
+            description: "Para Android 13 ou posterior. Talvez você precise permitir que o navegador instale este aplicativo.",
+            action: "Baixar APK para Android"
+        },
+        windows: {
+            channel: "Download direto · Instalador",
+            description: "VHS Family Ripper para Windows 11. Capture fitas com um dispositivo USB de captura de vídeo.",
+            action: "Baixar para Windows"
+        }
+    },
     errorPage: {
         notFoundTitle: "Perdeu a fita?",
         notFoundText: "Não encontramos o que você estava procurando.",
