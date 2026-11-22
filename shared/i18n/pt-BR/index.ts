@@ -35,7 +35,7 @@ const ptBR: Messages = {
         premium: "Premium"
     },
     footer: {
-        tagline: "Os vídeos da sua família, como uma noite de cinema."
+        tagline: "Pequenos momentos. Sempre por perto."
     },
     errorPage: {
         notFoundTitle: "Perdeu a fita?",
@@ -45,10 +45,13 @@ const ptBR: Messages = {
         backHome: "Voltar ao início"
     },
     landing: {
-        title: "Os vídeos da sua família, como uma noite de cinema",
-        heroLead: "Os vídeos da sua família,",
-        heroAccent: "como uma noite de cinema.",
-        heroSub: "O VHS Family transforma os vídeos tremidos de aniversário e as filmagens de férias do seu celular em uma biblioteca privada, estilo Netflix, para toda a família.",
+        title: "Um cantinho para as memórias da sua família",
+        eyebrow: "Para os momentos que fazem uma família",
+        heroLead: "A vida passa rápido.",
+        heroAccent: "Guarde o que é bom.",
+        heroSub: "Os parabéns. As férias na praia. As tardes de domingo. Dê um lar aos vídeos da sua família e reviva esses momentos juntos, quantas vezes quiser.",
+        keepsake: "Tem dias que merecem ficar.",
+        privateNote: "Suas memórias. Só para sua família.",
         freeNote: "Grátis para começar. Sem cartão de crédito.",
         features: {
             memories: {
@@ -56,8 +59,8 @@ const ptBR: Messages = {
                 text: "Envie do seu celular ou computador, ou importe direto do Google Fotos. Tudo organizado em álbuns."
             },
             cinematic: {
-                title: "Cinematográfico por padrão",
-                text: "Cada álbum ganha uma capa pintada por IA, inspirada nos momentos que contém. Navegue como no seu serviço de streaming favorito."
+                title: "Uma capa para cada capítulo",
+                text: "Cada álbum ganha uma capa pintada por IA, inspirada nas memórias que guarda. Uma lembrança feita só para vocês."
             },
             watch: {
                 title: "Assista do seu jeito",
@@ -78,6 +81,7 @@ const ptBR: Messages = {
     },
     browse: {
         title: "Início",
+        yourFamilySpace: "Sua família, em boa companhia",
         continueWatching: "Continue assistindo",
         newestMemory: "Memória mais recente",
         resumeFrom: "Continuar de {time}",
@@ -90,7 +94,7 @@ const ptBR: Messages = {
         exploreAll: "Ver tudo ›",
         welcome: "Bem-vindo à {family}",
         welcomeFallback: "sua família",
-        emptyText: "Sua biblioteca está vazia. Envie o primeiro vídeo ou importe do Google Fotos e transformamos isso em uma noite de cinema.",
+        emptyText: "Todo álbum de família começa com um pequeno momento. Envie seu primeiro vídeo ou traga um do Google Fotos.",
         uploadVideos: "Enviar vídeos",
         importPhotos: "Importar do Google Fotos",
         inviteFamily: "Convidar família",

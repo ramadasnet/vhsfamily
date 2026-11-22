@@ -144,35 +144,35 @@ onBeforeUnmount(() => {
     <UiModal :open="infoOpen" size="md" @close="infoOpen = false">
       <template #header>
         <div>
-          <p class="text-[11px] font-bold uppercase tracking-widest text-white/50">{{ video.albumName }}</p>
+          <p class="text-[11px] font-bold uppercase tracking-widest text-muted">{{ video.albumName }}</p>
           <h2 class="text-xl font-bold">{{ video.title }}</h2>
         </div>
       </template>
       <dl class="grid grid-cols-2 gap-x-6 gap-y-3 text-sm">
-        <div><dt class="text-white/50">{{ $t('watch.recorded') }}</dt><dd>{{ date(video.recordedAt ?? video.createdAt, { dateStyle: 'long' }) }}</dd></div>
-        <div><dt class="text-white/50">{{ $t('watch.duration') }}</dt><dd>{{ formatDuration(video.durationSec) || '—' }}</dd></div>
-        <div><dt class="text-white/50">{{ $t('watch.resolution') }}</dt><dd>{{ video.width && video.height ? `${video.width}×${video.height}` : '—' }}</dd></div>
-        <div><dt class="text-white/50">{{ $t('watch.size') }}</dt><dd>{{ formatBytes(video.sizeBytes) }}</dd></div>
-        <div><dt class="text-white/50">{{ $t('watch.addedBy') }}</dt><dd>{{ video.uploadedByName }}</dd></div>
-        <div><dt class="text-white/50">{{ $t('watch.source') }}</dt><dd class="capitalize">{{ sourceName }}</dd></div>
+        <div><dt class="text-muted">{{ $t('watch.recorded') }}</dt><dd>{{ date(video.recordedAt ?? video.createdAt, { dateStyle: 'long' }) }}</dd></div>
+        <div><dt class="text-muted">{{ $t('watch.duration') }}</dt><dd>{{ formatDuration(video.durationSec) || '—' }}</dd></div>
+        <div><dt class="text-muted">{{ $t('watch.resolution') }}</dt><dd>{{ video.width && video.height ? `${video.width}×${video.height}` : '—' }}</dd></div>
+        <div><dt class="text-muted">{{ $t('watch.size') }}</dt><dd>{{ formatBytes(video.sizeBytes) }}</dd></div>
+        <div><dt class="text-muted">{{ $t('watch.addedBy') }}</dt><dd>{{ video.uploadedByName }}</dd></div>
+        <div><dt class="text-muted">{{ $t('watch.source') }}</dt><dd class="capitalize">{{ sourceName }}</dd></div>
       </dl>
-      <p v-if="video.description" class="mt-4 whitespace-pre-line text-sm text-white/85">{{ video.description }}</p>
+      <p v-if="video.description" class="mt-4 whitespace-pre-line text-sm text-ink">{{ video.description }}</p>
       <div class="mt-6 flex flex-wrap gap-2">
-        <button type="button" class="rounded-sm bg-white/10 px-4 py-2 text-sm font-semibold hover:bg-white/20" @click="openEdit">{{ $t('watch.editDetails') }}</button>
-        <a :href="video.streamUrl" download class="rounded-sm bg-white/10 px-4 py-2 text-sm font-semibold hover:bg-white/20">{{ $t('common.download') }}</a>
-        <button type="button" class="ml-auto rounded-sm px-4 py-2 text-sm font-semibold text-red-300 hover:bg-red-500/20" @click="confirmingDelete = true">{{ $t('watch.deleteVideo') }}</button>
+        <button type="button" class="rounded-sm bg-ink/5 px-4 py-2 text-sm font-semibold hover:bg-ink/5" @click="openEdit">{{ $t('watch.editDetails') }}</button>
+        <a :href="video.streamUrl" download class="rounded-sm bg-ink/5 px-4 py-2 text-sm font-semibold hover:bg-ink/5">{{ $t('common.download') }}</a>
+        <button type="button" class="ml-auto rounded-sm px-4 py-2 text-sm font-semibold text-red-800 hover:bg-red-500/20" @click="confirmingDelete = true">{{ $t('watch.deleteVideo') }}</button>
       </div>
 
       <div v-if="related.length" class="mt-6">
-        <p class="mb-2 text-[11px] font-bold uppercase tracking-widest text-white/50">{{ $t('watch.moreFrom') }}</p>
+        <p class="mb-2 text-[11px] font-bold uppercase tracking-widest text-muted">{{ $t('watch.moreFrom') }}</p>
         <div class="grid gap-2 sm:grid-cols-2">
-          <NuxtLink v-for="r in related.slice(0, 6)" :key="r.id" :to="`/watch/${r.id}`" class="flex gap-3 rounded-sm p-1 hover:bg-white/10" @click="infoOpen = false">
+          <NuxtLink v-for="r in related.slice(0, 6)" :key="r.id" :to="`/watch/${r.id}`" class="flex gap-3 rounded-sm p-1 hover:bg-ink/5" @click="infoOpen = false">
             <div class="h-12 w-20 shrink-0 overflow-hidden rounded-sm bg-surface-3">
               <img v-if="r.thumbnailUrl" :src="r.thumbnailUrl" alt="" class="h-full w-full object-cover">
             </div>
             <div class="min-w-0">
               <p class="truncate text-sm font-semibold">{{ r.title }}</p>
-              <p class="text-xs text-white/60">{{ formatDuration(r.durationSec) }}</p>
+              <p class="text-xs text-muted">{{ formatDuration(r.durationSec) }}</p>
             </div>
           </NuxtLink>
         </div>
@@ -181,20 +181,20 @@ onBeforeUnmount(() => {
 
     <UiModal :open="editing" :title="$t('watch.editTitle')" size="sm" @close="editing = false">
       <form class="space-y-3" @submit.prevent="saveEdit">
-        <input v-model="editTitle" type="text" maxlength="120" required class="w-full rounded-sm border border-white/15 bg-black/40 px-3 py-2 outline-none focus:border-white/60">
-        <textarea v-model="editDescription" rows="4" maxlength="1000" :placeholder="$t('watch.descriptionPlaceholder')" class="w-full resize-none rounded-sm border border-white/15 bg-black/40 px-3 py-2 text-sm outline-none focus:border-white/60" />
+        <input v-model="editTitle" type="text" maxlength="120" required class="w-full rounded-sm border border-ink/15 bg-surface-2 px-3 py-2 outline-none focus:border-brand">
+        <textarea v-model="editDescription" rows="4" maxlength="1000" :placeholder="$t('watch.descriptionPlaceholder')" class="w-full resize-none rounded-sm border border-ink/15 bg-surface-2 px-3 py-2 text-sm outline-none focus:border-brand" />
       </form>
       <template #footer>
-        <button type="button" class="px-4 py-2 text-sm font-semibold text-white/70 hover:text-white" @click="editing = false">{{ $t('common.cancel') }}</button>
-        <button type="button" class="rounded-sm bg-white px-4 py-2 text-sm font-bold text-black hover:bg-white/80 disabled:opacity-50" :disabled="saving || !editTitle.trim()" @click="saveEdit">{{ $t('common.save') }}</button>
+        <button type="button" class="px-4 py-2 text-sm font-semibold text-muted hover:text-ink" @click="editing = false">{{ $t('common.cancel') }}</button>
+        <button type="button" class="rounded-sm bg-brand px-4 py-2 text-sm font-bold text-white hover:bg-brand-dark disabled:opacity-50" :disabled="saving || !editTitle.trim()" @click="saveEdit">{{ $t('common.save') }}</button>
       </template>
     </UiModal>
 
     <UiModal :open="confirmingDelete" :title="$t('watch.deleteTitle')" size="sm" @close="confirmingDelete = false">
-      <p class="text-sm text-white/80">{{ $t('watch.deleteText', { title: video.title }) }}</p>
+      <p class="text-sm text-ink">{{ $t('watch.deleteText', { title: video.title }) }}</p>
       <template #footer>
-        <button type="button" class="px-4 py-2 text-sm font-semibold text-white/70 hover:text-white" @click="confirmingDelete = false">{{ $t('common.cancel') }}</button>
-        <button type="button" class="rounded-sm bg-brand px-4 py-2 text-sm font-bold hover:bg-brand-dark" @click="remove">{{ $t('common.delete') }}</button>
+        <button type="button" class="px-4 py-2 text-sm font-semibold text-muted hover:text-ink" @click="confirmingDelete = false">{{ $t('common.cancel') }}</button>
+        <button type="button" class="rounded-sm bg-brand text-white px-4 py-2 text-sm font-bold hover:bg-brand-dark" @click="remove">{{ $t('common.delete') }}</button>
       </template>
     </UiModal>
   </div>

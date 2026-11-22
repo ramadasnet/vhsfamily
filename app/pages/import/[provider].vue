@@ -174,37 +174,37 @@ onBeforeUnmount(() => clearTimeout(pollTimer))
             </p>
         </div>
 
-        <p v-if="error" class="mb-4 rounded-sm border border-red-400/40 bg-red-500/10 px-3 py-2 text-sm text-red-200">{{ error }}</p>
+        <p v-if="error" class="mb-4 rounded-sm border border-red-400/40 bg-red-500/10 px-3 py-2 text-sm text-red-800">{{ error }}</p>
 
         <!-- Step: connect -->
-        <section v-if="step === 'connect'" class="rounded-md border border-white/10 bg-surface-2 p-8 text-center">
+        <section v-if="step === 'connect'" class="rounded-md border border-ink/15 bg-surface-2 p-8 text-center">
             <p class="text-lg font-semibold">{{ $t("import.connectTitle", {provider: provider?.label}) }}</p>
-            <p class="mx-auto mt-2 max-w-md text-sm text-white/60">
+            <p class="mx-auto mt-2 max-w-md text-sm text-muted">
                 {{ $t("import.connectText") }}
             </p>
-            <a :href="provider?.connectUrl" class="mt-6 inline-block rounded-sm bg-white px-6 py-2.5 font-bold text-black transition hover:bg-white/80">
+            <a :href="provider?.connectUrl" class="mt-6 inline-block rounded-sm bg-brand px-6 py-2.5 font-bold text-white transition hover:bg-brand-dark">
                 {{ $t("import.connect", {provider: provider?.label}) }}
             </a>
         </section>
 
         <!-- Step: pick -->
-        <section v-else-if="step === 'pick'" class="rounded-md border border-white/10 bg-surface-2 p-8 text-center">
+        <section v-else-if="step === 'pick'" class="rounded-md border border-ink/15 bg-surface-2 p-8 text-center">
             <template v-if="!session">
                 <p class="text-lg font-semibold">{{ $t("import.pickTitle", {provider: provider?.label}) }}</p>
-                <p class="mx-auto mt-2 max-w-md text-sm text-white/60">
+                <p class="mx-auto mt-2 max-w-md text-sm text-muted">
                     {{ $t("import.pickText", {provider: provider?.label}) }}
                 </p>
-                <button type="button" class="mt-6 rounded-sm bg-white px-6 py-2.5 font-bold text-black transition hover:bg-white/80 disabled:opacity-50" :disabled="busy" @click="openPicker">
+                <button type="button" class="mt-6 rounded-sm bg-brand px-6 py-2.5 font-bold text-white transition hover:bg-brand-dark disabled:opacity-50" :disabled="busy" @click="openPicker">
                     {{ busy ? $t("import.opening") : $t("import.open", {provider: provider?.label}) }}
                 </button>
             </template>
             <template v-else>
-                <span class="mx-auto block h-10 w-10 animate-spin rounded-full border-4 border-white/20 border-t-brand" />
+                <span class="mx-auto block h-10 w-10 animate-spin rounded-full border-4 border-ink/20 border-t-brand" />
                 <p class="mt-4 text-lg font-semibold">{{ $t("import.waitingTitle") }}</p>
-                <p class="mt-1 text-sm text-white/60">{{ $t("import.waitingText", {provider: provider?.label}) }}</p>
+                <p class="mt-1 text-sm text-muted">{{ $t("import.waitingText", {provider: provider?.label}) }}</p>
                 <div class="mt-5 flex justify-center gap-3 text-sm">
-                    <a :href="`${session.pickerUri}/autoclose`" target="_blank" rel="noopener" class="rounded-sm bg-white/10 px-4 py-2 font-semibold hover:bg-white/20">{{ $t("import.reopenPicker") }}</a>
-                    <button type="button" class="rounded-sm px-4 py-2 font-semibold text-white/60 hover:text-white" @click="reset">{{ $t("common.cancel") }}</button>
+                    <a :href="`${session.pickerUri}/autoclose`" target="_blank" rel="noopener" class="rounded-sm bg-ink/5 px-4 py-2 font-semibold hover:bg-ink/5">{{ $t("import.reopenPicker") }}</a>
+                    <button type="button" class="rounded-sm px-4 py-2 font-semibold text-muted hover:text-ink" @click="reset">{{ $t("common.cancel") }}</button>
                 </div>
             </template>
         </section>
@@ -213,15 +213,15 @@ onBeforeUnmount(() => clearTimeout(pollTimer))
         <div v-else-if="step === 'select'" class="grid gap-8 lg:grid-cols-[1fr_360px]">
             <div>
                 <div class="mb-3 flex items-center justify-between text-sm">
-                    <p class="text-white/70">{{ $t("import.picked", {picked: items.length, selected: selectedCount}) }}</p>
+                    <p class="text-muted">{{ $t("import.picked", {picked: items.length, selected: selectedCount}) }}</p>
                     <div class="flex gap-3">
-                        <button type="button" class="font-semibold text-white/70 hover:text-white" @click="selectAll(true)">{{ $t("import.selectAll") }}</button>
-                        <button type="button" class="font-semibold text-white/70 hover:text-white" @click="selectAll(false)">{{ $t("import.none") }}</button>
-                        <button type="button" class="font-semibold text-white/70 hover:text-white" @click="reset">{{ $t("import.pickAgain") }}</button>
+                        <button type="button" class="font-semibold text-muted hover:text-ink" @click="selectAll(true)">{{ $t("import.selectAll") }}</button>
+                        <button type="button" class="font-semibold text-muted hover:text-ink" @click="selectAll(false)">{{ $t("import.none") }}</button>
+                        <button type="button" class="font-semibold text-muted hover:text-ink" @click="reset">{{ $t("import.pickAgain") }}</button>
                     </div>
                 </div>
-                <div v-if="!items.length" class="rounded-md border border-dashed border-white/15 p-10 text-center text-white/60">
-                    {{ $t("import.noVideos") }} <button type="button" class="text-white underline" @click="reset">{{ $t("import.tryAgain") }}</button>.
+                <div v-if="!items.length" class="rounded-md border border-dashed border-ink/15 p-10 text-center text-muted">
+                    {{ $t("import.noVideos") }} <button type="button" class="text-ink underline" @click="reset">{{ $t("import.tryAgain") }}</button>.
                 </div>
                 <ul v-else class="grid grid-cols-2 gap-3 sm:grid-cols-3">
                     <li v-for="item in items" :key="item.id">
@@ -237,11 +237,11 @@ onBeforeUnmount(() => clearTimeout(pollTimer))
                             </div>
                             <div class="absolute inset-x-0 bottom-0 bg-gradient-to-t from-black/90 to-transparent p-2">
                                 <p class="truncate text-xs font-semibold">{{ titleFromFilename(item.filename) }}</p>
-                                <p class="text-[10px] text-white/60">
+                                <p class="text-[10px] text-muted">
                                     {{ date(item.createTime) }}<span v-if="item.alreadyImported"> · {{ $t("import.alreadyImported") }}</span>
                                 </p>
                             </div>
-                            <span class="absolute left-2 top-2 flex h-5 w-5 items-center justify-center rounded-full border-2 text-[10px] font-black" :class="selected.has(item.id) ? 'border-brand bg-brand text-white' : 'border-white/70 bg-black/40'">
+                            <span class="absolute left-2 top-2 flex h-5 w-5 items-center justify-center rounded-full border-2 text-[10px] font-black" :class="selected.has(item.id) ? 'border-brand bg-brand text-white' : 'border-ink/70 bg-surface-2'">
                                 <svg v-if="selected.has(item.id)" class="h-3 w-3" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="4"><path d="M5 12l5 5L20 7" /></svg>
                             </span>
                         </button>
@@ -250,25 +250,25 @@ onBeforeUnmount(() => clearTimeout(pollTimer))
             </div>
 
             <aside class="space-y-4 lg:sticky lg:top-24 lg:self-start">
-                <div class="rounded-md border border-white/10 bg-surface-2 p-4">
-                    <h2 class="mb-3 text-sm font-bold uppercase tracking-wider text-white/60">{{ $t("import.importInto") }}</h2>
+                <div class="rounded-md border border-ink/15 bg-surface-2 p-4">
+                    <h2 class="mb-3 text-sm font-bold uppercase tracking-wider text-muted">{{ $t("import.importInto") }}</h2>
                     <AlbumPicker v-model="target" />
                 </div>
-                <div v-if="overLimit" class="rounded-sm border border-amber-400/40 bg-amber-400/10 p-3 text-sm text-amber-100">
+                <div v-if="overLimit" class="rounded-sm border border-amber-400/40 bg-amber-400/10 p-3 text-sm text-amber-800">
                     {{ $t("import.overLimit", {left: videosLeft}) }}
                     <NuxtLink to="/family#plan" class="font-semibold underline">{{ $t("common.goPremium") }}</NuxtLink>
                 </div>
-                <button type="button" class="w-full rounded-sm bg-brand py-3 font-bold transition hover:bg-brand-dark disabled:cursor-not-allowed disabled:opacity-40" :disabled="!canImport" @click="startImport">
+                <button type="button" class="w-full rounded-sm bg-brand text-white py-3 font-bold transition hover:bg-brand-dark disabled:cursor-not-allowed disabled:opacity-40" :disabled="!canImport" @click="startImport">
                     {{ $t("import.start", {count: selectedCount}) }}
                 </button>
             </aside>
         </div>
 
         <!-- Step: importing / done -->
-        <section v-else class="rounded-md border border-white/10 bg-surface-2 p-8">
+        <section v-else class="rounded-md border border-ink/15 bg-surface-2 p-8">
             <div class="flex items-center gap-4">
-                <span v-if="step === 'importing'" class="h-10 w-10 shrink-0 animate-spin rounded-full border-4 border-white/20 border-t-brand" />
-                <svg v-else class="h-10 w-10 shrink-0 text-emerald-300" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+                <span v-if="step === 'importing'" class="h-10 w-10 shrink-0 animate-spin rounded-full border-4 border-ink/20 border-t-brand" />
+                <svg v-else class="h-10 w-10 shrink-0 text-emerald-800" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
                     <circle cx="12" cy="12" r="9" />
                     <path d="M8 12l3 3 5-6" />
                 </svg>
@@ -277,23 +277,23 @@ onBeforeUnmount(() => clearTimeout(pollTimer))
                         <template v-if="step === 'importing'">{{ $t("import.importing", {done: progress.done + 1, total: progress.total}) }}</template>
                         <template v-else>{{ $t("import.imported", {count: result.imported.length}) }}</template>
                     </p>
-                    <p v-if="progress.current" class="truncate text-sm text-white/60">{{ progress.current }}</p>
-                    <p v-else-if="step === 'done' && result.imported.length" class="text-sm text-white/60">{{ $t("import.coverNote") }}</p>
+                    <p v-if="progress.current" class="truncate text-sm text-muted">{{ progress.current }}</p>
+                    <p v-else-if="step === 'done' && result.imported.length" class="text-sm text-muted">{{ $t("import.coverNote") }}</p>
                 </div>
             </div>
-            <div class="mt-4 h-1.5 w-full overflow-hidden rounded bg-white/10">
-                <div class="h-full bg-brand transition-all" :style="{width: `${progress.total ? Math.round((progress.done / progress.total) * 100) : 0}%`}" />
+            <div class="mt-4 h-1.5 w-full overflow-hidden rounded bg-ink/5">
+                <div class="h-full bg-brand text-white transition-all" :style="{width: `${progress.total ? Math.round((progress.done / progress.total) * 100) : 0}%`}" />
             </div>
-            <ul v-if="progress.failures.length" class="mt-4 space-y-1 text-sm text-red-200">
+            <ul v-if="progress.failures.length" class="mt-4 space-y-1 text-sm text-red-800">
                 <li v-for="(f, i) in progress.failures" :key="i">{{ f }}</li>
             </ul>
             <div v-if="step === 'done'" class="mt-6 flex flex-wrap gap-2">
-                <NuxtLink v-if="result.albumId" :to="`/albums/${result.albumId}`" class="rounded-sm bg-white px-4 py-2 text-sm font-bold text-black">{{ $t("import.openAlbum") }}</NuxtLink>
-                <button type="button" class="rounded-sm bg-white/10 px-4 py-2 text-sm font-semibold hover:bg-white/20" @click="reset">{{ $t("import.importMore") }}</button>
+                <NuxtLink v-if="result.albumId" :to="`/albums/${result.albumId}`" class="rounded-sm bg-brand px-4 py-2 text-sm font-bold text-white">{{ $t("import.openAlbum") }}</NuxtLink>
+                <button type="button" class="rounded-sm bg-ink/5 px-4 py-2 text-sm font-semibold hover:bg-ink/5" @click="reset">{{ $t("import.importMore") }}</button>
             </div>
         </section>
 
-        <p class="mt-8 text-xs text-white/40">
+        <p class="mt-8 text-xs text-muted">
             {{ $t("import.footnote", {provider: provider?.label}) }}
         </p>
     </div>
