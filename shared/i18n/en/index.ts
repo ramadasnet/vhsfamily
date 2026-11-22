@@ -246,6 +246,7 @@ const en = {
         buyCredits: "Buy AI credits",
         upgrade: "Upgrade to Premium",
         manage: "Manage subscription",
+        promoNote: "Premium is free for every family until {date}. No payment needed.",
         ownerOnly: "Only the family owner can change the plan.",
         devNote: "Dev mode: plan changes apply instantly without payment.",
         planSwitched: "Plan switched to {plan} (development mode).",

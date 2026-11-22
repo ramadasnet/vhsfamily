@@ -2,7 +2,8 @@ import type { Album, Family, FamilyInvite, User, Video, WatchProgress } from '..
 import type { AlbumDTO, FamilyDTO, FamilyInviteDTO, FamilyMemberDTO, VideoDTO } from '~~/shared/types'
 
 export function toFamilyDTO(f: Family): FamilyDTO {
-  return { id: f.id, name: f.name, plan: f.plan, createdAt: f.createdAt.getTime() }
+  const promoEndsAt = f.plan === 'free' && premiumPromoActive() ? PREMIUM_PROMO_ENDS_AT : null
+  return { id: f.id, name: f.name, plan: effectivePlan(f.plan), promoEndsAt, createdAt: f.createdAt.getTime() }
 }
 
 export function toMemberDTO(u: User): FamilyMemberDTO {

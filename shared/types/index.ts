@@ -47,7 +47,10 @@ export interface SessionUser {
 export interface FamilyDTO {
     id: string
     name: string
+    /** Plan the family is entitled to right now (Premium while the launch promo runs). */
     plan: Plan
+    /** Set while the family has Premium only through the launch promo: when it ends (epoch ms). */
+    promoEndsAt: number | null
     createdAt: number
 }
 
