@@ -33,7 +33,7 @@ const en = {
         premium: "Premium"
     },
     footer: {
-        tagline: "Your family videos, streamed like a movie night."
+        tagline: "The little moments. Kept close."
     },
     errorPage: {
         notFoundTitle: "Lost the tape?",
@@ -43,10 +43,13 @@ const en = {
         backHome: "Back home"
     },
     landing: {
-        title: "Your family videos, streamed like a movie night",
-        heroLead: "Your family videos,",
-        heroAccent: "streamed like a movie night.",
-        heroSub: "VHS Family turns the shaky birthday clips and holiday footage on your phone into a private, Netflix-style library for the whole family.",
+        title: "A little home for your family's memories",
+        eyebrow: "For the moments that make a family",
+        heroLead: "Life moves fast.",
+        heroAccent: "Keep the good bits.",
+        heroSub: "The birthday wishes. The seaside summers. The ordinary Sunday afternoons. Give your family videos a home, and enjoy them together, again and again.",
+        keepsake: "Some days are worth keeping.",
+        privateNote: "Your memories. Just your family.",
         freeNote: "Free to start. No credit card needed.",
         features: {
             memories: {
@@ -54,8 +57,8 @@ const en = {
                 text: "Upload from your phone or computer, or import straight from Google Photos. Everything is organised into albums."
             },
             cinematic: {
-                title: "Cinematic by default",
-                text: "Each album gets its own AI-painted cover, inspired by the moments inside. Browse it like your favourite streaming service."
+                title: "A cover for every chapter",
+                text: "Each album gets an AI-painted cover inspired by the memories inside. A little keepsake, made just for you."
             },
             watch: {
                 title: "Watch it your way",
@@ -76,6 +79,7 @@ const en = {
     },
     browse: {
         title: "Home",
+        yourFamilySpace: "Your family, in good company",
         continueWatching: "Continue watching",
         newestMemory: "Newest memory",
         resumeFrom: "Resume from {time}",
@@ -88,7 +92,7 @@ const en = {
         exploreAll: "Explore all ›",
         welcome: "Welcome to {family}",
         welcomeFallback: "your family",
-        emptyText: "Your library is empty. Upload your first video or import from Google Photos and we'll turn it into a movie night.",
+        emptyText: "Every family album starts with a little moment. Upload your first video or bring one over from Google Photos.",
         uploadVideos: "Upload videos",
         importPhotos: "Import from Google Photos",
         inviteFamily: "Invite family",

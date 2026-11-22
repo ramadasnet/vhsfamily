@@ -5,55 +5,46 @@ const props = defineProps<{
   size?: 'sm' | 'md' | 'lg'
 }>()
 const emit = defineEmits<{ close: [] }>()
+const dialog = ref<HTMLDialogElement | null>(null)
+const titleId = useId()
 
-function onKey(e: KeyboardEvent) {
-  if (e.key === 'Escape' && props.open) emit('close')
-}
-onMounted(() => window.addEventListener('keydown', onKey))
-onBeforeUnmount(() => window.removeEventListener('keydown', onKey))
+// Native modal dialogs contain focus, make the page inert, and restore the opener.
+watch([() => props.open, dialog], ([open, element]) => {
+  if (open && element && !element.open) element.showModal()
+  else if (!open && element?.open) element.close()
+}, { flush: 'post' })
 </script>
 
 <template>
   <Teleport to="body">
-    <Transition name="modal">
+    <dialog
+      ref="dialog"
+      :aria-labelledby="title || $slots.header ? titleId : undefined"
+      class="fixed inset-0 m-0 h-dvh max-h-none w-screen max-w-none bg-transparent p-4 text-ink backdrop:bg-black/60 backdrop:backdrop-blur-sm open:flex open:items-center open:justify-center"
+      @cancel.prevent="emit('close')"
+      @click.self="emit('close')"
+    >
       <div
-        v-if="open"
-        class="fixed inset-0 z-50 flex items-center justify-center bg-black/80 p-4 backdrop-blur-sm"
-        @click.self="emit('close')"
+        class="max-h-[90dvh] w-full overflow-y-auto rounded-lg border border-ink/15 bg-surface-2 text-ink shadow-xl"
+        :class="{ 'max-w-md': size === 'sm', 'max-w-xl': size === 'md' || !size, 'max-w-3xl': size === 'lg' }"
       >
-        <div
-          class="w-full rounded-md border border-white/10 bg-surface-2 shadow-2xl"
-          :class="{ 'max-w-md': size === 'sm', 'max-w-xl': size === 'md' || !size, 'max-w-3xl': size === 'lg' }"
-          role="dialog"
-          aria-modal="true"
-        >
-          <div v-if="title || $slots.header" class="flex items-center justify-between border-b border-white/10 px-6 py-4">
+        <div v-if="title || $slots.header" class="flex items-center justify-between border-b border-ink/15 px-6 py-4">
+          <div :id="titleId">
             <slot name="header">
               <h2 class="text-lg font-bold">{{ title }}</h2>
             </slot>
-            <button type="button" class="rounded-full p-1 text-white/60 hover:bg-white/10 hover:text-white" :aria-label="$t('player.close')" @click="emit('close')">
-              <svg class="h-5 w-5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M6 6l12 12M18 6L6 18" /></svg>
-            </button>
           </div>
-          <div class="px-6 py-5">
-            <slot />
-          </div>
-          <div v-if="$slots.footer" class="flex justify-end gap-2 border-t border-white/10 px-6 py-4">
-            <slot name="footer" />
-          </div>
+          <button type="button" class="rounded-full p-1 text-muted hover:bg-ink/5 hover:text-ink" :aria-label="$t('player.close')" @click="emit('close')">
+            <svg class="h-5 w-5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M6 6l12 12M18 6L6 18" /></svg>
+          </button>
+        </div>
+        <div class="px-6 py-5">
+          <slot />
+        </div>
+        <div v-if="$slots.footer" class="flex justify-end gap-2 border-t border-ink/15 px-6 py-4">
+          <slot name="footer" />
         </div>
       </div>
-    </Transition>
+    </dialog>
   </Teleport>
 </template>
-
-<style>
-.modal-enter-active,
-.modal-leave-active {
-  transition: opacity 0.2s ease;
-}
-.modal-enter-from,
-.modal-leave-to {
-  opacity: 0;
-}
-</style>
