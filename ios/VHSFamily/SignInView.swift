@@ -54,7 +54,6 @@ struct SignInView: View {
             .sheet(isPresented: $settings) { SettingsView() }
             .task(id: settings) {
                 guard !settings else { return }
-                nativeApple = false
                 struct Providers: Decodable { let nativeApple: Bool }
                 let providers: Providers? = try? await session.api.request("/api/auth/providers")
                 if !Task.isCancelled { nativeApple = providers?.nativeApple == true }

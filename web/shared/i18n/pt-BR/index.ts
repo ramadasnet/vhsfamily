@@ -98,7 +98,9 @@ const ptBR: Messages = {
         subtitle: "Use uma das suas contas existentes. Criamos o espaço da sua família no primeiro acesso.",
         failed: "O acesso com {provider} não foi concluído. Tente novamente.",
         inviteHint: "Recebeu um link de convite de um familiar? Abra o link primeiro e depois entre – você se juntará à família automaticamente.",
-        continueWith: "Continuar com {provider}"
+        continueWith: "Continuar com {provider}",
+        providersFailed: "Não foi possível carregar as opções de acesso.",
+        retry: "Tentar novamente"
     },
     browse: {
         title: "Início",

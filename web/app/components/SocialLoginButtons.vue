@@ -3,7 +3,7 @@ const props = defineProps<{ compact?: boolean; redirect?: string }>()
 const redirectPath = computed(() => props.redirect?.startsWith('/') && !props.redirect.startsWith('//') && !/[\\\u0000-\u0020]/.test(props.redirect) ? props.redirect : null)
 
 const { t } = useI18n()
-const { data: configured } = await useFetch('/api/auth/providers')
+const { data: configured, error: providersError, refresh: retryProviders, status: providersStatus } = await useFetch('/api/auth/providers')
 const providers = [
   { id: 'google', name: 'Google', href: '/auth/google' },
   { id: 'apple', name: 'Apple', href: '/auth/apple' },
@@ -39,5 +39,16 @@ const availableProviders = computed(() => providers.filter(p => configured.value
       </svg>
       {{ t('login.continueWith', { provider: p.name }) }}
     </a>
+  </div>
+  <div v-else-if="providersError" class="grid gap-3 text-center text-sm text-ink" role="alert">
+    <p>{{ t('login.providersFailed') }}</p>
+    <button
+      type="button"
+      class="min-h-11 rounded-md border border-ink/20 bg-surface-2 px-4 font-semibold transition hover:border-brand hover:bg-surface disabled:opacity-60"
+      :disabled="providersStatus === 'pending'"
+      @click="retryProviders()"
+    >
+      {{ t('login.retry') }}
+    </button>
   </div>
 </template>

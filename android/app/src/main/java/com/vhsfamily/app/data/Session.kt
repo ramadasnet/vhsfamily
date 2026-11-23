@@ -11,6 +11,7 @@ import androidx.credentials.exceptions.GetCredentialException
 import androidx.credentials.exceptions.NoCredentialException
 import com.google.android.libraries.identity.googleid.GetSignInWithGoogleOption
 import com.google.android.libraries.identity.googleid.GoogleIdTokenCredential
+import java.io.IOException
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
@@ -99,7 +100,7 @@ class Session(private val app: VhsApplication) {
         if (BuildConfig.GOOGLE_SERVER_CLIENT_ID.isBlank()) return false
         return try {
             api.request<Providers>("/api/auth/providers").nativeGoogle
-        } catch (_: ApiException) {
+        } catch (_: IOException) {
             false
         } catch (_: IllegalArgumentException) {
             false

@@ -9,9 +9,20 @@ const family = computed(() => data.value!.family)
 const isDev = import.meta.dev
 const billingNotice = computed(() => route.query.billing === "premium" || route.query.billing === "credits")
 const planName = computed(() => t(family.value.plan === "premium" ? "family.plans.premium" : "family.plans.free"))
+// Creem's webhook can land after the checkout redirect, so poll briefly until the plan or credits change.
+let billingPoll: ReturnType<typeof setTimeout> | undefined
 onMounted(() => {
-    if (billingNotice.value) refresh()
+    if (!billingNotice.value) return
+    const before = JSON.stringify([data.value?.family.plan, data.value?.creditBalance, data.value?.subscription?.status])
+    let attempts = 0
+    const poll = async () => {
+        await refresh()
+        const after = JSON.stringify([data.value?.family.plan, data.value?.creditBalance, data.value?.subscription?.status])
+        if (after === before && ++attempts < 6 && billingNotice.value) billingPoll = setTimeout(poll, 2000)
+    }
+    poll()
 })
+onBeforeUnmount(() => clearTimeout(billingPoll))
 
 const extraAiCreations = computed(() => {
     const billing = data.value

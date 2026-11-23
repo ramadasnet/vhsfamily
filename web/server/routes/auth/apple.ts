@@ -35,7 +35,7 @@ export default defineEventHandler(async event => {
         throw createError({statusCode: 404, statusMessage: "Apple sign-in is not configured"})
     }
     if (event.method === "POST") {
-        if (getRequestHeader(event, "content-type") !== "application/x-www-form-urlencoded") {
+        if ((getRequestHeader(event, "content-type") ?? "").split(";", 1)[0]!.trim().toLowerCase() !== "application/x-www-form-urlencoded") {
             throw createError({statusCode: 415, statusMessage: "Expected an Apple form post"})
         }
         const body = await readBody(event)

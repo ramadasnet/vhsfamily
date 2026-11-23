@@ -31,7 +31,10 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.res.stringResource
+import androidx.lifecycle.Lifecycle
+import androidx.lifecycle.compose.LocalLifecycleOwner
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import androidx.lifecycle.compose.currentStateAsState
 import kotlinx.coroutines.launch
 import com.vhsfamily.app.BuildConfig
 import com.vhsfamily.app.R
@@ -53,9 +56,10 @@ fun AppRoot(onWebSignIn: () -> Unit) {
     val activity = LocalActivity.current ?: return
     val scope = rememberCoroutineScope()
     var nativeGoogle by remember { mutableStateOf(false) }
-    LaunchedEffect(session.user, settings) {
-        if (session.user == null && !settings) {
-            nativeGoogle = false
+    // Re-check on every resume too, so a transient providers failure doesn't hide Google until restart.
+    val resumed = LocalLifecycleOwner.current.lifecycle.currentStateAsState().value.isAtLeast(Lifecycle.State.RESUMED)
+    LaunchedEffect(session.user, settings, resumed) {
+        if (session.user == null && !settings && resumed) {
             nativeGoogle = app.session.nativeGoogleAvailable()
         }
     }

@@ -11,7 +11,7 @@ The Nuxt project (web app + the API used by every client) lives in `web/`; the n
 | Runtime / tooling | Bun, TypeScript, Nuxt 4 (Nitro `cloudflare_module` preset)                 |
 | Database          | Cloudflare D1 (SQLite) via `@nuxthub/core` + Drizzle ORM                   |
 | Video storage     | Cloudflare R2 (multipart uploads, HTTP range streaming)                    |
-| Auth              | `nuxt-auth-utils` – Google, Microsoft, X                                   |
+| Auth              | `nuxt-auth-utils` – Google, Microsoft, Apple                               |
 | Imports           | Google Photos Picker API (provider abstraction in `server/utils/imports/`) |
 | AI                | OpenRouter – album cover images now, video stories later                   |
 | UI                | Vue 3 + Tailwind CSS 4                                                     |

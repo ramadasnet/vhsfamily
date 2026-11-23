@@ -11,7 +11,7 @@ interface LoginConfig {
 }
 
 export function googleLoginAudiences(config: LoginConfig) {
-    return (config.googleAudience || config.oauth.google.clientId).split(",").map(value => value.trim()).filter(Boolean)
+    return (config.googleAudience.trim() || config.oauth.google.clientId).split(",").map(value => value.trim()).filter(Boolean)
 }
 
 export function configuredLoginProviders(config: LoginConfig) {

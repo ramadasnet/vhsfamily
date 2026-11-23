@@ -96,7 +96,9 @@ const en = {
         subtitle: "Use one of your existing accounts. We'll create your family space on first sign-in.",
         failed: "Sign in with {provider} didn't complete. Please try again.",
         inviteHint: "Got an invite link from a family member? Open that link first, then sign in – you'll join their family automatically.",
-        continueWith: "Continue with {provider}"
+        continueWith: "Continue with {provider}",
+        providersFailed: "We couldn't load the sign-in options.",
+        retry: "Try again"
     },
     browse: {
         title: "Home",
