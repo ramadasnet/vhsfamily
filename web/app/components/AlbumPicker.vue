@@ -79,7 +79,7 @@ watch(albums, (list) => {
     <div v-else class="space-y-2">
       <div v-if="!canCreate" class="rounded-sm border border-amber-400/40 bg-amber-400/10 p-3 text-sm text-amber-800">
         {{ $t('picker.limit', { max: PLAN_LIMITS.free.maxAlbums }) }}
-        <NuxtLink to="/family#plan" class="font-semibold underline">{{ $t('common.goPremium') }}</NuxtLink> {{ $t('albums.premiumForUnlimited') }}
+        <NuxtLink to="/billing" class="font-semibold underline">{{ $t('common.goPremium') }}</NuxtLink> {{ $t('albums.premiumForUnlimited') }}
       </div>
       <input
         v-model="newName"

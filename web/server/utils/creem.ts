@@ -18,6 +18,7 @@ interface CreemPortalResponse {
 export interface CreemSubscription {
     id: string
     status: string
+    current_period_end_date?: string | null
     product?: string | {id?: string}
     customer?: string | {id?: string}
     metadata?: Record<string, unknown>

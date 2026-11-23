@@ -58,7 +58,7 @@ async function create() {
 
     <div v-if="albumsLeft === 0" class="mb-6 rounded-sm border border-amber-400/40 bg-amber-400/10 p-4 text-sm text-amber-800">
       {{ $t('albums.limitReached', { max: limits?.maxAlbums }) }}
-      <NuxtLink to="/family#plan" class="font-semibold underline">{{ $t('common.goPremium') }}</NuxtLink> {{ $t('albums.premiumForUnlimited') }}
+      <NuxtLink to="/billing" class="font-semibold underline">{{ $t('common.goPremium') }}</NuxtLink> {{ $t('albums.premiumForUnlimited') }}
     </div>
 
     <div v-if="albums.length" class="grid gap-x-3 gap-y-6 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4">

@@ -34,7 +34,7 @@ export default defineEventHandler(async (event) => {
             productId: cfg.creem.premiumProductId,
             family,
             user,
-            successUrl: `${siteUrl}/family?billing=premium#plan`
+            successUrl: `${siteUrl}/billing?billing=premium`
         })
         return {url}
     }

@@ -256,7 +256,7 @@ onBeforeUnmount(() => clearTimeout(pollTimer))
                 </div>
                 <div v-if="overLimit" class="rounded-sm border border-amber-400/40 bg-amber-400/10 p-3 text-sm text-amber-800">
                     {{ $t("import.overLimit", {left: videosLeft}) }}
-                    <NuxtLink to="/family#plan" class="font-semibold underline">{{ $t("common.goPremium") }}</NuxtLink>
+                    <NuxtLink to="/billing" class="font-semibold underline">{{ $t("common.goPremium") }}</NuxtLink>
                 </div>
                 <button type="button" class="w-full rounded-sm bg-brand text-white py-3 font-bold transition hover:bg-brand-dark disabled:cursor-not-allowed disabled:opacity-40" :disabled="!canImport" @click="startImport">
                     {{ $t("import.start", {count: selectedCount}) }}
