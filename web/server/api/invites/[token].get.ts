@@ -15,9 +15,6 @@ export default defineEventHandler(async (event): Promise<InvitePreviewDTO> => {
     db.select({ n: count() }).from(tables.users).where(eq(tables.users.familyId, invite.familyId)),
   ])
 
-  // Remember the token so the OAuth callback can attach the new user to this family.
-  rememberPendingInvite(event, token)
-
   return {
     familyName: family?.name ?? 'a family',
     invitedByName: inviter?.name ?? 'A family member',

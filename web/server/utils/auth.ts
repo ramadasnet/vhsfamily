@@ -8,7 +8,7 @@ export interface AuthContext {
     family: Family
 }
 
-const PENDING_INVITE_COOKIE = "vhs_pending_invite"
+const PENDING_INVITE_COOKIE = "vhs_invite_sign_in"
 const APP_LOGIN_COOKIE = "vhs_app_login"
 export const APP_STATE_COOKIE = "vhs_app_state"
 const APP_CODE_KIND = "vhs-app-code"
