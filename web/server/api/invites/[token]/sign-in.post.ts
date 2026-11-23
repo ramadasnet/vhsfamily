@@ -1,3 +1,5 @@
+import {createError, defineEventHandler, getRequestHeader, getRequestURL, getRouterParam, readBody, sendRedirect} from "h3"
+
 /** Starts an invite-scoped sign-in only after a same-origin form submission. */
 export default defineEventHandler(async (event) => {
     if (getRequestHeader(event, "origin") !== getRequestURL(event).origin) {

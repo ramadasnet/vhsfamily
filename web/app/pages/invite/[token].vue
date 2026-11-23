@@ -10,7 +10,6 @@ const token = route.params.token as string
 const { loggedIn, fetch: refreshSession } = useUserSession()
 const { refresh: refreshMe, family } = useMe()
 
-// Fetching the preview also sets the server cookie that links a fresh sign-up to this family.
 const { data: invite, error } = await useFetch<InvitePreviewDTO>(`/api/invites/${token}`)
 
 const accepting = ref(false)
@@ -57,7 +56,7 @@ async function accept() {
 
         <div v-if="!loggedIn" class="mt-6">
           <p class="mb-3 text-sm text-muted">{{ $t('invite.signInToAccept') }}</p>
-          <SocialLoginButtons compact />
+          <SocialLoginButtons compact :invite-token="token" />
         </div>
 
         <div v-else class="mt-6 space-y-3">
