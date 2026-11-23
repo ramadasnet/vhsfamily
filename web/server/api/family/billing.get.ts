@@ -4,7 +4,7 @@ export default defineEventHandler(async event => {
     const enabled = creemEnabled()
     const [creditBalance, subscription] = await Promise.all([
         enabled && family.billingCustomerId ? getCreditBalance(family.billingCustomerId).catch(() => null) : null,
-        enabled && family.billingSubscriptionId ? getCreemSubscription(family.billingSubscriptionId).catch(() => null) : null
+        enabled && family.billingSubscriptionId ? getCreemSubscription(family.billingSubscriptionId, AbortSignal.timeout(3000)).catch(() => null) : null
     ])
     const periodEndsAt = subscription?.current_period_end_date ? Date.parse(subscription.current_period_end_date) : NaN
     return {

@@ -51,13 +51,15 @@ function creemBaseUrl(apiKey: string): string {
 }
 
 /** Authenticated call against the Creem API (JSON, snake_case bodies). */
-async function creemFetch<T>(path: string, opts: {method?: string; body?: unknown; query?: Record<string, string>} = {}): Promise<T> {
+async function creemFetch<T>(path: string, opts: {method?: string; body?: unknown; query?: Record<string, string>; signal?: AbortSignal} = {}): Promise<T> {
     const apiKey = useRuntimeConfig().creem.apiKey
     return await $fetch<T>(`${creemBaseUrl(apiKey)}${path}`, {
         method: (opts.method ?? "GET") as "GET",
         headers: {"x-api-key": apiKey},
         body: opts.body as Record<string, unknown>,
-        query: opts.query
+        query: opts.query,
+        signal: opts.signal,
+        retry: opts.signal ? false : undefined
     })
 }
 
@@ -90,8 +92,8 @@ export async function createCreemPortalLink(customerId: string): Promise<string>
 }
 
 /** Fresh subscription state; the webhook re-fetches it to survive out-of-order retries. */
-export async function getCreemSubscription(id: string): Promise<CreemSubscription> {
-    return await creemFetch<CreemSubscription>("/v1/subscriptions", {query: {subscription_id: id}})
+export async function getCreemSubscription(id: string, signal?: AbortSignal): Promise<CreemSubscription> {
+    return await creemFetch<CreemSubscription>("/v1/subscriptions", {query: {subscription_id: id}, signal})
 }
 
 /** The family's active credit account matching `creem.creditsAccount`, if any. */
