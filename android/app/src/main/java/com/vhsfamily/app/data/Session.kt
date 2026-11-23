@@ -95,6 +95,20 @@ class Session(private val app: VhsApplication) {
         tokens.profile = api.json.encodeToString(Profile.serializer(), Profile(user, family))
     }
 
+    suspend fun nativeGoogleAvailable(): Boolean {
+        if (BuildConfig.GOOGLE_SERVER_CLIENT_ID.isBlank()) return false
+        return try {
+            api.request<Providers>("/api/auth/providers").nativeGoogle
+        } catch (_: ApiException) {
+            false
+        } catch (_: IllegalArgumentException) {
+            false
+        }
+    }
+
+    @Serializable
+    private data class Providers(val nativeGoogle: Boolean)
+
     /** Sign in with Google through Credential Manager, then exchange the ID token at /api/auth/google. */
     suspend fun signInWithGoogle(activity: Activity) {
         if (mutable.value.signingIn) return

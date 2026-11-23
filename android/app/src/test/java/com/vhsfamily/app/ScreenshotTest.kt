@@ -65,11 +65,11 @@ class ScreenshotTest {
     }
 
     @Test
-    fun signIn() = capture("sign-in") { SignInScreen(SessionState(restoring = false), {}, {}, {}) }
+    fun signIn() = capture("sign-in") { SignInScreen(SessionState(restoring = false), {}, {}, {}, nativeGoogle = true) }
 
     @Test
     @Config(qualifiers = "+pt-rBR")
-    fun signInPortuguese() = capture("sign-in-pt-BR") { SignInScreen(SessionState(restoring = false), {}, {}, {}) }
+    fun signInPortuguese() = capture("sign-in-pt-BR") { SignInScreen(SessionState(restoring = false), {}, {}, {}, nativeGoogle = true) }
 
     @Test
     fun albums() = capture("albums") {

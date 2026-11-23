@@ -9,7 +9,7 @@ export type FamilyRole = "owner" | "member"
 export type VideoStatus = "uploading" | "ready" | "failed"
 export type VideoSource = "upload" | "google_photos" | "apple_photos" | "vhs_ripper"
 export type CoverStatus = "none" | "generating" | "ready" | "failed"
-export type AuthProvider = "google" | "microsoft" | "x" | "apple"
+export type AuthProvider = "google" | "apple" | "microsoft"
 
 export interface PlanLimits {
     plan: Plan

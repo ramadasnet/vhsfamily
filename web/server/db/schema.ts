@@ -37,7 +37,7 @@ export const users = sqliteTable(
   'users',
   {
     id: text().primaryKey(),
-    /** Optional: X (Twitter) does not return an e-mail address. */
+    /** Optional: not all sign-ins provide a verified email address. */
     email: text(),
     name: text().notNull(),
     avatarUrl: text(),

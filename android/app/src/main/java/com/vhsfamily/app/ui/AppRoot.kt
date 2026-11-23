@@ -52,11 +52,18 @@ fun AppRoot(onWebSignIn: () -> Unit) {
     var settings by remember { mutableStateOf(false) }
     val activity = LocalActivity.current ?: return
     val scope = rememberCoroutineScope()
+    var nativeGoogle by remember { mutableStateOf(false) }
+    LaunchedEffect(session.user, settings) {
+        if (session.user == null && !settings) {
+            nativeGoogle = false
+            nativeGoogle = app.session.nativeGoogleAvailable()
+        }
+    }
     CinemaBackground {
         when {
             session.user != null -> LibraryTabs(onSettings = { settings = true })
             session.restoring -> CircularProgressIndicator(Modifier.align(Alignment.Center), color = Color.White)
-            else -> SignInScreen(session, onGoogle = { scope.launch { app.session.signInWithGoogle(activity) } }, onOtherOptions = onWebSignIn, onSettings = { settings = true })
+            else -> SignInScreen(session, onGoogle = { scope.launch { app.session.signInWithGoogle(activity) } }, onOtherOptions = onWebSignIn, onSettings = { settings = true }, nativeGoogle = nativeGoogle)
         }
     }
     HolidayPermissionHost()

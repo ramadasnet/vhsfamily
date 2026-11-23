@@ -44,13 +44,27 @@ Then copy the credentials file the `create` command wrote to `~/.cloudflared/<TU
 
 ## Configuring providers
 
-Everything is read from environment variables – see `.env.example` for the exact names and the redirect URIs to register:
+Everything is read from environment variables. See [`web/.env.example`](web/.env.example) for the settings and redirect URIs. The web sign-in screen only shows configured providers, in Google, Apple, Microsoft order.
 
-- **Google / Microsoft / X login** – `NUXT_OAUTH_<PROVIDER>_CLIENT_ID` / `_CLIENT_SECRET`.
-- **Native Sign in with Apple** – `POST /api/auth/apple` accepts `{ identityToken, fullName? }` and returns the same bearer-token response as `/api/auth/app/token`. Set `NUXT_APPLE_BUNDLE_ID` to the iOS bundle identifier (default `com.vhsfamily.app`); Apple signatures and token claims are verified server-side.
+- **Google / Microsoft login** – `NUXT_OAUTH_<PROVIDER>_CLIENT_ID` / `_CLIENT_SECRET`.
 - **Native Sign in with Google** – `POST /api/auth/google` accepts `{ idToken }` from Android Credential Manager and returns the same bearer-token response. The token is verified against Google's public keys; its audience must be one of `NUXT_GOOGLE_AUDIENCE` (comma-separated Web client IDs, default `NUXT_OAUTH_GOOGLE_CLIENT_ID`). It links to the same `google` account as the web login.
 - **Google Photos import** – enable the _Google Photos Picker API_ in the same Google Cloud project; optionally set separate `NUXT_GOOGLE_PHOTOS_*` credentials.
 - **AI covers** – `NUXT_OPENROUTER_API_KEY`, plus optional `NUXT_OPENROUTER_IMAGE_MODEL` / `NUXT_OPENROUTER_TEXT_MODEL`.
+
+### Sign in with Apple
+
+In Apple Developer, enable **Sign in with Apple** on the primary App ID. For web sign-in (also used by the apps' browser sign-in), create a **Services ID** associated with that App ID and register your site's domain and exact HTTPS return URL, e.g. `https://vhsfamily.com/auth/apple`. Create a Sign in with Apple key for that App ID and download its `.p8` file. HTTPS on a registered domain is required; use a tunnel for local testing, not a localhost return URL.
+
+| Server environment variable | Value |
+| --- | --- |
+| `NUXT_OAUTH_APPLE_CLIENT_ID` | The Services ID, not the iOS bundle identifier. |
+| `NUXT_OAUTH_APPLE_TEAM_ID` | The Apple Developer Team ID. |
+| `NUXT_OAUTH_APPLE_KEY_ID` | The ID of the Sign in with Apple key. |
+| `NUXT_OAUTH_APPLE_PRIVATE_KEY` | The complete `.p8` PEM, including its header and footer. Use literal `\n` for line breaks in a single-line secret. Never commit it or include it in an app build. |
+| `NUXT_OAUTH_APPLE_REDIRECT_URL` | The exact registered HTTPS return URL ending in `/auth/apple`. Apple POSTs to this URL; keep it reachable without authentication. |
+| `NUXT_APPLE_BUNDLE_ID` | The iOS app's bundle identifier, normally `com.vhsfamily.app`. Required for native Sign in with Apple only. |
+
+Set the shared web session secret `NUXT_SESSION_PASSWORD` (at least 32 characters) and point `NUXT_PUBLIC_SITE_URL` at the HTTPS site. All five `NUXT_OAUTH_APPLE_*` values are required for the browser option. Native iOS sign-in needs only `NUXT_APPLE_BUNDLE_ID` and the Sign in with Apple capability on the signed app; the server verifies the identity token and its bundle ID audience at `POST /api/auth/apple`. See [iOS setup](ios/README.md) for signing the app.
 
 ### Secrets from Infisical
 

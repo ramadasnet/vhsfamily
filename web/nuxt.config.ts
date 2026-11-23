@@ -116,7 +116,7 @@ export default defineNuxtConfig({
 
     runtimeConfig: {
         adminEmails: "",
-        appleBundleId: "com.vhsfamily.app",
+        appleBundleId: "",
         // Accepted audiences (comma-separated OAuth client IDs) of native Google ID tokens; empty uses oauth.google.clientId.
         googleAudience: "",
         // Sealed-cookie session password (>= 32 chars). Set NUXT_SESSION_PASSWORD in production.
@@ -125,11 +125,11 @@ export default defineNuxtConfig({
             password: "",
             maxAge: 60 * 60 * 24 * 30
         },
-        // nuxt-auth-utils reads NUXT_OAUTH_<PROVIDER>_CLIENT_ID / _CLIENT_SECRET
+        // nuxt-auth-utils reads NUXT_OAUTH_<PROVIDER>_*.
         oauth: {
             google: {clientId: "", clientSecret: "", redirectURL: ""},
-            microsoft: {clientId: "", clientSecret: "", tenant: "common", redirectURL: ""},
-            x: {clientId: "", clientSecret: "", redirectURL: ""}
+            apple: {clientId: "", teamId: "", keyId: "", privateKey: "", redirectURL: ""},
+            microsoft: {clientId: "", clientSecret: "", tenant: "common", redirectURL: ""}
         },
         // Google Photos Picker import (separate consent from login, uses same Google OAuth client)
         googlePhotos: {
