@@ -10,11 +10,7 @@ const schema = z.object({idToken: z.string().min(1).max(16384)})
  */
 export default defineEventHandler(async (event): Promise<AppTokenResponse> => {
     const body = await readValidatedBody(event, schema.parse)
-    const config = useRuntimeConfig(event)
-    const audiences = (config.googleAudience || config.oauth.google.clientId)
-        .split(",")
-        .map(value => value.trim())
-        .filter(Boolean)
+    const audiences = googleLoginAudiences(useRuntimeConfig(event))
     const claims = await verifyGoogleIdToken(body.idToken, audiences)
     const email = claims.email_verified === true || claims.email_verified === "true" ? (claims.email ?? null) : null
     const user = await resolveProviderUser({

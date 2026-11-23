@@ -18,7 +18,7 @@ export default defineEventHandler(async (event) => {
         productId: cfg.creem.creditsProductId,
         family,
         user,
-        successUrl: `${cfg.public.siteUrl}/family?billing=credits#plan`
+        successUrl: `${cfg.public.siteUrl}/billing?billing=credits`
     })
     return {url}
 })

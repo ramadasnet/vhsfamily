@@ -11,6 +11,7 @@ import androidx.credentials.exceptions.GetCredentialException
 import androidx.credentials.exceptions.NoCredentialException
 import com.google.android.libraries.identity.googleid.GetSignInWithGoogleOption
 import com.google.android.libraries.identity.googleid.GoogleIdTokenCredential
+import java.io.IOException
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
@@ -94,6 +95,20 @@ class Session(private val app: VhsApplication) {
     private fun remember(user: SessionUser, family: FamilyDTO) {
         tokens.profile = api.json.encodeToString(Profile.serializer(), Profile(user, family))
     }
+
+    suspend fun nativeGoogleAvailable(): Boolean {
+        if (BuildConfig.GOOGLE_SERVER_CLIENT_ID.isBlank()) return false
+        return try {
+            api.request<Providers>("/api/auth/providers").nativeGoogle
+        } catch (_: IOException) {
+            false
+        } catch (_: IllegalArgumentException) {
+            false
+        }
+    }
+
+    @Serializable
+    private data class Providers(val nativeGoogle: Boolean)
 
     /** Sign in with Google through Credential Manager, then exchange the ID token at /api/auth/google. */
     suspend fun signInWithGoogle(activity: Activity) {

@@ -57,7 +57,7 @@ function clearDone() {
             <h1 class="text-3xl font-black md:text-4xl">{{ $t("upload.heading") }}</h1>
             <p class="mt-1 text-sm text-muted">
                 <template v-if="limits && videosLeft !== null && videosLeft !== Infinity">
-                    {{ $t("upload.freeLeft", {left: videosLeft, max: limits.maxVideos}) }} · <NuxtLink to="/family#plan" class="text-ink underline">{{ $t("common.goPremium") }}</NuxtLink> {{ $t("albums.premiumForUnlimited") }}
+                    {{ $t("upload.freeLeft", {left: videosLeft, max: limits.maxVideos}) }} · <NuxtLink to="/billing" class="text-ink underline">{{ $t("common.goPremium") }}</NuxtLink> {{ $t("albums.premiumForUnlimited") }}
                 </template>
                 <template v-else>{{ $t("upload.unlimitedNote", {size: formatBytes(limits?.maxVideoBytes)}) }}</template>
             </p>
@@ -82,7 +82,7 @@ function clearDone() {
 
                 <div v-if="overLimit" class="mt-4 rounded-sm border border-amber-400/40 bg-amber-400/10 p-3 text-sm text-amber-800">
                     {{ $t("upload.overLimit", {count: pendingCount, left: videosLeft}) }}
-                    <NuxtLink to="/family#plan" class="font-semibold underline">{{ $t("common.goPremium") }}</NuxtLink>
+                    <NuxtLink to="/billing" class="font-semibold underline">{{ $t("common.goPremium") }}</NuxtLink>
                 </div>
 
                 <ul v-if="items.length" class="mt-6 space-y-3">

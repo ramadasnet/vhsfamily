@@ -4,6 +4,7 @@ import SwiftUI
 struct SignInView: View {
     @Environment(Session.self) private var session
     @State private var settings = false
+    @State private var nativeApple = false
     var body: some View {
         NavigationStack {
             ZStack {
@@ -34,8 +35,11 @@ struct SignInView: View {
                         }
                         GlassEffectContainer(spacing: 12) {
                             VStack(spacing: 12) {
-                                SignInWithAppleButton(.signIn, onRequest: { $0.requestedScopes = [.fullName, .email] }, onCompletion: session.apple)
-                                    .signInWithAppleButtonStyle(.white).frame(height: 54).clipShape(Capsule())
+                                if nativeApple {
+                                    SignInWithAppleButton(.signIn, onRequest: { $0.requestedScopes = [.fullName, .email] }, onCompletion: session.apple)
+                                        .signInWithAppleButtonStyle(.white).frame(height: 54).clipShape(Capsule())
+                                        .disabled(session.signingIn)
+                                }
                                 Button(action: session.webSignIn) {
                                     HStack { if session.signingIn { ProgressView() }; Text("Other sign-in options").frame(maxWidth: .infinity) }.padding(.vertical, 9)
                                 }.buttonStyle(.glass).disabled(session.signingIn)
@@ -48,6 +52,12 @@ struct SignInView: View {
             }
             .toolbar { ToolbarItem(placement: .topBarTrailing) { Button("Settings", systemImage: "gearshape") { settings = true } } }
             .sheet(isPresented: $settings) { SettingsView() }
+            .task(id: settings) {
+                guard !settings else { return }
+                struct Providers: Decodable { let nativeApple: Bool }
+                let providers: Providers? = try? await session.api.request("/api/auth/providers")
+                if !Task.isCancelled { nativeApple = providers?.nativeApple == true }
+            }
         }
     }
 }

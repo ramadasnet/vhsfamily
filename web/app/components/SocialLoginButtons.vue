@@ -1,21 +1,28 @@
 <script setup lang="ts">
-const props = defineProps<{ compact?: boolean; redirect?: string }>()
+const props = defineProps<{ compact?: boolean; redirect?: string; inviteToken?: string }>()
 const redirectPath = computed(() => props.redirect?.startsWith('/') && !props.redirect.startsWith('//') && !/[\\\u0000-\u0020]/.test(props.redirect) ? props.redirect : null)
+const inviteAction = computed(() => props.inviteToken ? `/api/invites/${encodeURIComponent(props.inviteToken)}/sign-in` : undefined)
 
 const { t } = useI18n()
+const { data: configured, error: providersError, refresh: retryProviders, status: providersStatus } = await useFetch('/api/auth/providers')
 const providers = [
   { id: 'google', name: 'Google', href: '/auth/google' },
+  { id: 'apple', name: 'Apple', href: '/auth/apple' },
   { id: 'microsoft', name: 'Microsoft', href: '/auth/microsoft' },
-  { id: 'x', name: 'X', href: '/auth/x' },
 ] as const
+const availableProviders = computed(() => providers.filter(p => configured.value?.web.includes(p.id)))
 </script>
 
 <template>
-  <div class="grid gap-3">
-    <a
-      v-for="p in providers"
+  <component v-if="availableProviders.length" :is="inviteAction ? 'form' : 'div'" :action="inviteAction" :method="inviteAction ? 'post' : undefined" class="grid gap-3">
+    <component
+      v-for="p in availableProviders"
       :key="p.id"
-      :href="redirectPath ? `${p.href}?redirect=${encodeURIComponent(redirectPath)}` : p.href"
+      :is="inviteAction ? 'button' : 'a'"
+      :href="inviteAction ? undefined : (redirectPath ? `${p.href}?redirect=${encodeURIComponent(redirectPath)}` : p.href)"
+      :type="inviteAction ? 'submit' : undefined"
+      :name="inviteAction ? 'provider' : undefined"
+      :value="inviteAction ? p.id : undefined"
       class="flex min-h-11 items-center justify-center gap-3 rounded-md border border-ink/20 bg-surface-2 px-4 text-sm font-semibold text-ink transition hover:border-brand hover:bg-surface"
       :class="compact ? 'py-2 text-sm' : 'py-3'"
     >
@@ -31,11 +38,22 @@ const providers = [
         <rect width="10" height="10" x="1" y="1" fill="#F25022" /><rect width="10" height="10" x="12" y="1" fill="#7FBA00" />
         <rect width="10" height="10" x="1" y="12" fill="#00A4EF" /><rect width="10" height="10" x="12" y="12" fill="#FFB900" />
       </svg>
-      <!-- X -->
+      <!-- Apple -->
       <svg v-else class="h-5 w-5" viewBox="0 0 24 24" fill="currentColor">
-        <path d="M18.9 2H22l-7.5 8.6L23 22h-6.8l-5.3-6.9L4.8 22H1.7l8-9.2L1 2h7l4.8 6.3L18.9 2zm-1.2 18h1.9L7.4 3.9H5.4L17.7 20z" />
+        <path d="M17.1 12.3c0-2.1 1.7-3.2 1.8-3.3-1-1.5-2.7-1.7-3.3-1.8-1.4-.1-2.7.8-3.4.8-.7 0-1.8-.8-3-.8-1.6 0-3 1-3.9 2.4-1.7 2.9-.4 7.2 1.2 9.5.8 1.1 1.7 2.3 2.9 2.2 1.2 0 1.6-.7 3.1-.7 1.4 0 1.8.7 3 .7 1.3 0 2.1-1.1 2.9-2.2.9-1.3 1.3-2.5 1.3-2.6-.1 0-2.6-1-2.6-4.2zM14.7 5.7c.7-.9 1.2-2 1-3.2-1 .1-2.2.7-2.9 1.5-.7.8-1.3 2-1.1 3.1 1.1.1 2.3-.5 3-1.4z" />
       </svg>
       {{ t('login.continueWith', { provider: p.name }) }}
-    </a>
+    </component>
+  </component>
+  <div v-else-if="providersError" class="grid gap-3 text-center text-sm text-ink" role="alert">
+    <p>{{ t('login.providersFailed') }}</p>
+    <button
+      type="button"
+      class="min-h-11 rounded-md border border-ink/20 bg-surface-2 px-4 font-semibold transition hover:border-brand hover:bg-surface disabled:opacity-60"
+      :disabled="providersStatus === 'pending'"
+      @click="retryProviders()"
+    >
+      {{ t('login.retry') }}
+    </button>
   </div>
 </template>

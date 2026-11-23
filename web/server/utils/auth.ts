@@ -8,7 +8,7 @@ export interface AuthContext {
     family: Family
 }
 
-const PENDING_INVITE_COOKIE = "vhs_pending_invite"
+const PENDING_INVITE_COOKIE = "vhs_invite_sign_in"
 const APP_LOGIN_COOKIE = "vhs_app_login"
 export const APP_STATE_COOKIE = "vhs_app_state"
 const APP_CODE_KIND = "vhs-app-code"
@@ -63,10 +63,7 @@ async function appTokenUserId(header: string): Promise<string> {
 /** Marks the in-progress OAuth round-trip as initiated by the desktop app. */
 export function beginAppLogin(event: H3Event) {
     setCookie(event, APP_LOGIN_COOKIE, "1", {
-        httpOnly: true,
-        sameSite: "lax",
-        secure: !import.meta.dev,
-        path: "/",
+        ...loginFlowCookieOptions(event),
         maxAge: 15 * 60
     })
 }
@@ -273,10 +270,7 @@ export function defaultFamilyName(fullName: string): string {
 
 export function rememberPendingInvite(event: H3Event, token: string) {
     setCookie(event, PENDING_INVITE_COOKIE, token, {
-        httpOnly: true,
-        sameSite: "lax",
-        secure: !import.meta.dev,
-        path: "/",
+        ...loginFlowCookieOptions(event),
         maxAge: 60 * 60 // 1 hour: enough for the OAuth round-trip
     })
 }

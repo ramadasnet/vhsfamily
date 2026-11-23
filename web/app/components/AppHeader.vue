@@ -52,7 +52,7 @@ const initials = computed(() => (user.value?.name || '?').split(/\s+/).map(p => 
       <div class="ml-auto flex items-center gap-1 sm:gap-3">
         <NuxtLink
           v-if="!isPremium"
-          to="/family#plan"
+          to="/billing"
           class="hidden rounded-sm border border-ink/30 px-2.5 py-1 text-xs font-semibold text-ink transition hover:border-ink hover:text-ink sm:inline-block"
         >
           {{ $t('common.goPremium') }}
@@ -97,7 +97,7 @@ const initials = computed(() => (user.value?.name || '?').split(/\s+/).map(p => 
                 <p class="truncate text-xs text-muted">{{ family?.name }}</p>
               </div>
               <NuxtLink to="/family" class="block px-4 py-2 text-ink hover:bg-ink/5 hover:text-ink" role="menuitem">{{ $t('nav.manageFamily') }}</NuxtLink>
-              <NuxtLink to="/family#plan" class="block px-4 py-2 text-ink hover:bg-ink/5 hover:text-ink" role="menuitem">{{ $t('nav.planBilling') }}</NuxtLink>
+              <NuxtLink to="/billing" class="block px-4 py-2 text-ink hover:bg-ink/5 hover:text-ink" role="menuitem">{{ $t('nav.planBilling') }}</NuxtLink>
               <button type="button" class="block w-full px-4 py-2 text-left text-ink hover:bg-ink/5 hover:text-ink" role="menuitem" @click="logout">
                 {{ $t('nav.signOut') }}
               </button>

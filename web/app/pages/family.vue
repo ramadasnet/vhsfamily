@@ -1,41 +1,24 @@
 <script setup lang="ts">
-import type {FamilyDTO, FamilyInviteDTO, FamilyMemberDTO, PlanLimits, PlanUsage} from "~~/shared/types"
+import type {FamilyInviteDTO, FamilyMemberDTO} from "~~/shared/types"
 
 const {t, date} = useI18n()
 useSeoMeta({title: () => t("family.title")})
 
-interface FamilyResponse {
-    family: FamilyDTO
-    members: FamilyMemberDTO[]
-    limits: PlanLimits
-    usage: PlanUsage
-    billing: {
-        enabled: boolean
-        canBuyCredits: boolean
-        creditBalance: number | null
-        aiCreditPrice: number
-    }
-}
-
-const route = useRoute()
 const {user} = useUserSession()
 const {isOwner, refresh: refreshMe} = useMe()
-const {data, refresh} = await useFetch<FamilyResponse>("/api/family")
+const {data, refresh} = await useFetch("/api/family")
 const {data: invites, refresh: refreshInvites} = await useFetch<FamilyInviteDTO[]>("/api/family/invites", {default: () => []})
 
 const family = computed(() => data.value!.family)
-const billing = computed(() => data.value?.billing)
-const isDev = import.meta.dev
-
-// Returning from a Creem checkout (?billing=premium|credits): confirm and refresh once.
-const billingNotice = ref<string | null>(route.query.billing === "premium" || route.query.billing === "credits" ? t("family.billingNotice") : null)
-if (billingNotice.value) refresh()
-
-// Wallet balance expressed as how many extra AI creations it still covers.
-const extraAiCreations = computed(() => {
-    const b = billing.value
-    if (!b?.enabled || b.creditBalance === null || !(b.aiCreditPrice > 0)) return null
-    return Math.floor(b.creditBalance / b.aiCreditPrice)
+const usageStats = computed(() => {
+    if (!data.value) return []
+    const {usage, limits} = data.value
+    return [
+        {label: t("nav.albums"), value: usage.albums, detail: limits.maxAlbums === null ? t("family.unlimited") : t("family.limit", {limit: limits.maxAlbums})},
+        {label: t("family.videos"), value: usage.videos, detail: limits.maxVideos === null ? t("family.unlimited") : t("family.limit", {limit: limits.maxVideos})},
+        {label: t("family.storage"), value: formatBytes(usage.storageBytes), detail: limits.includedStorageBytes === null ? null : t("family.storageIncluded", {size: formatBytes(limits.includedStorageBytes)})},
+        {label: t("family.aiCreations"), value: usage.aiCreations, detail: t(limits.aiCreationsPeriod === "month" ? "family.aiMonthlyLimit" : "family.aiLifetimeLimit", {limit: limits.includedAiCreations})}
+    ]
 })
 
 // --- rename -------------------------------------------------------------------
@@ -102,43 +85,6 @@ async function removeMember() {
     await refresh()
 }
 
-// --- plan ---------------------------------------------------------------------
-const planMessage = ref<string | null>(null)
-const planBusy = ref(false)
-async function changePlan(plan: "free" | "premium") {
-    planBusy.value = true
-    planMessage.value = null
-    try {
-        const res = await $fetch<{url?: string; plan?: string; dev?: boolean}>("/api/family/plan", {method: "POST", body: {plan}})
-        if (res.url) {
-            window.location.href = res.url
-            return
-        }
-        await Promise.all([refresh(), refreshMe()])
-        if (res.dev) planMessage.value = t("family.planSwitched", {plan})
-    } catch (e) {
-        planMessage.value = errorMessage(e)
-    } finally {
-        planBusy.value = false
-    }
-}
-
-async function buyCredits() {
-    planBusy.value = true
-    planMessage.value = null
-    try {
-        const res = await $fetch<{url?: string}>("/api/family/credits", {method: "POST"})
-        if (res.url) {
-            window.location.href = res.url
-            return
-        }
-    } catch (e) {
-        planMessage.value = errorMessage(e)
-    } finally {
-        planBusy.value = false
-    }
-}
-
 const initials = (name: string) =>
     name
         .split(/\s+/)
@@ -164,8 +110,19 @@ const roleNames = computed(() => ({owner: t("family.roles.owner"), member: t("fa
                 </div>
                 <p class="mt-1 text-sm text-muted">{{ data.members.length }} {{ $t("common.members", {count: data.members.length}) }} · {{ $t("family.since", {date: date(family.createdAt, {month: "long", year: "numeric"})}) }}</p>
             </div>
-            <span class="rounded-sm px-3 py-1 text-xs font-black uppercase tracking-wide" :class="family.plan === 'premium' ? 'bg-amber-400 text-black' : 'bg-ink/5 text-ink'">{{ $t("family.planBadge", {plan: planNames[family.plan]}) }}</span>
+            <NuxtLink to="/billing" class="rounded-sm px-3 py-1 text-xs font-black uppercase tracking-wide hover:underline" :class="family.plan === 'premium' ? 'bg-amber-400 text-black' : 'bg-ink/5 text-ink'">{{ $t("family.planBadge", {plan: planNames[family.plan]}) }}</NuxtLink>
         </div>
+
+        <section class="mt-8" aria-labelledby="family-usage">
+            <h2 id="family-usage" class="text-xl font-bold">{{ $t("family.usageTitle") }}</h2>
+            <dl class="mt-3 grid grid-cols-2 gap-3 sm:grid-cols-4">
+                <div v-for="stat in usageStats" :key="stat.label" class="rounded-md border border-ink/15 bg-surface-2 p-3 sm:p-4">
+                    <dt class="text-xs font-semibold text-muted">{{ stat.label }}</dt>
+                    <dd class="mt-1.5 text-xl font-black tabular-nums">{{ stat.value }}</dd>
+                    <dd v-if="stat.detail" class="mt-1 text-xs text-muted">{{ stat.detail }}</dd>
+                </div>
+            </dl>
+        </section>
 
         <!-- Members -->
         <section class="mt-10">
@@ -210,67 +167,6 @@ const roleNames = computed(() => ({owner: t("family.roles.owner"), member: t("fa
                     <button type="button" class="rounded-sm px-3 py-1.5 text-xs font-semibold text-red-800 hover:bg-red-500/20" @click="revoke(inv.id)">{{ $t("family.revoke") }}</button>
                 </li>
             </ul>
-        </section>
-
-        <!-- Plan -->
-        <section id="plan" class="mt-10">
-            <h2 class="text-xl font-bold">{{ $t("family.planTitle") }}</h2>
-            <p v-if="billingNotice" class="mt-3 rounded-sm border border-emerald-400/40 bg-emerald-400/10 px-3 py-2 text-sm text-emerald-800">{{ billingNotice }}</p>
-            <div class="mt-3 grid gap-4 md:grid-cols-2">
-                <div class="rounded-md border p-5" :class="family.plan === 'free' ? 'border-brand bg-surface-2' : 'border-ink/15'">
-                    <p class="text-lg font-bold">{{ $t("family.plans.free") }}</p>
-                    <p class="text-sm text-muted">{{ $t("family.freeTagline") }}</p>
-                    <ul class="mt-4 space-y-1.5 text-sm text-ink">
-                        <li>✓ {{ $t("family.freeFeatAlbums", {max: PLAN_LIMITS.free.maxAlbums}) }}</li>
-                        <li>✓ {{ $t("family.freeFeatVideos", {max: PLAN_LIMITS.free.maxVideos}) }}</li>
-                        <li>✓ {{ $t("family.freeFeatMembers") }}</li>
-                        <li>✓ {{ $t("family.freeFeatAi", {max: PLAN_LIMITS.free.includedAiCreations}) }}</li>
-                        <li>✓ {{ $t("family.freeFeatFilters") }}</li>
-                    </ul>
-                    <p class="mt-4 text-xs text-muted">
-                        {{
-                            $t("family.usage", {
-                                albums: data.usage.albums,
-                                maxAlbums: PLAN_LIMITS.free.maxAlbums,
-                                videos: data.usage.videos,
-                                maxVideos: PLAN_LIMITS.free.maxVideos,
-                                ai: data.usage.aiCreations,
-                                maxAi: PLAN_LIMITS.free.includedAiCreations
-                            })
-                        }}
-                    </p>
-                </div>
-                <div class="relative overflow-hidden rounded-md border p-5" :class="family.plan === 'premium' ? 'border-amber-400 bg-amber-400/5' : 'border-ink/15'">
-                    <div class="absolute -right-10 -top-10 h-32 w-32 rounded-full bg-amber-400/20 blur-2xl" />
-                    <p class="text-lg font-bold">{{ $t("family.plans.premium") }}</p>
-                    <p class="text-sm text-muted">{{ $t("family.premiumTagline") }}</p>
-                    <ul class="mt-4 space-y-1.5 text-sm text-ink">
-                        <li>✓ {{ $t("family.premiumFeatUnlimited") }}</li>
-                        <li>✓ {{ $t("family.premiumFeatSize", {size: formatBytes(PLAN_LIMITS.premium.maxVideoBytes)}) }}</li>
-                        <li>✓ {{ $t("family.premiumFeatStorage", {size: formatBytes(PLAN_LIMITS.premium.includedStorageBytes)}) }}</li>
-                        <li>✓ {{ $t("family.premiumFeatAi", {max: PLAN_LIMITS.premium.includedAiCreations}) }}</li>
-                        <li>✓ {{ $t("family.premiumFeatFree") }}</li>
-                        <li>✓ {{ $t("family.premiumFeatStories") }}</li>
-                    </ul>
-                    <p v-if="family.plan === 'premium'" class="mt-4 text-xs text-muted">
-                        {{ $t("family.premiumUsage", {used: formatBytes(data.usage.storageBytes), max: formatBytes(PLAN_LIMITS.premium.includedStorageBytes), ai: data.usage.aiCreations, maxAi: PLAN_LIMITS.premium.includedAiCreations}) }}
-                    </p>
-                    <p v-if="extraAiCreations !== null" class="mt-1 text-xs text-muted">{{ $t("family.aiCredits", {count: extraAiCreations}) }}</p>
-                    <p v-if="family.promoEndsAt" class="mt-4 text-sm font-semibold text-amber-800">{{ $t("family.promoNote", {date: date(family.promoEndsAt - 1, {day: "numeric", month: "long", year: "numeric", timeZone: "UTC"})}) }}</p>
-                    <div v-if="isOwner" class="mt-4 flex flex-wrap gap-2">
-                        <button v-if="family.plan === 'free'" type="button" class="rounded-sm bg-amber-400 px-4 py-2 text-sm font-bold text-black transition hover:bg-amber-300 disabled:opacity-50" :disabled="planBusy" @click="changePlan('premium')">
-                            {{ $t("family.upgrade") }}
-                        </button>
-                        <button v-else-if="!family.promoEndsAt" type="button" class="rounded-sm bg-ink/5 px-4 py-2 text-sm font-semibold transition hover:bg-ink/5 disabled:opacity-50" :disabled="planBusy" @click="changePlan('free')">{{ $t("family.manage") }}</button>
-                        <button v-if="billing?.canBuyCredits" type="button" class="rounded-sm bg-ink/5 px-4 py-2 text-sm font-semibold transition hover:bg-ink/5 disabled:opacity-50" :disabled="planBusy" @click="buyCredits">
-                            {{ $t("family.buyCredits") }}
-                        </button>
-                    </div>
-                    <p v-else class="mt-4 text-xs text-muted">{{ $t("family.ownerOnly") }}</p>
-                    <p v-if="planMessage" class="mt-3 text-sm text-amber-800">{{ planMessage }}</p>
-                    <p v-if="isDev" class="mt-2 text-[11px] text-muted">{{ $t("family.devNote") }}</p>
-                </div>
-            </div>
         </section>
 
         <UiModal :open="renaming" :title="$t('family.renameTitle')" size="sm" @close="renaming = false">

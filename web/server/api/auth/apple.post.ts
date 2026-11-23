@@ -6,7 +6,7 @@ const schema = z.object({identityToken: z.string().min(1).max(16384), fullName: 
 
 export default defineEventHandler(async (event): Promise<AppTokenResponse> => {
     const body = await readValidatedBody(event, schema.parse)
-    const claims = await verifyAppleIdentityToken(body.identityToken, useRuntimeConfig(event).appleBundleId)
+    const claims = await verifyAppleIdentityToken(body.identityToken, useRuntimeConfig(event).appleBundleId.trim())
     const email = claims.email_verified === true || claims.email_verified === "true" ? claims.email ?? null : null
     const user = await resolveProviderUser({
         provider: "apple",

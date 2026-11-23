@@ -8,7 +8,7 @@ const route = useRoute()
 const error = computed(() => {
   const e = route.query.error as string | undefined
   if (!e) return null
-  const names: Record<string, string> = { google: 'Google', microsoft: 'Microsoft', x: 'X' }
+  const names: Record<string, string> = { google: 'Google', apple: 'Apple', microsoft: 'Microsoft' }
   return t('login.failed', { provider: names[e] ?? e })
 })
 </script>

@@ -44,7 +44,7 @@ import com.vhsfamily.app.data.SessionState
 
 /** Sign-in: Sign in with Google first, the server's web flow for every other provider. */
 @Composable
-fun SignInScreen(state: SessionState, onGoogle: () -> Unit, onOtherOptions: () -> Unit, onSettings: () -> Unit) {
+fun SignInScreen(state: SessionState, onGoogle: () -> Unit, onOtherOptions: () -> Unit, onSettings: () -> Unit, nativeGoogle: Boolean) {
     CinemaBackground {
         Column(
             Modifier.verticalScroll(rememberScrollState()).statusBarsPadding().navigationBarsPadding().padding(horizontal = 28.dp).padding(bottom = 24.dp),
@@ -76,7 +76,7 @@ fun SignInScreen(state: SessionState, onGoogle: () -> Unit, onOtherOptions: () -
                 Text(stringResource(R.string.sign_in_subtitle), color = Secondary, lineHeight = 22.sp)
             }
             Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
-                Button(
+                if (nativeGoogle) Button(
                     onClick = onGoogle,
                     enabled = !state.signingIn,
                     modifier = Modifier.fillMaxWidth().height(54.dp),

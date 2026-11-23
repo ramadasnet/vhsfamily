@@ -12,7 +12,7 @@ xcodebuild -project ios/VHSFamily.xcodeproj -scheme VHSFamily -destination 'plat
 
 The server defaults to https://vhsfamily.com. Debug builds expose a Server URL field in Settings (also available before sign-in); use http://localhost:3003 for the simulator. Changing servers signs out. Release builds cannot override the server.
 
-The Apple bundle ID `com.vhsfamily.app` must match the backend's `NUXT_APPLE_BUNDLE_ID`.
+Set `NUXT_APPLE_BUNDLE_ID=com.vhsfamily.app` in the backend environment (or use your build's bundle identifier). The value must match the signed app; the native Apple button is hidden when it is unset. The native flow does not require a Services ID or private key. To enable Apple under **Other sign-in options**, configure the separate [web Sign in with Apple settings](../README.md#sign-in-with-apple).
 
 For local HTTP web authentication in Safari, run `NUXT_SESSION_COOKIE='{"secure":false}' bun run dev:local` from `web/`. Never use this override in production. The backend's development-only `/auth/dev` route can be used within the authentication session when OAuth credentials are unavailable.
 
