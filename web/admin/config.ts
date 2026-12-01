@@ -23,6 +23,7 @@ export const adminConfig = defineNuxtConfig({
         "/**": {headers: {"Cache-Control": "private, no-store", "Content-Security-Policy": "frame-ancestors 'none'", "Referrer-Policy": "no-referrer"}}
     },
     runtimeConfig: {
+        nitro: {envPrefix: "VHS_"},
         adminOrigin: "",
         adminBackendOrigin: "https://vhsfamily.com",
         adminServiceToken: "",

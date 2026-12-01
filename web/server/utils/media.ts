@@ -1,6 +1,6 @@
 import type { H3Event } from 'h3'
-import { blob } from 'hub:blob'
 import type { BlobUploadedPart } from '@nuxthub/core/blob'
+import {blob, readR2Object} from "./blob"
 
 /**
  * Object key conventions in the R2 bucket. Everything is namespaced by family
@@ -84,44 +84,26 @@ function parseRange(header: string | undefined, size: number): ParsedRange | nul
   return { start, end }
 }
 
-/** Minimal subset of the Cloudflare R2 binding API we rely on (avoids pulling in workers-types globally). */
-interface R2Bucket {
-  head(key: string): Promise<{ size: number, httpEtag?: string, httpMetadata?: { contentType?: string } } | null>
-  get(
-    key: string,
-    options?: { range?: { offset: number, length: number } },
-  ): Promise<{ body: ReadableStream<Uint8Array> } | null>
-}
-
-/** Access the raw R2 bucket binding when running on Cloudflare. */
-function getR2Bucket(event: H3Event): R2Bucket | null {
-  const driver = blob.driver
-  if (driver.name !== 'cloudflare-r2') return null
-  const binding = (driver.options as { binding?: string }).binding || 'BLOB'
-  const cfEnv = (event.context.cloudflare as { env?: Record<string, unknown> } | undefined)?.env
-  const g = globalThis as unknown as Record<string, unknown> & { __env__?: Record<string, unknown> }
-  const bucket = cfEnv?.[binding] ?? g[binding] ?? g.__env__?.[binding] ?? process.env[binding]
-  return (bucket as R2Bucket | undefined) ?? null
-}
-
 /**
  * Streams a blob with HTTP Range support (required for video seeking).
- * Uses the R2 binding directly in production and node streams in local dev.
+ * Uses streamed S3 responses in production and node streams in local dev.
  */
 export async function streamMedia(event: H3Event, key: string) {
   const rangeHeader = getRequestHeader(event, 'range')
   setResponseHeader(event, 'Accept-Ranges', 'bytes')
   setResponseHeader(event, 'Cache-Control', 'private, max-age=3600')
 
-  const bucket = getR2Bucket(event)
-  if (bucket) {
-    const head = await bucket.head(key)
-    if (!head) throw createError({ statusCode: 404, statusMessage: 'Not found' })
+  if (readR2Object) {
+    const head = await readR2Object(key, 'HEAD')
+    if (head.status === 404) throw createError({ statusCode: 404, statusMessage: 'Not found' })
+    if (!head.ok) throw createError({ statusCode: 502, statusMessage: 'Media storage unavailable' })
 
-    const size = head.size
-    const contentType = head.httpMetadata?.contentType || 'application/octet-stream'
+    const size = Number(head.headers.get('content-length') ?? NaN)
+    if (!Number.isSafeInteger(size) || size < 0) throw createError({ statusCode: 502, statusMessage: 'Invalid media size' })
+    const contentType = head.headers.get('content-type') || 'application/octet-stream'
     setResponseHeader(event, 'Content-Type', contentType)
-    if (head.httpEtag) setResponseHeader(event, 'ETag', head.httpEtag)
+    const etag = head.headers.get('etag')
+    if (etag) setResponseHeader(event, 'ETag', etag)
 
     const range = parseRange(rangeHeader, size)
     if (range === 'invalid') {
@@ -135,19 +117,19 @@ export async function streamMedia(event: H3Event, key: string) {
       return ''
     }
 
+    const obj = await readR2Object(key, 'GET', range ? `bytes=${range.start}-${range.end}` : undefined)
+    if (obj.status === 404) throw createError({ statusCode: 404, statusMessage: 'Not found' })
+    if (obj.status !== (range ? 206 : 200) || !obj.body) {
+      await obj.body?.cancel()
+      throw createError({ statusCode: 502, statusMessage: 'Media storage unavailable' })
+    }
     if (range) {
-      const length = range.end - range.start + 1
-      const obj = await bucket.get(key, { range: { offset: range.start, length } })
-      if (!obj) throw createError({ statusCode: 404, statusMessage: 'Not found' })
       setResponseStatus(event, 206)
       setResponseHeader(event, 'Content-Range', `bytes ${range.start}-${range.end}/${size}`)
-      setResponseHeader(event, 'Content-Length', length)
-      return obj.body
+      setResponseHeader(event, 'Content-Length', range.end - range.start + 1)
+    } else {
+      setResponseHeader(event, 'Content-Length', size)
     }
-
-    const obj = await bucket.get(key)
-    if (!obj) throw createError({ statusCode: 404, statusMessage: 'Not found' })
-    setResponseHeader(event, 'Content-Length', size)
     return obj.body
   }
 
@@ -220,7 +202,7 @@ export function guessContentType(key: string): string {
 
 const IMPORT_PART_SIZE = 8 * 1024 * 1024 // 8 MiB (R2 minimum is 5 MiB)
 
-/** Part size for browser uploads: 10 MiB per request keeps well under the Workers body limit. */
+/** Part size for browser uploads. */
 export const UPLOAD_PART_SIZE = 10 * 1024 * 1024
 
 /**

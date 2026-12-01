@@ -1,6 +1,10 @@
+import {drizzle} from "drizzle-orm/sqlite-proxy"
+import {createLocalDb} from "../db/local"
 import * as tables from '../db/schema'
+import {createD1Rest} from "./d1-rest"
 
-// `db` (Drizzle instance) is auto-imported from `@nuxthub/db`.
+const adapter = import.meta.dev ? createLocalDb() : createD1Rest()
+export const db = drizzle(adapter.query, adapter.batch, {schema: tables, casing: "snake_case"})
 export { tables }
 
 export function newId(): string {

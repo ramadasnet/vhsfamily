@@ -1,11 +1,11 @@
 // Runs the Nuxt dev server and the Cloudflare Tunnel together, stopping both when either exits.
-// The tunnel is only started when NUXT_PUBLIC_SITE_URL is a public hostname and
+// The tunnel is only started when VHS_PUBLIC_SITE_URL is a public hostname and
 // .cloudflared/credentials.json exists; otherwise just the dev server runs.
 const port = 3003
 const credentialsFile = ".cloudflared/credentials.json"
 const configFile = ".cloudflared/config.yml"
 
-const host = new URL(process.env.NUXT_PUBLIC_SITE_URL || `http://localhost:${port}`).hostname
+const host = new URL(process.env.VHS_PUBLIC_SITE_URL || `http://localhost:${port}`).hostname
 const local = host === "localhost" || host === "127.0.0.1"
 
 const commands = [
@@ -31,7 +31,7 @@ ingress:
     console.log(`[dev] Tunnel routes https://${host} -> :${port}`)
     commands.push({name: "cloudflared", command: ["cloudflared", "tunnel", "--config", configFile, "run"]})
 } else {
-    console.log("[dev] Tunnel disabled (NUXT_PUBLIC_SITE_URL is local or .cloudflared/credentials.json is missing)")
+    console.log("[dev] Tunnel disabled (VHS_PUBLIC_SITE_URL is local or .cloudflared/credentials.json is missing)")
 }
 
 const children = []

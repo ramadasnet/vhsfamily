@@ -39,7 +39,7 @@ export async function generateImage(opts: GenerateImageOptions): Promise<Generat
   const cfg = useRuntimeConfig()
   const apiKey = cfg.openrouter.apiKey
   if (!apiKey) {
-    throw createError({ statusCode: 503, statusMessage: 'AI image generation is not configured (NUXT_OPENROUTER_API_KEY)' })
+    throw createError({ statusCode: 503, statusMessage: 'AI image generation is not configured (VHS_OPENROUTER_API_KEY)' })
   }
   const model = opts.model || cfg.openrouter.imageModel
 

@@ -1,5 +1,5 @@
 // Load secrets from an Infisical project into the environment at process startup.
-// Used outside Nitro by the Bun preload and the release workflow.
+import {isSettingsKey} from "./settings"
 
 interface InfisicalSecret {
   secretKey: string
@@ -48,7 +48,7 @@ export async function loadInfisicalSecrets(env: Record<string, string | undefine
   const values = new Map([...imports.flatMap((item) => item.secrets), ...secrets].map((secret) => [secret.secretKey, secret.secretValue]))
   const loadedKeys: string[] = []
   for (const [key, value] of values) {
-    if (!env[key]) {
+    if (isSettingsKey(key) && !env[key]) {
       env[key] = value
       loadedKeys.push(key)
     }

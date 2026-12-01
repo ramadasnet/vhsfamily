@@ -1,5 +1,4 @@
 import { eq } from 'drizzle-orm'
-import { blob } from 'hub:blob'
 import { z } from 'zod'
 
 const schema = z.object({

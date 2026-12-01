@@ -1,4 +1,3 @@
-import { blob } from 'hub:blob'
 import { z } from 'zod'
 import type { UploadInitResponse } from '~~/shared/types'
 

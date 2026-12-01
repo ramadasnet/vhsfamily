@@ -1,5 +1,4 @@
 import {and, desc, eq} from "drizzle-orm"
-import {blob} from "hub:blob"
 import type {Album, Family, Video} from "../../db/schema"
 
 const MAX_REFERENCE_FRAMES = 4
