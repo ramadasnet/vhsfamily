@@ -135,4 +135,14 @@ const webConfig = defineNuxtConfig({
     }
 })
 
-export default process.env.VHS_SERVICE === "admin" ? adminConfig : webConfig
+const config = process.env.VHS_SERVICE === "admin" ? adminConfig : webConfig
+export default defineNuxtConfig({
+    ...config,
+    modules: [
+        ...(config.modules ?? []),
+        (_options, nuxt) => {
+            // Nuxt already loaded its dotenv file before this config removed legacy overrides.
+            nuxt.options._loadOptions.dotenv = false
+        }
+    ]
+})
