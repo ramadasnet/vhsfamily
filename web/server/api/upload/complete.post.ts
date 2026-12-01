@@ -28,13 +28,18 @@ export default defineEventHandler(async (event) => {
     throw createError({ statusCode: 400, statusMessage: `Could not finalize upload: ${(err as Error).message}` })
   }
 
+  const metadata = object.size == null ? await blob.head(video.objectKey) : object
+  if (metadata?.size == null || !Number.isSafeInteger(metadata.size) || metadata.size <= 0) {
+    throw createError({ statusCode: 502, statusMessage: 'Could not determine finalized upload size' })
+  }
+
   await db
     .update(tables.videos)
     .set({
       status: 'ready',
       uploadId: null,
-      sizeBytes: object.size ?? video.sizeBytes,
-      mimeType: object.contentType || video.mimeType,
+      sizeBytes: metadata.size,
+      mimeType: metadata.contentType || video.mimeType,
       updatedAt: now(),
     })
     .where(eq(tables.videos.id, video.id))
