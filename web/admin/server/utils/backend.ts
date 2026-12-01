@@ -20,6 +20,7 @@ export function fetchAdminBackend(event: H3Event, identity: {subject: string, em
         query: method === "GET" && ["subscriptions", "families", "users"].includes(path) ? getQuery(event) : undefined,
         body,
         redirect: "error",
+        signal: AbortSignal.timeout(10_000),
         retry: 0
     }).catch((error: {statusCode?: number; statusMessage?: string; data?: {statusMessage?: string}}) => {
         const statusCode = error.statusCode
