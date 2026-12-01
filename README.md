@@ -79,45 +79,49 @@ Instead of putting every secret in `.env`, the dev processes can load them from 
 | `VHS_INFISICAL_SECRET_PATH`   | Infisical folder path that holds the secrets.                                                   | `/`                                            |
 | `VHS_INFISICAL_SITE_URL`      | Infisical instance URL, for the EU cloud or a self-hosted instance.                             | `https://app.infisical.com`                    |
 
-`bun run dev` and `bun run dev:local` preload `server/preload.ts`, which fills the environment before Nuxt reads it. Builds, typechecks and deploys do not contact Infisical. Variables that already have a value in the environment are kept, so values in `.env` win over Infisical. If Infisical cannot be reached, the process exits on startup. Secrets are never written to disk; rotate a secret in Infisical and restart the dev server to apply it. Production on Cloudflare Workers has no preload step – set secrets there with `wrangler secret put` as described below.
+`bun run dev` and `bun run dev:local` load Infisical once at startup. Values already set in the environment win; if the configured Infisical instance cannot be reached, startup fails. In production, GitHub Actions loads the Worker secrets at release time, and the admin container loads its own secrets once at startup.
 
 ## Deploying to Cloudflare
 
-```bash
-bunx wrangler login
-bunx wrangler d1 create vhsfamily-db          # copy database_id into CLOUDFLARE_D1_DATABASE_ID
-bunx wrangler r2 bucket create vhsfamily-media
-
-# secrets (repeat for every NUXT_* variable that holds a secret)
-bunx wrangler secret put NUXT_SESSION_PASSWORD
-bunx wrangler secret put NUXT_OAUTH_GOOGLE_CLIENT_ID
-# ...
-
-CLOUDFLARE_D1_DATABASE_ID=<id> bun run deploy
-# = nuxt build && wrangler d1 migrations apply DB --remote && wrangler deploy
-```
-
-The build emits `.output/server/wrangler.json` with the `DB` (D1) and `BLOB` (R2) bindings and bundles the Drizzle migrations from `server/db/migrations`; `wrangler d1 migrations apply` runs them against the remote database before each deploy. Set `NUXT_PUBLIC_SITE_URL` to the deployed URL (and register the matching `/auth/*` redirect URIs with each OAuth provider) so invite links and sign-in callbacks resolve correctly.
+The Worker `vhsfamily` uses the existing `vhsfamily` D1 database (`3dab4684-c4b9-4ddd-9f71-fb3e941a2314`, bound as `DB`) and private `vhsfamily-media` R2 bucket (bound as `BLOB`). The build emits the bindings and migration paths in `.output/server/wrangler.json`. Keep `vhsfamily.com` in the same Cloudflare account with no conflicting DNS record for the Worker custom domain. Production `NUXT_PUBLIC_SITE_URL` defaults to `https://vhsfamily.com`; if overridden, register the matching `/auth/*` callback URLs with the providers. Changing the serving domain also requires updating the Worker route.
 
 ### Automatic deploys from Git tags
 
-Production deploys run from GitHub Actions (`.github/workflows/deploy.yml`) whenever a `v*` tag is pushed. Pushes to branches and pull requests never deploy. To release, run from an up-to-date, clean `master`:
+Production deploys run from GitHub Actions (`.github/workflows/deploy.yml`) when a `v*` tag is pushed. The workflow rejects tags whose commit is not in `master`. Pushes to branches and pull requests never deploy. To release, run from an up-to-date, clean `master`:
 
 ```bash
 make deploy
 # sets the date-based version in web/package.json, commits "Release vX", tags vX and pushes both
 ```
 
-The workflow installs dependencies, runs the typecheck and tests, builds, applies the remote D1 migrations and runs `wrangler deploy`. It fails before touching Cloudflare if a required secret is missing. Add these under the repository's **Settings > Secrets and variables > Actions**:
+The workflow checks both apps, builds the Worker, validates the app secrets from Infisical, applies the D1 migrations using the generated Wrangler config, then deploys. Set these in [GitHub Actions secrets](https://github.com/ramadasnet/vhsfamily/settings/secrets/actions) and [variables](https://github.com/ramadasnet/vhsfamily/settings/variables/actions):
 
 | Name                        | Type     | Value                                                                                      |
 | --------------------------- | -------- | ------------------------------------------------------------------------------------------ |
-| `CLOUDFLARE_API_TOKEN`      | Secret   | API token from the "Edit Cloudflare Workers" template, with **Account > D1 > Edit** added. |
+| `CLOUDFLARE_API_TOKEN`      | Secret   | "Edit Cloudflare Workers" token with **Account > D1 > Edit**, scoped to the account and `vhsfamily.com` zone. |
 | `CLOUDFLARE_ACCOUNT_ID`     | Secret   | Cloudflare account ID (dashboard > Workers & Pages > Account details).                     |
-| `CLOUDFLARE_D1_DATABASE_ID` | Secret   | `database_id` printed by `wrangler d1 create vhsfamily-db`.                                |
-| `CLOUDFLARE_R2_BUCKET`      | Variable | Optional R2 bucket name, defaults to `vhsfamily-media`.                                    |
+| `VHS_INFISICAL_CLIENT_ID`, `VHS_INFISICAL_CLIENT_SECRET`, `VHS_INFISICAL_PROJECT_ID` | Secrets | Universal Auth identity with read access to the Worker secrets folder. |
+| `VHS_INFISICAL_ENVIRONMENT`, `VHS_INFISICAL_SECRET_PATH`, `VHS_INFISICAL_SITE_URL` | Variables | Optional overrides; see [defaults](#secrets-from-infisical). |
 
-App secrets (`NUXT_*`) stay on the Worker itself, set once with `wrangler secret put`; the workflow does not manage them. `make deploy-local` still deploys straight from your machine.
+In Infisical, set `NUXT_SESSION_PASSWORD` (at least 32 characters) and configure at least one complete web OAuth provider. Store optional billing, AI, native authentication and Google Photos settings in that same folder. The workflow sends only the supported Worker settings to Wrangler via a temporary secrets file that is deleted on exit; the Infisical credentials do not go to Cloudflare. Release a new tag to apply Worker secret changes. To retire an old Worker binding, delete it in Cloudflare as well; Wrangler can preserve secret bindings omitted from an upload.
+
+## Deploying the admin service to a VPS
+
+1. Choose a dedicated HTTPS hostname (for example, `admin.vhsfamily.com`). Point it at the VPS and terminate TLS at a reverse proxy. The public Worker no longer serves the admin site or `/api/admin/*`.
+2. Create a separate Google Web OAuth client with the exact callback `https://<admin-host>/auth/google`. Every admin must have signed into VHS Family with Google, and the verified Google email must match the app account and the Worker’s comma-separated `NUXT_ADMIN_EMAILS`.
+3. In the Worker's Infisical folder, set `NUXT_ADMIN_EMAILS` and `NUXT_ADMIN_SERVICE_TOKEN` (use a random token, e.g. `openssl rand -hex 32`). In a **separate admin Infisical folder**, set the same `NUXT_ADMIN_SERVICE_TOKEN`, a **different** `NUXT_SESSION_PASSWORD`, and the admin client's `NUXT_OAUTH_GOOGLE_CLIENT_ID` and `NUXT_OAUTH_GOOGLE_CLIENT_SECRET`. Give the VPS its own Universal Auth identity with access only to the admin folder. The admin does not need D1/R2 credentials.
+4. Release the Worker, then build and run the admin image from the same checkout. From `web/`:
+
+   ```bash
+   docker build -f admin/Dockerfile -t vhsfamily-admin .
+   docker run -d --name vhsfamily-admin --restart unless-stopped \
+     --env-file /secure/path/vhsfamily-admin.env -p 127.0.0.1:3004:3004 vhsfamily-admin
+   ```
+
+   The VPS env file holds the three `VHS_INFISICAL_*` bootstrap credentials, the admin `VHS_INFISICAL_SECRET_PATH`, and `NUXT_ADMIN_ORIGIN=https://<admin-host>` (no trailing slash). `NUXT_ADMIN_BACKEND_ORIGIN` defaults to `https://vhsfamily.com`. Proxy the admin hostname to the loopback port; do not expose it directly. Restart the container to pick up Infisical changes; rotate the shared token on both services together.
+5. Verify the public site returns 404 for `/admin`; then sign into the admin hostname with an allowlisted account and check the dashboard. Verify a non-allowlisted Google account gets denied.
+
+For local admin development, run `bun run dev:local` on port 3003 and `bun run dev:admin` on port 3004. Use a development Google client with `http://localhost:3004/auth/google`, a local admin allowlist, and the same local service token in both processes.
 
 ### Publishing native app downloads
 
@@ -149,6 +153,7 @@ The public `/downloads` page shows each link only once it's configured with an H
 ```
 web/                     Nuxt project (web app + API), deployed to Cloudflare Workers
 web/app/                 Nuxt app (pages, components, composables, middleware)
+web/admin/               Separate Nuxt admin app and VPS container
 web/server/api/          REST endpoints (albums, videos, upload, imports, family, invites)
 web/server/routes/       OAuth callbacks (/auth/*) and authenticated media streaming (/media/*)
 web/server/db/schema.ts  Drizzle schema (families, users, oauth_accounts, family_invites,

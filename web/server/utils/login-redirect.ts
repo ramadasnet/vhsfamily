@@ -1,11 +1,7 @@
 import type {H3Event} from "h3"
+import {sanitizeLoginRedirect} from "~~/shared/utils/login-redirect"
 
 const LOGIN_REDIRECT_COOKIE = "vhs_login_redirect"
-
-export function sanitizeLoginRedirect(value: unknown): string | null {
-    if (typeof value !== "string" || !value.startsWith("/") || value.startsWith("//") || /[\\\u0000-\u0020\u007f]/.test(value)) return null
-    return value
-}
 
 /** Apple posts back cross-site; keep short-lived login context available over HTTPS. */
 export function loginFlowCookieOptions(event: H3Event) {
