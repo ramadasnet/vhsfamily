@@ -15,8 +15,9 @@ declare module '#auth-utils' {
     loggedInAt?: number
   }
 
-  // eslint-disable-next-line @typescript-eslint/no-empty-object-type
-  interface SecureSessionData {}
+  interface SecureSessionData {
+    adminIdentity?: {subject: string, email: string}
+  }
 }
 
 export {}

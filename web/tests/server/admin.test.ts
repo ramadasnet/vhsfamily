@@ -1,7 +1,28 @@
 import {describe, expect, test} from "bun:test"
-import {isAdminEmail} from "../../server/utils/admin"
+import {adminServiceAuthorized, isAdminEmail} from "../../server/utils/admin"
+import {adminBackendPath} from "../../admin/server/utils/backend"
 import {sanitizeLoginRedirect} from "../../server/utils/login-redirect"
 
+describe("admin service boundary", () => {
+    const token = "1234567890".repeat(4)
+
+    test("requires the configured service token instead of a user's bearer token", () => {
+        expect(adminServiceAuthorized(token, `Bearer ${token}`)).toBe(true)
+        expect(adminServiceAuthorized(token, `Bearer ${token.slice(1)}`)).toBe(false)
+        expect(adminServiceAuthorized(token, token)).toBe(false)
+        expect(adminServiceAuthorized("", "Bearer ")).toBe(false)
+    })
+
+    test("only forwards supported paths and methods", () => {
+        expect(adminBackendPath("users", "GET")).toBe("users")
+        expect(adminBackendPath("users/b20a-4f2b", "PATCH")).toBe("users/b20a-4f2b")
+        expect(adminBackendPath("families/b20a-4f2b", "DELETE")).toBe("families/b20a-4f2b")
+        expect(adminBackendPath("stats", "DELETE")).toBeNull()
+        expect(adminBackendPath("families", "PATCH")).toBeNull()
+        expect(adminBackendPath("users/../other", "GET")).toBeNull()
+        expect(adminBackendPath("users/%2e%2e", "GET")).toBeNull()
+    })
+})
 describe("isAdminEmail", () => {
     test("matches complete emails after trimming and ignoring case", () => {
         expect(isAdminEmail(" Admin@Example.com ", "other@example.com, ADMIN@example.COM, ")).toBe(true)

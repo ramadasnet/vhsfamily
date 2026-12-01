@@ -18,10 +18,8 @@ Paths like `server/utils/…` below are relative to `web/`. `bun run lint` calls
 
 ## Admin area
 
-- `/admin` is the English-only dashboard for managing families, users and subscriptions.
-- `NUXT_ADMIN_EMAILS` is a comma-separated, trimmed, case-insensitive email allowlist; empty means no admin access.
-- APIs live under `web/server/api/admin/` and all use `requireAdmin` from `server/utils/admin.ts` (session cookie or bearer token).
-- Login accepts a same-site relative `?redirect=` path. The initial auth request stores it in a short-lived httpOnly cookie; successful login consumes it, with native app-login redirects taking priority.
+- `web/admin/` builds a separate Node-compatible Nuxt server (`bun run build:admin`) for the VPS; the public Worker does not serve its pages or browser API.
+- The admin uses its own Google OAuth client and session cookie. Its server calls the Worker's `/api/internal/admin/*`; `requireAdmin` checks the service token, linked Google subject, and verified email against `NUXT_ADMIN_EMAILS`. Only the Worker connects to D1 and R2.
 
 ## Native app contract
 
@@ -38,4 +36,4 @@ Paths like `server/utils/…` below are relative to `web/`. `bun run lint` calls
 
 ## Releases
 
-- `make deploy` (clean, up-to-date `master` only) sets the date version in `web/package.json`, commits, tags `vYY.WD.1HHMM` (ISO week without zero padding) and pushes; the tag runs `.github/workflows/deploy.yml` (in `web/`: typecheck, test, build, remote D1 migrations, `wrangler deploy`). Needs repo secrets `CLOUDFLARE_API_TOKEN`, `CLOUDFLARE_ACCOUNT_ID`, `CLOUDFLARE_D1_DATABASE_ID`. `make deploy-local` deploys from the local machine.
+- `make deploy` (clean, up-to-date `master` only) updates the package version and pushes a `v*` tag. CI checks master ancestry, reads Worker secrets from Infisical, migrates D1 via `.output/server/wrangler.json`, and deploys to Cloudflare. The VPS admin is deployed separately; see [deployment instructions](README.md#deploying-the-admin-service-to-a-vps).

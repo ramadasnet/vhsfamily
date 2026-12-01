@@ -1,4 +1,6 @@
 import tailwindcss from "@tailwindcss/vite"
+import type {ModuleOptions as HubOptions} from "@nuxthub/core"
+import {adminConfig} from "./admin/config"
 
 try {
     // Needed below to build vite.server.allowedHosts before Nuxt loads .env itself.
@@ -16,7 +18,7 @@ const getDevAllowedHosts = (): string[] => {
     return [...new Set(hosts.filter((host): host is string => !!host && host !== "localhost"))]
 }
 
-export default defineNuxtConfig({
+const workerConfig = {
     compatibilityDate: "2025-07-15",
     devtools: {enabled: true},
 
@@ -81,9 +83,11 @@ export default defineNuxtConfig({
         }
     },
 
-    // Production bindings. Fill in the IDs after creating the resources:
-    //   bunx wrangler d1 create vhsfamily-db
-    //   bunx wrangler r2 bucket create vhsfamily-media
+    $development: {
+        runtimeConfig: {public: {siteUrl: "http://localhost:3003"}}
+    },
+
+    // Production bindings. Environment overrides can target another account's resources.
     $production: {
         hub: {
             db: {
@@ -91,7 +95,7 @@ export default defineNuxtConfig({
                 driver: "d1",
                 casing: "snake_case",
                 connection: {
-                    databaseId: process.env.CLOUDFLARE_D1_DATABASE_ID || "<d1-database-id>"
+                    databaseId: process.env.CLOUDFLARE_D1_DATABASE_ID || "3dab4684-c4b9-4ddd-9f71-fb3e941a2314"
                 }
             },
             blob: {
@@ -107,8 +111,13 @@ export default defineNuxtConfig({
         cloudflare: {
             deployConfig: true,
             nodeCompat: true,
-            // Daily cron trigger for the usage-reporting task below.
-            wrangler: {triggers: {crons: ["0 2 * * *"]}}
+            wrangler: {
+                name: "vhsfamily",
+                workers_dev: false,
+                preview_urls: false,
+                routes: [{pattern: "vhsfamily.com", custom_domain: true}],
+                triggers: {crons: ["0 2 * * *"]}
+            }
         },
         experimental: {tasks: true},
         scheduledTasks: {"0 2 * * *": ["billing:storage"]}
@@ -116,6 +125,7 @@ export default defineNuxtConfig({
 
     runtimeConfig: {
         adminEmails: "",
+        adminServiceToken: "",
         appleBundleId: "",
         // Accepted audiences (comma-separated OAuth client IDs) of native Google ID tokens; empty uses oauth.google.clientId.
         googleAudience: "",
@@ -155,7 +165,7 @@ export default defineNuxtConfig({
         },
         public: {
             appName: "VHS Family",
-            siteUrl: "http://localhost:3003",
+            siteUrl: "https://vhsfamily.com",
             iosTestflightUrl: process.env.NUXT_PUBLIC_IOS_TESTFLIGHT_URL || "",
             androidApkUrl: process.env.NUXT_PUBLIC_ANDROID_APK_URL || "",
             windowsInstallerUrl: process.env.NUXT_PUBLIC_WINDOWS_INSTALLER_URL || ""
@@ -166,4 +176,6 @@ export default defineNuxtConfig({
         strict: true,
         typeCheck: false
     }
-})
+} satisfies Parameters<typeof defineNuxtConfig>[0] & {hub: HubOptions, $production: {hub: HubOptions}}
+
+export default process.env.VHS_SERVICE === "admin" ? adminConfig : workerConfig

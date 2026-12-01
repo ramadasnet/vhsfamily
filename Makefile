@@ -6,7 +6,9 @@ WEB:= web
 # Clean compiled resources and dependencies
 clean:
 	rm -rf ./$(WEB)/.nuxt
+	rm -rf ./$(WEB)/.nuxt-admin
 	rm -rf ./$(WEB)/.output
+	rm -rf ./$(WEB)/.output-admin
 	rm -rf ./$(WEB)/.wrangler
 	rm -rf ./$(WEB)/node_modules
 
@@ -72,14 +74,10 @@ deploy:
 	git push
 	git push origin "v$(VERSION)"
 
-# Deploy to Cloudflare Workers directly from this machine (build, remote D1 migrations, wrangler deploy)
-deploy-local:
-	cd $(WEB) && bun run deploy
-
 # Update dependencies (within their semver ranges) and set new version
 update:
 	cd $(WEB) && bun update
 	cd $(WEB) && npm pkg set version=$(VERSION)
 	$(MAKE) check
 
-.PHONY: clean install build check typecheck test lint dev dev-local preview db-generate db-migrate db-migrate-remote deploy deploy-local update
+.PHONY: clean install build check typecheck test lint dev dev-local preview db-generate db-migrate db-migrate-remote deploy update

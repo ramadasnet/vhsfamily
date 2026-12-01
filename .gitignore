@@ -1,6 +1,8 @@
 # Nuxt
 .nuxt
+.nuxt-admin
 .output
+.output-admin
 .data
 web/.data
 .nitro

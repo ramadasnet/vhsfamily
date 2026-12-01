@@ -1,5 +1,5 @@
 // Load secrets from an Infisical project into the environment at process startup.
-// Kept free of app imports: Bun runs it via --preload, outside the Nitro bundle.
+// Used outside Nitro by the Bun preload and the release workflow.
 
 interface InfisicalSecret {
   secretKey: string
@@ -27,19 +27,20 @@ export async function loadInfisicalSecrets(env: Record<string, string | undefine
 
   const login = await fetch(new URL('/api/v1/auth/universal-auth/login', siteUrl), {
     method: 'POST',
+    redirect: 'error',
     headers: { 'Content-Type': 'application/json' },
     body: JSON.stringify({ clientId, clientSecret }),
     signal: AbortSignal.timeout(10_000),
   })
   if (!login.ok) {
-    throw new Error(`Infisical login failed: ${login.status} ${await login.text()}`)
+    throw new Error(`Infisical login failed: HTTP ${login.status}`)
   }
   const { accessToken } = (await login.json()) as { accessToken: string }
 
   const query = new URLSearchParams({ projectId, environment: env.VHS_INFISICAL_ENVIRONMENT || 'prod', secretPath: env.VHS_INFISICAL_SECRET_PATH || '/' })
-  const response = await fetch(new URL(`/api/v4/secrets?${query}`, siteUrl), { headers: { Authorization: `Bearer ${accessToken}` }, signal: AbortSignal.timeout(10_000) })
+  const response = await fetch(new URL(`/api/v4/secrets?${query}`, siteUrl), { headers: { Authorization: `Bearer ${accessToken}` }, redirect: 'error', signal: AbortSignal.timeout(10_000) })
   if (!response.ok) {
-    throw new Error(`Infisical secrets request failed: ${response.status} ${await response.text()}`)
+    throw new Error(`Infisical secrets request failed: HTTP ${response.status}`)
   }
   const { secrets, imports = [] } = (await response.json()) as { secrets: InfisicalSecret[]; imports?: { secrets: InfisicalSecret[] }[] }
 

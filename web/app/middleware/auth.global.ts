@@ -4,6 +4,8 @@
  * are sent straight to the browse screen.
  */
 export default defineNuxtRouteMiddleware((to) => {
+    if (!to.matched.length) return
+
     const {loggedIn} = useUserSession()
     const isPublic = to.meta.auth === false
 

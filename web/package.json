@@ -6,17 +6,20 @@
     "scripts": {
         "dev": "bun --preload ./server/preload.ts ./scripts/dev.mjs",
         "dev:local": "bun --preload ./server/preload.ts ./node_modules/.bin/nuxt dev",
+        "dev:admin": "VHS_SERVICE=admin bun --preload ./server/preload.ts ./node_modules/.bin/nuxt dev",
         "build": "nuxt build",
+        "build:admin": "VHS_SERVICE=admin nuxt build",
+        "start:admin": "bun --preload ./server/preload.ts .output-admin/server/index.mjs",
         "preview": "nuxt preview",
         "generate": "nuxt generate",
         "postinstall": "nuxt prepare",
         "typecheck": "nuxt typecheck",
+        "typecheck:admin": "VHS_SERVICE=admin nuxt prepare && vue-tsc -b --noEmit .nuxt-admin/tsconfig.app.json .nuxt-admin/tsconfig.server.json .nuxt-admin/tsconfig.shared.json .nuxt-admin/tsconfig.node.json",
         "lint": "eslint .",
         "test": "bun test tests",
         "db:generate": "nuxt db generate",
         "db:migrate": "nuxt db migrate",
-        "db:migrate:remote": "wrangler d1 migrations apply DB --remote",
-        "deploy": "nuxt build && wrangler d1 migrations apply DB --remote && wrangler deploy"
+        "db:migrate:remote": "wrangler d1 migrations apply DB --config .output/server/wrangler.json --remote"
     },
     "dependencies": {
         "@nuxthub/core": "^0.10.8",
