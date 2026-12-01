@@ -6,7 +6,7 @@ type RawResult = {success?: boolean; results?: {rows?: unknown[][]}}
 
 export function createD1Rest(connection = d1Connection(), request = fetch) {
     const {accountId, databaseId, token} = connection
-    if (!accountId || !databaseId || !token) throw new Error("Configure VHS_CLOUDFLARE_ACCOUNT_ID, VHS_D1_DATABASE_ID and a D1 API token")
+    if (!accountId || !databaseId || !token) throw new Error("Configure VHS_cloudflare_account_id, VHS_d1_database_id and a D1 API token")
     const url = `https://api.cloudflare.com/client/v4/accounts/${encodeURIComponent(accountId)}/d1/database/${encodeURIComponent(databaseId)}/raw`
 
     async function execute(body: Query | {batch: Query[]}, count: number) {

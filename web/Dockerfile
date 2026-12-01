@@ -9,6 +9,7 @@ FROM oven/bun:1.4.0-slim
 WORKDIR /app
 ENV HOST=0.0.0.0 PORT=3003
 COPY --from=build /app/.output/ ./
+COPY --from=build /app/settings.json ./
 USER bun
 EXPOSE 3003
 CMD ["bun", "--preload", "./preload.mjs", "./server/index.mjs"]

@@ -1,6 +1,8 @@
 import tailwindcss from "@tailwindcss/vite"
 import {adminConfig} from "./admin/config"
 import {removeLegacyOverrides} from "./runtime-env"
+import {loadSettings} from "./server/utils/settings"
+import {publishRuntimeSettings, runtimeSettings} from "./server/utils/runtime-settings"
 
 try {
     // Needed below to build vite.server.allowedHosts before Nuxt loads .env itself.
@@ -9,13 +11,15 @@ try {
     // No .env file (or runtime without loadEnvFile): fall back to real env vars only.
 }
 removeLegacyOverrides()
+const development = process.env.NODE_ENV === "development"
+if (development) publishRuntimeSettings(loadSettings(true, true))
 
 /**
  * Hosts allowed to access the dev server (for example via the Cloudflare Tunnel),
- * taken from VHS_PUBLIC_SITE_URL.
+ * taken from VHS_public_site_url.
  */
 const getDevAllowedHosts = (): string[] => {
-    const hosts = ["videos.ramadasraposo.com", URL.parse(process.env.VHS_PUBLIC_SITE_URL || "")?.hostname]
+    const hosts = ["videos.ramadasraposo.com", URL.parse(loadSettings().public.site.url)?.hostname]
     return [...new Set(hosts.filter((host): host is string => !!host && host !== "localhost"))]
 }
 
@@ -70,63 +74,10 @@ const webConfig = defineNuxtConfig({
         }
     },
 
-    $development: {
-        runtimeConfig: {public: {siteUrl: "http://localhost:3003"}}
-    },
-
     nitro: {
         preset: "bun",
         experimental: {tasks: true},
         replace: {"process.env.NITRO_BUN_IDLE_TIMEOUT": JSON.stringify("120")}
-    },
-
-    runtimeConfig: {
-        nitro: {envPrefix: "VHS_"},
-        adminEmails: "",
-        adminServiceToken: "",
-        appleBundleId: "",
-        // Accepted audiences (comma-separated OAuth client IDs) of native Google ID tokens; empty uses oauth.google.clientId.
-        googleAudience: "",
-        // Sealed-cookie session password (>= 32 chars).
-        session: {
-            name: "vhs-session",
-            password: "",
-            maxAge: 60 * 60 * 24 * 30
-        },
-        oauth: {
-            google: {clientId: "", clientSecret: "", redirectURL: ""},
-            apple: {clientId: "", teamId: "", keyId: "", privateKey: "", redirectURL: ""},
-            microsoft: {clientId: "", clientSecret: "", tenant: "common", redirectURL: ""}
-        },
-        // Google Photos Picker import (separate consent from login, uses same Google OAuth client)
-        googlePhotos: {
-            clientId: "",
-            clientSecret: ""
-        },
-        openrouter: {
-            apiKey: "",
-            imageModel: "google/gemini-2.5-flash-image",
-            textModel: "google/gemini-2.5-flash"
-        },
-        // Empty apiKey = billing disabled.
-        creem: {
-            apiKey: "",
-            webhookSecret: "",
-            premiumProductId: "",
-            creditsProductId: "",
-            aiEventName: "ai_creation",
-            storageEventName: "storage_used",
-            creditsAccount: "default",
-            // Minor units charged per AI creation beyond the included ones.
-            aiCreditPrice: 0
-        },
-        public: {
-            appName: "VHS Family",
-            siteUrl: "https://vhsfamily.com",
-            iosTestflightUrl: "",
-            androidApkUrl: "",
-            windowsInstallerUrl: ""
-        }
     },
 
     typescript: {
@@ -135,9 +86,11 @@ const webConfig = defineNuxtConfig({
     }
 })
 
-const config = process.env.VHS_SERVICE === "admin" ? adminConfig : webConfig
+const admin = process.env.VHS_service === "admin"
+const config = admin ? adminConfig : webConfig
 export default defineNuxtConfig({
     ...config,
+    runtimeConfig: runtimeSettings(loadSettings(false, development, admin)),
     modules: [
         ...(config.modules ?? []),
         (_options, nuxt) => {

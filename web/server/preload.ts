@@ -3,7 +3,7 @@
 // marker makes that second run a no-op.
 import {removeLegacyOverrides} from "../runtime-env"
 import {infisicalLoadedKeysEnv, loadInfisicalSecrets} from "./utils/infisical"
-import {loadSettings} from "./utils/settings"
+import {publishRuntimeSettings} from "./utils/runtime-settings"
 
 removeLegacyOverrides()
 
@@ -13,7 +13,9 @@ if (!process.env[infisicalLoadedKeysEnv]) {
   }
   const env = {...process.env}
   const loadedKeys = await loadInfisicalSecrets(env)
-  Object.assign(process.env, loadSettings(env))
+  for (const key of loadedKeys) process.env[key] = env[key]
   delete process.env.VHS_INFISICAL_CLIENT_SECRET
   process.env[infisicalLoadedKeysEnv] = JSON.stringify(loadedKeys)
 }
+
+publishRuntimeSettings()

@@ -1,17 +1,14 @@
 import nodemailer from "nodemailer"
-import {getSettings} from "./settings"
+import {getSettings, loadSettings} from "./settings"
 
-const defaultHost = "smtp.mx.cloudflare.net"
-const defaultUser = "api_token"
+const {smtp: defaults} = loadSettings(false)
 
 export function smtpOptions(config = getSettings()) {
-    const host = config.VHS_SMTP_HOST || defaultHost
-    const user = config.VHS_SMTP_USER || defaultUser
-    const pass = config.VHS_SMTP_PASSWORD || (host === defaultHost && user === defaultUser ? config.CLOUDFLARE_API_TOKEN : undefined)
-    const secure = config.VHS_SMTP_SECURE !== "false"
+    const {host, port, user, secure, password} = config.smtp
+    const pass = password || (host === defaults.host && user === defaults.user ? config.sharedCloudflareToken : undefined)
     return {
         host,
-        port: Number(config.VHS_SMTP_PORT || 465),
+        port,
         secure,
         ...(!secure && {requireTLS: true}),
         auth: pass ? {user, pass} : undefined

@@ -3,6 +3,8 @@
 !bun.lock
 !nuxt.config.ts
 !runtime-env.ts
+!settings.json
+!settings.development.json
 !admin
 !admin/**
 !app

@@ -1,5 +1,5 @@
 // Load secrets from an Infisical project into the environment at process startup.
-import {isSettingsKey} from "./settings"
+import {isSettingsKey, loadSettings} from "./settings"
 
 interface InfisicalSecret {
   secretKey: string
@@ -23,7 +23,8 @@ export async function loadInfisicalSecrets(env: Record<string, string | undefine
   if (!clientSecret || !projectId) {
     throw new Error('VHS_INFISICAL_CLIENT_SECRET and VHS_INFISICAL_PROJECT_ID are required when VHS_INFISICAL_CLIENT_ID is set')
   }
-  const siteUrl = env.VHS_INFISICAL_SITE_URL || 'https://app.infisical.com'
+  const defaults = loadSettings(false).infisical
+  const siteUrl = env.VHS_INFISICAL_SITE_URL || defaults.site.url
 
   const login = await fetch(new URL('/api/v1/auth/universal-auth/login', siteUrl), {
     method: 'POST',
@@ -37,7 +38,7 @@ export async function loadInfisicalSecrets(env: Record<string, string | undefine
   }
   const { accessToken } = (await login.json()) as { accessToken: string }
 
-  const query = new URLSearchParams({ projectId, environment: env.VHS_INFISICAL_ENVIRONMENT || 'prod', secretPath: env.VHS_INFISICAL_SECRET_PATH || '/' })
+  const query = new URLSearchParams({ projectId, environment: env.VHS_INFISICAL_ENVIRONMENT || defaults.environment, secretPath: env.VHS_INFISICAL_SECRET_PATH || defaults.secret.path })
   const response = await fetch(new URL(`/api/v4/secrets?${query}`, siteUrl), { headers: { Authorization: `Bearer ${accessToken}` }, redirect: 'error', signal: AbortSignal.timeout(10_000) })
   if (!response.ok) {
     throw new Error(`Infisical secrets request failed: HTTP ${response.status}`)

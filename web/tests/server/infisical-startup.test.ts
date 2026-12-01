@@ -20,9 +20,9 @@ test("Infisical is loaded once at startup and fills only missing VHS settings", 
                 reads++
                 return Response.json({
                     secrets: Object.entries({
-                        VHS_SESSION_PASSWORD: password,
-                        VHS_OAUTH_GOOGLE_CLIENT_ID: "test-google-client",
-                        VHS_OAUTH_GOOGLE_CLIENT_SECRET: "test-google-secret",
+                        VHS_session_password: password,
+                        VHS_oauth_google_client_id: "test-google-client",
+                        VHS_oauth_google_client_secret: "test-google-secret",
                         NUXT_PUBLIC_SITE_URL: "https://legacy.example",
                         VHS_INFISICAL_CLIENT_SECRET: "test-bootstrap-secret",
                         UNRELATED_SECRET: "do-not-upload"
@@ -34,9 +34,11 @@ test("Infisical is loaded once at startup and fills only missing VHS settings", 
     })
     const source = `
         import {strict as assert} from "node:assert"
-        assert.equal(process.env.VHS_SESSION_PASSWORD, ${JSON.stringify(password)})
-        assert.equal(process.env.VHS_OAUTH_GOOGLE_CLIENT_ID, "environment-wins")
-        assert.equal(process.env.VHS_OAUTH_GOOGLE_CLIENT_SECRET, "test-google-secret")
+        import {getSettings} from "./server/utils/settings"
+        assert.equal(process.env.VHS_session_password, ${JSON.stringify(password)})
+        assert.equal(getSettings().session.password, ${JSON.stringify(password)})
+        assert.equal(process.env.VHS_oauth_google_client_id, "environment-wins")
+        assert.equal(process.env.VHS_oauth_google_client_secret, "test-google-secret")
         for (const key of ["NUXT_PUBLIC_SITE_URL", "NITRO_PUBLIC_SITE_URL", "VHS_INFISICAL_CLIENT_SECRET", "UNRELATED_SECRET"]) {
             assert.equal(process.env[key], undefined)
         }
@@ -48,7 +50,7 @@ test("Infisical is loaded once at startup and fills only missing VHS settings", 
             VHS_INFISICAL_CLIENT_SECRET: "test-bootstrap-secret",
             VHS_INFISICAL_PROJECT_ID: "test-project",
             VHS_INFISICAL_SITE_URL: mock.url.origin,
-            VHS_OAUTH_GOOGLE_CLIENT_ID: "environment-wins",
+            VHS_oauth_google_client_id: "environment-wins",
             NITRO_PUBLIC_SITE_URL: "https://legacy.example",
             NUXT_PUBLIC_SITE_URL: "https://legacy.example",
             PATH: parse(process.execPath).dir

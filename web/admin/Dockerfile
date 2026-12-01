@@ -7,8 +7,9 @@ RUN bun run --bun build:admin && bun build ./server/preload.ts --target bun --ou
 
 FROM oven/bun:1.4.0-slim
 WORKDIR /app
-ENV HOST=0.0.0.0 PORT=3004 VHS_REQUIRE_INFISICAL=1
+ENV HOST=0.0.0.0 PORT=3004 VHS_service=admin VHS_REQUIRE_INFISICAL=1
 COPY --from=build /app/.output-admin/ ./server-build/
+COPY --from=build /app/settings.json ./
 USER bun
 EXPOSE 3004
 CMD ["bun", "--preload", "./server-build/preload.mjs", "./server-build/server/index.mjs"]

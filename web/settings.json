@@ -1,0 +1,44 @@
+{
+    "admin": {
+        "emails": "",
+        "origin": "",
+        "backend": {"origin": "https://vhsfamily.com"},
+        "service": {"token": ""},
+        "defaults": {
+            "session": {
+                "name": "__Host-vhs-admin",
+                "max": {"age": 28800},
+                "cookie": {"path": "/", "http": {"only": true}, "secure": true, "same": {"site": "lax"}}
+            }
+        }
+    },
+    "apple": {"bundle": {"id": ""}},
+    "google": {"audience": "", "photos": {"client": {"id": "", "secret": ""}}},
+    "session": {"name": "vhs-session", "password": "", "max": {"age": 2592000}},
+    "oauth": {
+        "google": {"client": {"id": "", "secret": ""}, "redirect": {"url": ""}},
+        "apple": {"client": {"id": ""}, "team": {"id": ""}, "key": {"id": ""}, "private": {"key": ""}, "redirect": {"url": ""}},
+        "microsoft": {"client": {"id": "", "secret": ""}, "tenant": "common", "redirect": {"url": ""}}
+    },
+    "openrouter": {"api": {"key": ""}, "image": {"model": "google/gemini-2.5-flash-image"}, "text": {"model": "google/gemini-2.5-flash"}},
+    "creem": {
+        "api": {"key": ""},
+        "webhook": {"secret": ""},
+        "premium": {"product": {"id": ""}},
+        "credits": {"product": {"id": ""}, "account": "default"},
+        "ai": {"event": {"name": "ai_creation"}, "credit": {"price": 0}},
+        "storage": {"event": {"name": "storage_used"}}
+    },
+    "public": {
+        "app": {"name": "VHS Family"},
+        "site": {"url": "https://vhsfamily.com"},
+        "ios": {"testflight": {"url": ""}},
+        "android": {"apk": {"url": ""}},
+        "windows": {"installer": {"url": ""}}
+    },
+    "cloudflare": {"account": {"id": ""}, "api": {"token": {"id": ""}}},
+    "d1": {"database": {"id": ""}, "api": {"token": ""}},
+    "r2": {"bucket": "vhsfamily-media", "api": {"token": {"value": "", "id": ""}}},
+    "smtp": {"host": "smtp.mx.cloudflare.net", "port": 465, "secure": true, "user": "api_token", "password": ""},
+    "infisical": {"site": {"url": "https://app.infisical.com"}, "environment": "prod", "secret": {"path": "/"}}
+}

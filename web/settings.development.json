@@ -1,0 +1,8 @@
+{
+    "admin": {
+        "origin": "http://localhost:3004",
+        "backend": {"origin": "http://localhost:3003"},
+        "defaults": {"session": {"name": "vhs-admin", "cookie": {"secure": false}}}
+    },
+    "public": {"site": {"url": "http://localhost:3003"}}
+}

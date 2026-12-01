@@ -21,7 +21,7 @@ The Nuxt project (web app + the API used by every client) lives in `web/`; the n
 ```bash
 cd web
 bun install
-cp .env.example .env        # fill in VHS_SESSION_PASSWORD at minimum
+cp .env.example .env        # fill in VHS_session_password at minimum
 bun run dev
 ```
 
@@ -40,16 +40,16 @@ cloudflared tunnel create <name>
 cloudflared tunnel route dns <name> dev.<your-domain>
 ```
 
-Then copy the credentials file the `create` command wrote to `~/.cloudflared/<TUNNEL-ID>.json` into `.cloudflared/credentials.json` (git-ignored) and set `VHS_PUBLIC_SITE_URL` in `.env` to the tunnel hostname. `bun run dev` generates `.cloudflared/config.yml` automatically and starts both processes; if the site URL is `localhost` or the credentials are missing it runs the dev server alone (`bun run dev:local` always skips the tunnel).
+Then copy the credentials file the `create` command wrote to `~/.cloudflared/<TUNNEL-ID>.json` into `.cloudflared/credentials.json` (git-ignored) and set `VHS_public_site_url` in `.env` to the tunnel hostname. `bun run dev` generates `.cloudflared/config.yml` automatically and starts both processes; if the site URL is `localhost` or the credentials are missing it runs the dev server alone (`bun run dev:local` always skips the tunnel).
 
 ## Configuring providers
 
-Settings use SetMeUp and the `VHS_` prefix, except for the shared `CLOUDFLARE_API_TOKEN`. See [`web/.env.example`](web/.env.example) for settings and redirect URIs. The web sign-in screen only shows configured providers, in Google, Apple, Microsoft order.
+SetMeUp loads production defaults from `web/settings.json` and dev-only overrides from `web/settings.development.json`. SetMeUp reads nested settings from `VHS_` environment variables (for example, `VHS_creem_api_key` sets `creem.api.key`). `CLOUDFLARE_API_TOKEN` remains unprefixed. See [`web/.env.example`](web/.env.example) for settings and redirect URIs. The web sign-in screen only shows configured providers, in Google, Apple, Microsoft order.
 
-- **Google / Microsoft login** – `VHS_OAUTH_<PROVIDER>_CLIENT_ID` / `_CLIENT_SECRET`.
-- **Native Sign in with Google** – `POST /api/auth/google` accepts `{ idToken }` from Android Credential Manager and returns the same bearer-token response. The token is verified against Google's public keys; its audience must be one of `VHS_GOOGLE_AUDIENCE` (comma-separated Web client IDs, default `VHS_OAUTH_GOOGLE_CLIENT_ID`). It links to the same `google` account as the web login.
-- **Google Photos import** – enable the _Google Photos Picker API_ in the same Google Cloud project; optionally set separate `VHS_GOOGLE_PHOTOS_*` credentials.
-- **AI covers** – `VHS_OPENROUTER_API_KEY`, plus optional `VHS_OPENROUTER_IMAGE_MODEL` / `VHS_OPENROUTER_TEXT_MODEL`.
+- **Google / Microsoft login** – `VHS_oauth_<PROVIDER>_CLIENT_ID` / `_CLIENT_SECRET`.
+- **Native Sign in with Google** – `POST /api/auth/google` accepts `{ idToken }` from Android Credential Manager and returns the same bearer-token response. The token is verified against Google's public keys; its audience must be one of `VHS_google_audience` (comma-separated Web client IDs, default `VHS_oauth_google_client_id`). It links to the same `google` account as the web login.
+- **Google Photos import** – enable the _Google Photos Picker API_ in the same Google Cloud project; optionally set separate `VHS_google_photos_*` credentials.
+- **AI covers** – `VHS_openrouter_api_key`, plus optional `VHS_openrouter_image_model` / `VHS_openrouter_text_model`.
 
 ### Sign in with Apple
 
@@ -57,18 +57,18 @@ In Apple Developer, enable **Sign in with Apple** on the primary App ID. For web
 
 | Server environment variable | Value |
 | --- | --- |
-| `VHS_OAUTH_APPLE_CLIENT_ID` | The Services ID, not the iOS bundle identifier. |
-| `VHS_OAUTH_APPLE_TEAM_ID` | The Apple Developer Team ID. |
-| `VHS_OAUTH_APPLE_KEY_ID` | The ID of the Sign in with Apple key. |
-| `VHS_OAUTH_APPLE_PRIVATE_KEY` | The complete `.p8` PEM, including its header and footer. Use literal `\n` for line breaks in a single-line secret. Never commit it or include it in an app build. |
-| `VHS_OAUTH_APPLE_REDIRECT_URL` | The exact registered HTTPS return URL ending in `/auth/apple`. Apple POSTs to this URL; keep it reachable without authentication. |
-| `VHS_APPLE_BUNDLE_ID` | The iOS app's bundle identifier, normally `com.vhsfamily.app`. Required for native Sign in with Apple only. |
+| `VHS_oauth_apple_client_id` | The Services ID, not the iOS bundle identifier. |
+| `VHS_oauth_apple_team_id` | The Apple Developer Team ID. |
+| `VHS_oauth_apple_key_id` | The ID of the Sign in with Apple key. |
+| `VHS_oauth_apple_private_key` | The complete `.p8` PEM, including its header and footer. Use literal `\n` for line breaks in a single-line secret. Never commit it or include it in an app build. |
+| `VHS_oauth_apple_redirect_url` | The exact registered HTTPS return URL ending in `/auth/apple`. Apple POSTs to this URL; keep it reachable without authentication. |
+| `VHS_apple_bundle_id` | The iOS app's bundle identifier, normally `com.vhsfamily.app`. Required for native Sign in with Apple only. |
 
-Set the shared web session secret `VHS_SESSION_PASSWORD` (at least 32 characters) and point `VHS_PUBLIC_SITE_URL` at the HTTPS site. All five `VHS_OAUTH_APPLE_*` values are required for the browser option. Native iOS sign-in needs only `VHS_APPLE_BUNDLE_ID` and the Sign in with Apple capability on the signed app; the server verifies the identity token and its bundle ID audience at `POST /api/auth/apple`. See [iOS setup](ios/README.md) for signing the app.
+Set the shared web session secret `VHS_session_password` (at least 32 characters) and point `VHS_public_site_url` at the HTTPS site. All five `VHS_oauth_apple_*` values are required for the browser option. Native iOS sign-in needs only `VHS_apple_bundle_id` and the Sign in with Apple capability on the signed app; the server verifies the identity token and its bundle ID audience at `POST /api/auth/apple`. See [iOS setup](ios/README.md) for signing the app.
 
 ### Secrets from Infisical
 
-Create a machine identity with Universal Auth and read access to the project environment, then inject the `VHS_INFISICAL_*` bootstrap settings into the container or local `.env`. Store settings under exactly the same names as in the environment, including the `VHS_` prefix (for example, `VHS_SESSION_PASSWORD`) and the unprefixed `CLOUDFLARE_API_TOKEN`. Nonempty environment values win over Infisical; secrets in the selected folder win over imported ones.
+Create a machine identity with Universal Auth and read access to the project environment, then inject the `VHS_INFISICAL_*` bootstrap settings into the container or local `.env`. Store settings under exactly the same names as in the environment, including the `VHS_` prefix (for example, `VHS_session_password`) and the unprefixed `CLOUDFLARE_API_TOKEN`. Nonempty environment values win over Infisical; secrets in the selected folder win over imported ones.
 
 | Variable                      | Purpose                                                                                         | Default                                        |
 | ----------------------------- | ----------------------------------------------------------------------------------------------- | ---------------------------------------------- |
@@ -83,26 +83,26 @@ Create a machine identity with Universal Auth and read access to the project env
 
 ### Renaming settings at deployment
 
-For both services, replace `NUXT_` with `VHS_` for the following suffixes in the environment and Infisical. There are no compatibility aliases; startup discards old `NUXT_` and `NITRO_` overrides. Keep the existing session password **value** to keep cookies and native bearer tokens valid.
+For both services, replace `NUXT_` with `VHS_` and lowercase the suffix for each key below in the environment and Infisical. There are no compatibility aliases; old uppercase `VHS_` app settings are not read. Startup discards old `NUXT_` and `NITRO_` overrides. Keep the existing session password **value** to keep cookies and native bearer tokens valid.
 
 | Prefix change | Suffixes (expand braces for individual keys) |
 | --- | --- |
-| `NUXT_` → `VHS_` | `ADMIN_{EMAILS,SERVICE_TOKEN,ORIGIN,BACKEND_ORIGIN}`, `APPLE_BUNDLE_ID`, `GOOGLE_AUDIENCE` |
-| `NUXT_` → `VHS_` | `SESSION_{NAME,PASSWORD,MAX_AGE,COOKIE_PATH,COOKIE_HTTP_ONLY,COOKIE_SECURE,COOKIE_SAME_SITE}` |
-| `NUXT_` → `VHS_` | `OAUTH_GOOGLE_{CLIENT_ID,CLIENT_SECRET,REDIRECT_URL}`, `OAUTH_APPLE_{CLIENT_ID,TEAM_ID,KEY_ID,PRIVATE_KEY,REDIRECT_URL}`, `OAUTH_MICROSOFT_{CLIENT_ID,CLIENT_SECRET,TENANT,REDIRECT_URL}` |
-| `NUXT_` → `VHS_` | `GOOGLE_PHOTOS_{CLIENT_ID,CLIENT_SECRET}`, `OPENROUTER_{API_KEY,IMAGE_MODEL,TEXT_MODEL}` |
-| `NUXT_` → `VHS_` | `CREEM_{API_KEY,WEBHOOK_SECRET,PREMIUM_PRODUCT_ID,CREDITS_PRODUCT_ID,AI_EVENT_NAME,STORAGE_EVENT_NAME,CREDITS_ACCOUNT,AI_CREDIT_PRICE}` |
-| `NUXT_` → `VHS_` | `PUBLIC_{APP_NAME,SITE_URL,IOS_TESTFLIGHT_URL,ANDROID_APK_URL,WINDOWS_INSTALLER_URL}` |
+| `NUXT_<SUFFIX>` → `VHS_<lowercase suffix>` | `ADMIN_{EMAILS,SERVICE_TOKEN,ORIGIN,BACKEND_ORIGIN}`, `APPLE_BUNDLE_ID`, `GOOGLE_AUDIENCE` |
+| `NUXT_<SUFFIX>` → `VHS_<lowercase suffix>` | `SESSION_{NAME,PASSWORD,MAX_AGE,COOKIE_PATH,COOKIE_HTTP_ONLY,COOKIE_SECURE,COOKIE_SAME_SITE}` |
+| `NUXT_<SUFFIX>` → `VHS_<lowercase suffix>` | `OAUTH_GOOGLE_{CLIENT_ID,CLIENT_SECRET,REDIRECT_URL}`, `OAUTH_APPLE_{CLIENT_ID,TEAM_ID,KEY_ID,PRIVATE_KEY,REDIRECT_URL}`, `OAUTH_MICROSOFT_{CLIENT_ID,CLIENT_SECRET,TENANT,REDIRECT_URL}` |
+| `NUXT_<SUFFIX>` → `VHS_<lowercase suffix>` | `GOOGLE_PHOTOS_{CLIENT_ID,CLIENT_SECRET}`, `OPENROUTER_{API_KEY,IMAGE_MODEL,TEXT_MODEL}` |
+| `NUXT_<SUFFIX>` → `VHS_<lowercase suffix>` | `CREEM_{API_KEY,WEBHOOK_SECRET,PREMIUM_PRODUCT_ID,CREDITS_PRODUCT_ID,AI_EVENT_NAME,STORAGE_EVENT_NAME,CREDITS_ACCOUNT,AI_CREDIT_PRICE}` |
+| `NUXT_<SUFFIX>` → `VHS_<lowercase suffix>` | `PUBLIC_{APP_NAME,SITE_URL,IOS_TESTFLIGHT_URL,ANDROID_APK_URL,WINDOWS_INSTALLER_URL}` |
 
-Rename `CLOUDFLARE_ACCOUNT_ID` → `VHS_CLOUDFLARE_ACCOUNT_ID`, `CLOUDFLARE_D1_DATABASE_ID` → `VHS_D1_DATABASE_ID`, and `CLOUDFLARE_R2_BUCKET` → `VHS_R2_BUCKET`. The `VHS_INFISICAL_*` keys and `CLOUDFLARE_API_TOKEN` do not change. Move any download URL values from GitHub Actions variables to the runtime environment/Infisical.
+Rename `CLOUDFLARE_ACCOUNT_ID` → `VHS_cloudflare_account_id`, `CLOUDFLARE_D1_DATABASE_ID` → `VHS_d1_database_id`, and `CLOUDFLARE_R2_BUCKET` → `VHS_r2_bucket`. The `VHS_INFISICAL_*` keys and `CLOUDFLARE_API_TOKEN` do not change. Move any download URL values from GitHub Actions variables to the runtime environment/Infisical.
 
 ### Outbound email
 
-The transport defaults to Cloudflare SMTP (`smtp.mx.cloudflare.net:465`, implicit TLS, user `api_token`). Set `VHS_SMTP_PASSWORD` or use `CLOUDFLARE_API_TOKEN` with **Email Sending: Edit**. Configure a sender domain in Cloudflare; free-plan recipients must be verified. A custom `VHS_SMTP_HOST` or `VHS_SMTP_USER` never receives the shared token. Use `VHS_SMTP_PORT` and `VHS_SMTP_SECURE` to configure the relay; when implicit TLS is disabled the transport requires STARTTLS. No invite emails are sent automatically.
+The transport defaults to Cloudflare SMTP (`smtp.mx.cloudflare.net:465`, implicit TLS, user `api_token`). Set `VHS_smtp_password` or use `CLOUDFLARE_API_TOKEN` with **Email Sending: Edit**. Configure a sender domain in Cloudflare; free-plan recipients must be verified. A custom `VHS_smtp_host` or `VHS_smtp_user` never receives the shared token. Use `VHS_smtp_port` and `VHS_smtp_secure` to configure the relay; when implicit TLS is disabled the transport requires STARTTLS. No invite emails are sent automatically.
 
 ## Deploying the Bun container
 
-Set `VHS_CLOUDFLARE_ACCOUNT_ID` and `VHS_D1_DATABASE_ID` for the existing database, and `VHS_R2_BUCKET` for the existing private media bucket (default: `vhsfamily-media`). D1 REST uses `VHS_D1_API_TOKEN` or falls back to `CLOUDFLARE_API_TOKEN` with **D1: Edit**. R2 uses `VHS_R2_API_TOKEN` and `VHS_R2_API_TOKEN_ID`, or falls back to `CLOUDFLARE_API_TOKEN` and `VHS_CLOUDFLARE_API_TOKEN_ID`. The token must have R2 object read/write access to the bucket; its ID is the S3 access key and SHA-256 of the token value is the S3 secret key. Prefer separately scoped tokens.
+Set `VHS_cloudflare_account_id` and `VHS_d1_database_id` for the existing database, and `VHS_r2_bucket` for the existing private media bucket (default: `vhsfamily-media`). D1 REST uses `VHS_d1_api_token` or falls back to `CLOUDFLARE_API_TOKEN` with **D1: Edit**. R2 uses `VHS_r2_api_token_value` and `VHS_r2_api_token_id`, or falls back to `CLOUDFLARE_API_TOKEN` and `VHS_cloudflare_api_token_id`. The token must have R2 object read/write access to the bucket; its ID is the S3 access key and SHA-256 of the token value is the S3 secret key. Prefer separately scoped tokens.
 
 ### Release from Git tags
 
@@ -113,9 +113,9 @@ make deploy
 # sets the date-based version in web/package.json, commits "Release vX", tags vX and pushes both
 ```
 
-The workflow checks both apps, builds the image, runs `bun run db:migrate:remote` as a separate step, and pushes `ghcr.io/ramadasnet/vhsfamily:v<tag>`. Set `VHS_CLOUDFLARE_ACCOUNT_ID`, `VHS_D1_DATABASE_ID` and either `VHS_D1_API_TOKEN` or `CLOUDFLARE_API_TOKEN` in [GitHub Actions secrets](https://github.com/ramadasnet/vhsfamily/settings/secrets/actions) for migrations. This command can also be run independently from `web/` with those settings. The image contains no application secrets; CI does not update a running container or move the domain.
+The workflow checks both apps, builds the image, runs `bun run db:migrate:remote` as a separate step, and pushes `ghcr.io/ramadasnet/vhsfamily:v<tag>`. Set `VHS_CLOUDFLARE_ACCOUNT_ID`, `VHS_D1_DATABASE_ID` and either `VHS_D1_API_TOKEN` or `CLOUDFLARE_API_TOKEN` in [GitHub Actions secrets](https://github.com/ramadasnet/vhsfamily/settings/secrets/actions). The workflow exposes these under the corresponding lowercase-suffix runtime names. To run migrations independently from `web/`, use `VHS_cloudflare_account_id`, `VHS_d1_database_id` and either `VHS_d1_api_token` or `CLOUDFLARE_API_TOKEN`. The image contains no application secrets; CI does not update a running container or move the domain.
 
-Run the versioned image behind an HTTPS reverse proxy. Pass the environment or Infisical bootstrap settings, a `VHS_SESSION_PASSWORD` of at least 32 characters, and at least one complete web OAuth provider. `VHS_PUBLIC_SITE_URL` defaults to `https://vhsfamily.com`. For a local image build, use `docker build -t vhsfamily .` from `web/`.
+Run the versioned image behind an HTTPS reverse proxy. Pass the environment or Infisical bootstrap settings, a `VHS_session_password` of at least 32 characters, and at least one complete web OAuth provider. `VHS_public_site_url` defaults to `https://vhsfamily.com`. For a local image build, use `docker build -t vhsfamily .` from `web/`.
 
 ```bash
 docker run -d --name vhsfamily --restart unless-stopped \
@@ -127,8 +127,8 @@ Stage the container against the existing resources first. Verify sign-in, media 
 ## Deploying the admin service to a VPS
 
 1. Choose a dedicated HTTPS hostname (for example, `admin.vhsfamily.com`). Point it at the VPS and terminate TLS at a reverse proxy. The public container does not serve the admin site or `/api/admin/*`.
-2. Create a separate Google Web OAuth client with the exact callback `https://<admin-host>/auth/google`. Every admin must have signed into VHS Family with Google, and the verified Google email must match the app account and the backend's comma-separated `VHS_ADMIN_EMAILS`.
-3. In the backend's Infisical folder, set `VHS_ADMIN_EMAILS` and `VHS_ADMIN_SERVICE_TOKEN` (use a random token, e.g. `openssl rand -hex 32`). In a **separate admin Infisical folder**, set the same `VHS_ADMIN_SERVICE_TOKEN`, a **different** `VHS_SESSION_PASSWORD`, and the admin client's `VHS_OAUTH_GOOGLE_CLIENT_ID` and `VHS_OAUTH_GOOGLE_CLIENT_SECRET`. Give the VPS its own Universal Auth identity with access only to the admin folder. The admin does not need D1/R2 credentials.
+2. Create a separate Google Web OAuth client with the exact callback `https://<admin-host>/auth/google`. Every admin must have signed into VHS Family with Google, and the verified Google email must match the app account and the backend's comma-separated `VHS_admin_emails`.
+3. In the backend's Infisical folder, set `VHS_admin_emails` and `VHS_admin_service_token` (use a random token, e.g. `openssl rand -hex 32`). In a **separate admin Infisical folder**, set the same `VHS_admin_service_token`, a **different** `VHS_session_password`, and the admin client's `VHS_oauth_google_client_id` and `VHS_oauth_google_client_secret`. Give the VPS its own Universal Auth identity with access only to the admin folder. The admin does not need D1/R2 credentials.
 4. Release the backend, then build and run the admin image from the same checkout. From `web/`:
 
    ```bash
@@ -137,7 +137,7 @@ Stage the container against the existing resources first. Verify sign-in, media 
      --env-file /secure/path/vhsfamily-admin.env -p 127.0.0.1:3004:3004 vhsfamily-admin
    ```
 
-   The VPS env file holds the three `VHS_INFISICAL_*` bootstrap credentials, the admin `VHS_INFISICAL_SECRET_PATH`, and `VHS_ADMIN_ORIGIN=https://<admin-host>` (no trailing slash). `VHS_ADMIN_BACKEND_ORIGIN` defaults to `https://vhsfamily.com`. Proxy the admin hostname to the loopback port; do not expose it directly. Restart the container to pick up Infisical changes; rotate the shared token on both services together.
+   The VPS env file holds the three `VHS_INFISICAL_*` bootstrap credentials, the admin `VHS_INFISICAL_SECRET_PATH`, and `VHS_admin_origin=https://<admin-host>` (no trailing slash). `VHS_admin_backend_origin` defaults to `https://vhsfamily.com`. Proxy the admin hostname to the loopback port; do not expose it directly. Restart the container to pick up Infisical changes; rotate the shared token on both services together.
 5. Verify the public site returns 404 for `/admin`; then sign into the admin hostname with an allowlisted account and check the dashboard. Verify a non-allowlisted Google account gets denied.
 
 For local admin development, run `bun run dev:local` on port 3003 and `bun run dev:admin` on port 3004. Use a development Google client with `http://localhost:3004/auth/google`, a local admin allowlist, and the same local service token in both processes.
@@ -148,9 +148,9 @@ The public `/downloads` page shows each link only once it's configured with an H
 
 | Variable                            | Release URL                                                        |
 | ----------------------------------- | ------------------------------------------------------------------ |
-| `VHS_PUBLIC_IOS_TESTFLIGHT_URL`      | Public `https://testflight.apple.com/join/…` invite for the beta.    |
-| `VHS_PUBLIC_ANDROID_APK_URL`        | Cloudflare R2 URL for the signed Android release APK.                |
-| `VHS_PUBLIC_WINDOWS_INSTALLER_URL`  | Cloudflare R2 URL for the Windows Ripper installer (`.exe` or `.msi`). |
+| `VHS_public_ios_testflight_url`      | Public `https://testflight.apple.com/join/…` invite for the beta.    |
+| `VHS_public_android_apk_url`        | Cloudflare R2 URL for the signed Android release APK.                |
+| `VHS_public_windows_installer_url`  | Cloudflare R2 URL for the Windows Ripper installer (`.exe` or `.msi`). |
 
 1. For iOS, add the build to an external testing group in [App Store Connect](https://appstoreconnect.apple.com/), then enable its public TestFlight invite after approval.
 2. For Android and Windows, create a **separate** R2 bucket (e.g. `vhsfamily-downloads`) and [connect a public custom domain](https://developers.cloudflare.com/r2/buckets/public-buckets/#connect-a-bucket-to-a-custom-domain), such as `downloads.vhsfamily.com`. Keep the family media bucket private; don't enable its public access. Leave the `r2.dev` development URL disabled on the downloads bucket.
@@ -197,11 +197,11 @@ Billing is handled by Creem (https://creem.io), no SDK: `server/utils/creem.ts` 
 - **Premium product** – recurring subscription with two prepaid usage prices (`target_account: shared`):
   - _Storage meter_: event `storage_used`, aggregation `average` over property `gb`, unit GB, `free_allowance` 100. The in-process scheduler starts the `billing:storage` task at or after 02:00 UTC, using a unique D1 claim per date across replicas. If the task throws, the scheduler releases the claim and retries on the next tick. Creem deduplicates the per-family daily event IDs. The scheduler does not replay previous days or recover a claim if the container stops mid-run.
   - _AI meter_: event `ai_creation`, aggregation `count`, `free_allowance` 2 (the included creations per UTC month).
-- **AI credits product** – one-time top-up with a `customerCredits` feature crediting the `default` bucket (`VHS_CREEM_CREDITS_ACCOUNT`). Free families spend these credits on extra AI creations; Premium metered usage is settled from the same prepaid wallet.
-- `VHS_CREEM_AI_CREDIT_PRICE` must equal the AI usage price's `unit_price` (minor units per creation) so the app can soft-block when the wallet can't cover an extra creation.
+- **AI credits product** – one-time top-up with a `customerCredits` feature crediting the `default` bucket (`VHS_creem_credits_account`). Free families spend these credits on extra AI creations; Premium metered usage is settled from the same prepaid wallet.
+- `VHS_creem_ai_credit_price` must equal the AI usage price's `unit_price` (minor units per creation) so the app can soft-block when the wallet can't cover an extra creation.
 - Webhook: `<site>/api/webhooks/creem`, events `checkout.completed` + all `subscription.*`.
 
-All variables are `VHS_CREEM_*` – see `.env.example`. Without `VHS_CREEM_API_KEY` billing is disabled: upgrades return 501 and usage reporting is skipped.
+All variables are `VHS_creem_*` – see `.env.example`. Without `VHS_creem_api_key` billing is disabled: upgrades return 501 and usage reporting is skipped.
 
 ## Roadmap hooks
 
