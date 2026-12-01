@@ -1,7 +1,7 @@
 import {describe, expect, test} from "bun:test"
 import {adminServiceAuthorized, isAdminEmail} from "../../server/utils/admin"
 import {adminBackendPath} from "../../admin/server/utils/backend"
-import {sanitizeLoginRedirect} from "../../server/utils/login-redirect"
+import {sanitizeAdminRedirect, sanitizeLoginRedirect} from "../../shared/utils/login-redirect"
 
 describe("admin service boundary", () => {
     const token = "1234567890".repeat(4)
@@ -48,4 +48,13 @@ describe("sanitizeLoginRedirect", () => {
             expect(sanitizeLoginRedirect(path)).toBeNull()
         }
     })
+})
+
+test("admin login preserves bookmarked routes without redirecting outside the admin area", () => {
+    const bookmark = "/admin/users/user-1?page=2#details"
+    expect(sanitizeAdminRedirect(bookmark)).toBe(bookmark)
+    expect(sanitizeAdminRedirect("/admin")).toBe("/admin")
+    for (const path of ["/browse", "/admin-other", "/admin/../login", "/admin/%2e%2e/login", "//other.example/admin", "/\\other.example/admin"]) {
+        expect(sanitizeAdminRedirect(path)).toBeNull()
+    }
 })
