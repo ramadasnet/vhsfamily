@@ -74,7 +74,11 @@ const webConfig = defineNuxtConfig({
         runtimeConfig: {public: {siteUrl: "http://localhost:3003"}}
     },
 
-    nitro: {preset: "bun", experimental: {tasks: true}},
+    nitro: {
+        preset: "bun",
+        experimental: {tasks: true},
+        replace: {"process.env.NITRO_BUN_IDLE_TIMEOUT": JSON.stringify("120")}
+    },
 
     runtimeConfig: {
         nitro: {envPrefix: "VHS_"},
