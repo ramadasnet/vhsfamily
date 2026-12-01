@@ -18,7 +18,8 @@ try {
                     binding: "DB",
                     database_name: "vhsfamily-db",
                     database_id: databaseId,
-                    migrations_dir: "migrations"
+                    migrations_dir: "migrations",
+                    migrations_table: "_hub_migrations"
                 }
             ]
         })
