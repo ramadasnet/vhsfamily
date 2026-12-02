@@ -12,15 +12,23 @@ type InfisicalSettings = {VHS?: Record<string, unknown>; CLOUDFLARE?: {API?: {TO
 export async function loadStartupSecrets() {
     // The bundled preload and the Nuxt dev child share this snapshot without another Infisical request.
     if (process.env.__VHS_INFISICAL_SETTINGS !== undefined) return
-    if (process.env.VHS_REQUIRE_INFISICAL === "1" && !process.env.SMU_INFISICAL_CLIENT_ID) {
-        throw new Error("SMU_INFISICAL_CLIENT_ID is required")
+    const {required, ...options} = loadSettings().infisical
+    if (!options.clientId) {
+        if (required) throw new Error("VHS_infisical_clientId is required")
+        process.env.__VHS_INFISICAL_SETTINGS = "{}"
+        return
+    }
+    // Pass every connection option so SetMeUp cannot fall back to its own environment variables.
+    for (const [key, value] of Object.entries(options)) {
+        if (typeof value !== "string" || !value) throw new Error(`VHS_infisical_${key} must be a nonempty string`)
     }
     const loaded: InfisicalSettings | null = await setmeup
         .newInstance()
-        .loadFromInfisical()
+        .loadFromInfisical(options)
         .catch(() => {
-            throw new Error("Could not load settings from Infisical; check the SMU_INFISICAL_* configuration and machine identity access")
+            throw new Error("Could not load settings from Infisical; check the VHS_infisical_* configuration and machine identity access")
         })
+    if (loaded?.VHS) delete loaded.VHS.infisical
     const token = loaded?.CLOUDFLARE?.API?.TOKEN
     process.env.__VHS_INFISICAL_SETTINGS = JSON.stringify({VHS: loaded?.VHS, CLOUDFLARE: {API: {TOKEN: token}}})
 }

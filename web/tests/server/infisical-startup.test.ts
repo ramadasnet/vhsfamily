@@ -11,11 +11,12 @@ test("SetMeUp loads Infisical once at startup and fills only missing or empty VH
             const url = new URL(request.url)
             if (url.pathname === "/api/v1/auth/universal-auth/login") {
                 const credentials = await request.json()
-                if (credentials.clientSecret === "test-bootstrap-secret") return Response.json({accessToken: "test-access-token"})
+                if (credentials.clientId === "test-client" && credentials.clientSecret === "test-bootstrap-secret")
+                    return Response.json({accessToken: "test-access-token"})
             }
             if (
                 url.pathname === "/api/v4/secrets" &&
-                url.searchParams.get("environment") === "prod" &&
+                url.searchParams.get("environment") === "test" &&
                 url.searchParams.get("projectId") === "test-project" &&
                 url.searchParams.get("secretPath") === "/vhs" &&
                 url.searchParams.get("includeImports") === "true" &&
@@ -30,6 +31,7 @@ test("SetMeUp loads Infisical once at startup and fills only missing or empty VH
                         VHS_oauth_google_client_secret: "test-google-secret",
                         NUXT_PUBLIC_SITE_URL: "https://legacy.example",
                         CLOUDFLARE_API_TOKEN: "test-cloudflare-token",
+                        VHS_infisical_clientSecret: "not-a-bootstrap-setting",
                         UNRELATED_SECRET: "do-not-upload"
                     }).map(([secretKey, secretValue]) => ({secretKey, secretValue}))
                 })
@@ -47,9 +49,10 @@ test("SetMeUp loads Infisical once at startup and fills only missing or empty VH
         assert.equal(settings.oauth.google.client.secret, "test-google-secret")
         assert.equal(settings.sharedCloudflareToken, "test-cloudflare-token")
         assert.equal(settings.public.site.url, "https://vhsfamily.com")
+        assert.equal(settings.infisical.clientSecret, "")
         assert.equal(process.env.VHS_oauth_google_client_id, "environment-wins")
         assert.equal(process.env.VHS_oauth_google_client_secret, "")
-        for (const key of ["NUXT_PUBLIC_SITE_URL", "NITRO_PUBLIC_SITE_URL", "SMU_INFISICAL_CLIENT_SECRET", "UNRELATED_SECRET"]) {
+        for (const key of ["NUXT_PUBLIC_SITE_URL", "NITRO_PUBLIC_SITE_URL", "VHS_infisical_clientSecret", "UNRELATED_SECRET"]) {
             assert.equal(process.env[key], undefined)
         }
         const child = 'import {getSettings} from "./server/utils/settings"; if (getSettings().oauth.google.client.secret !== "test-google-secret") process.exit(1)'
@@ -57,11 +60,12 @@ test("SetMeUp loads Infisical once at startup and fills only missing or empty VH
     `
     const startup = Bun.spawn([process.execPath, "--no-env-file", "--preload", "./server/preload.ts", "-e", source], {
         env: {
-            SMU_INFISICAL_CLIENT_ID: "test-client",
-            SMU_INFISICAL_CLIENT_SECRET: "test-bootstrap-secret",
-            SMU_INFISICAL_PROJECT_ID: "test-project",
-            SMU_INFISICAL_SECRET_PATH: "/vhs",
-            SMU_INFISICAL_SITE_URL: mock.url.origin,
+            VHS_infisical_clientId: "test-client",
+            VHS_infisical_clientSecret: "test-bootstrap-secret",
+            VHS_infisical_projectId: "test-project",
+            VHS_infisical_environment: "test",
+            VHS_infisical_secretPath: "/vhs",
+            VHS_infisical_siteUrl: mock.url.origin,
             VHS_oauth_google_client_id: "environment-wins",
             VHS_oauth_google_client_secret: "",
             NITRO_PUBLIC_SITE_URL: "https://legacy.example",
@@ -78,5 +82,29 @@ test("SetMeUp loads Infisical once at startup and fills only missing or empty VH
         expect(reads).toBe(1)
     } finally {
         mock.stop(true)
+    }
+})
+
+test("Infisical bootstrap ignores SetMeUp's default connection environment variables", async () => {
+    const env = {
+        SMU_INFISICAL_CLIENT_ID: "ignored",
+        SMU_INFISICAL_CLIENT_SECRET: "ignored",
+        SMU_INFISICAL_PROJECT_ID: "ignored",
+        SMU_INFISICAL_SITE_URL: "invalid-url",
+        PATH: parse(process.execPath).dir
+    }
+    for (const [overrides, message] of [
+        [{}, ""],
+        [{VHS_infisical_required: "true"}, "VHS_infisical_clientId is required"],
+        [{VHS_infisical_clientId: "test-client"}, "VHS_infisical_clientSecret must be a nonempty string"]
+    ] as const) {
+        const startup = Bun.spawn([process.execPath, "--no-env-file", "--preload", "./server/preload.ts", "-e", "void 0"], {
+            env: {...env, ...overrides},
+            stderr: "pipe"
+        })
+        const error = await new Response(startup.stderr).text()
+        if (message) expect(error).toContain(message)
+        else expect(error).toBe("")
+        expect(await startup.exited).toBe(message ? 1 : 0)
     }
 })

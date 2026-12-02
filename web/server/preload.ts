@@ -4,5 +4,5 @@ import {loadStartupSecrets} from "./utils/settings"
 
 removeLegacyOverrides()
 await loadStartupSecrets()
-delete process.env.SMU_INFISICAL_CLIENT_SECRET
+delete process.env.VHS_infisical_clientSecret
 publishRuntimeSettings()
