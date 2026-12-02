@@ -1,6 +1,6 @@
 # VHS Family
 
-Netflix-style streaming for your own family videos. Nuxt 4 on Cloudflare Workers, videos in R2, metadata in D1.
+Netflix-style streaming for your own family videos. Nuxt 4 in a Bun container, videos in Cloudflare R2, metadata in Cloudflare D1.
 
 The Nuxt project (web app + the API used by every client) lives in `web/`; the native clients live in `ios/`, `android/` and `ripper/`. Unless stated otherwise, the commands and paths in this README are relative to `web/`. The root `Makefile` wraps the common commands (`make dev`, `make test`, `make deploy`, …) and can be run from the repository root.
 
@@ -8,8 +8,8 @@ The Nuxt project (web app + the API used by every client) lives in `web/`; the n
 
 | Concern           | Choice                                                                     |
 | ----------------- | -------------------------------------------------------------------------- |
-| Runtime / tooling | Bun, TypeScript, Nuxt 4 (Nitro `cloudflare_module` preset)                 |
-| Database          | Cloudflare D1 (SQLite) via `@nuxthub/core` + Drizzle ORM                   |
+| Runtime / tooling | Bun, TypeScript, Nuxt 4 (Nitro `bun` preset), SetMeUp                        |
+| Database          | Cloudflare D1 (SQLite) via its REST API and Drizzle ORM                    |
 | Video storage     | Cloudflare R2 (multipart uploads, HTTP range streaming)                    |
 | Auth              | `nuxt-auth-utils` – Google, Microsoft, Apple                               |
 | Imports           | Google Photos Picker API (provider abstraction in `server/utils/imports/`) |
@@ -21,7 +21,7 @@ The Nuxt project (web app + the API used by every client) lives in `web/`; the n
 ```bash
 cd web
 bun install
-cp .env.example .env        # fill in NUXT_SESSION_PASSWORD at minimum
+cp .env.example .env        # fill in VHS_session_password at minimum
 bun run dev
 ```
 
@@ -40,16 +40,16 @@ cloudflared tunnel create <name>
 cloudflared tunnel route dns <name> dev.<your-domain>
 ```
 
-Then copy the credentials file the `create` command wrote to `~/.cloudflared/<TUNNEL-ID>.json` into `.cloudflared/credentials.json` (git-ignored) and set `NUXT_PUBLIC_SITE_URL` in `.env` to the tunnel hostname. `bun run dev` generates `.cloudflared/config.yml` automatically and starts both processes; if the site URL is `localhost` or the credentials are missing it runs the dev server alone (`bun run dev:local` always skips the tunnel).
+Then copy the credentials file the `create` command wrote to `~/.cloudflared/<TUNNEL-ID>.json` into `.cloudflared/credentials.json` (git-ignored) and set `VHS_public_site_url` in `.env` to the tunnel hostname. `bun run dev` generates `.cloudflared/config.yml` automatically and starts both processes; if the site URL is `localhost` or the credentials are missing it runs the dev server alone (`bun run dev:local` always skips the tunnel).
 
 ## Configuring providers
 
-Everything is read from environment variables. See [`web/.env.example`](web/.env.example) for the settings and redirect URIs. The web sign-in screen only shows configured providers, in Google, Apple, Microsoft order.
+SetMeUp loads production defaults from `web/settings.json` and dev-only overrides from `web/settings.development.json`. SetMeUp reads nested settings from `VHS_` environment variables (for example, `VHS_creem_api_key` sets `creem.api.key`). `CLOUDFLARE_API_TOKEN` remains unprefixed. See [`web/.env.example`](web/.env.example) for settings and redirect URIs. The web sign-in screen only shows configured providers, in Google, Apple, Microsoft order.
 
-- **Google / Microsoft login** – `NUXT_OAUTH_<PROVIDER>_CLIENT_ID` / `_CLIENT_SECRET`.
-- **Native Sign in with Google** – `POST /api/auth/google` accepts `{ idToken }` from Android Credential Manager and returns the same bearer-token response. The token is verified against Google's public keys; its audience must be one of `NUXT_GOOGLE_AUDIENCE` (comma-separated Web client IDs, default `NUXT_OAUTH_GOOGLE_CLIENT_ID`). It links to the same `google` account as the web login.
-- **Google Photos import** – enable the _Google Photos Picker API_ in the same Google Cloud project; optionally set separate `NUXT_GOOGLE_PHOTOS_*` credentials.
-- **AI covers** – `NUXT_OPENROUTER_API_KEY`, plus optional `NUXT_OPENROUTER_IMAGE_MODEL` / `NUXT_OPENROUTER_TEXT_MODEL`.
+- **Google / Microsoft login** – `VHS_oauth_<PROVIDER>_CLIENT_ID` / `_CLIENT_SECRET`.
+- **Native Sign in with Google** – `POST /api/auth/google` accepts `{ idToken }` from Android Credential Manager and returns the same bearer-token response. The token is verified against Google's public keys; its audience must be one of `VHS_google_audience` (comma-separated Web client IDs, default `VHS_oauth_google_client_id`). It links to the same `google` account as the web login.
+- **Google Photos import** – enable the _Google Photos Picker API_ in the same Google Cloud project; optionally set separate `VHS_google_photos_*` credentials.
+- **AI covers** – `VHS_openrouter_api_key`, plus optional `VHS_openrouter_image_model` / `VHS_openrouter_text_model`.
 
 ### Sign in with Apple
 
@@ -57,60 +57,80 @@ In Apple Developer, enable **Sign in with Apple** on the primary App ID. For web
 
 | Server environment variable | Value |
 | --- | --- |
-| `NUXT_OAUTH_APPLE_CLIENT_ID` | The Services ID, not the iOS bundle identifier. |
-| `NUXT_OAUTH_APPLE_TEAM_ID` | The Apple Developer Team ID. |
-| `NUXT_OAUTH_APPLE_KEY_ID` | The ID of the Sign in with Apple key. |
-| `NUXT_OAUTH_APPLE_PRIVATE_KEY` | The complete `.p8` PEM, including its header and footer. Use literal `\n` for line breaks in a single-line secret. Never commit it or include it in an app build. |
-| `NUXT_OAUTH_APPLE_REDIRECT_URL` | The exact registered HTTPS return URL ending in `/auth/apple`. Apple POSTs to this URL; keep it reachable without authentication. |
-| `NUXT_APPLE_BUNDLE_ID` | The iOS app's bundle identifier, normally `com.vhsfamily.app`. Required for native Sign in with Apple only. |
+| `VHS_oauth_apple_client_id` | The Services ID, not the iOS bundle identifier. |
+| `VHS_oauth_apple_team_id` | The Apple Developer Team ID. |
+| `VHS_oauth_apple_key_id` | The ID of the Sign in with Apple key. |
+| `VHS_oauth_apple_private_key` | The complete `.p8` PEM, including its header and footer. Use literal `\n` for line breaks in a single-line secret. Never commit it or include it in an app build. |
+| `VHS_oauth_apple_redirect_url` | The exact registered HTTPS return URL ending in `/auth/apple`. Apple POSTs to this URL; keep it reachable without authentication. |
+| `VHS_apple_bundle_id` | The iOS app's bundle identifier, normally `com.vhsfamily.app`. Required for native Sign in with Apple only. |
 
-Set the shared web session secret `NUXT_SESSION_PASSWORD` (at least 32 characters) and point `NUXT_PUBLIC_SITE_URL` at the HTTPS site. All five `NUXT_OAUTH_APPLE_*` values are required for the browser option. Native iOS sign-in needs only `NUXT_APPLE_BUNDLE_ID` and the Sign in with Apple capability on the signed app; the server verifies the identity token and its bundle ID audience at `POST /api/auth/apple`. See [iOS setup](ios/README.md) for signing the app.
+Set the shared web session secret `VHS_session_password` (at least 32 characters) and point `VHS_public_site_url` at the HTTPS site. All five `VHS_oauth_apple_*` values are required for the browser option. Native iOS sign-in needs only `VHS_apple_bundle_id` and the Sign in with Apple capability on the signed app; the server verifies the identity token and its bundle ID audience at `POST /api/auth/apple`. See [iOS setup](ios/README.md) for signing the app.
 
 ### Secrets from Infisical
 
-Instead of putting every secret in `.env`, the dev processes can load them from Infisical when they start. Create a machine identity with Universal Auth and read access to the project environment, then set only `VHS_INFISICAL_CLIENT_ID`, `VHS_INFISICAL_CLIENT_SECRET` and `VHS_INFISICAL_PROJECT_ID` (plus `VHS_INFISICAL_ENVIRONMENT` if it is not `prod`) in `.env`. Store the other variables in Infisical with the same names.
+Create a machine identity with Universal Auth and read access to the project environment, then inject the case-sensitive `VHS_infisical_*` bootstrap settings into the container or local `.env`. These override the `infisical` block in `web/settings.json` before SetMeUp connects. Store app settings under exactly the same names as in the environment, including the `VHS_` prefix (for example, `VHS_session_password`) and the unprefixed `CLOUDFLARE_API_TOKEN`. SetMeUp applies Infisical settings over the JSON defaults; nonempty environment values win over Infisical, and secrets in the selected folder win over imported ones.
 
-| Variable                      | Purpose                                                                                         | Default                                        |
-| ----------------------------- | ----------------------------------------------------------------------------------------------- | ---------------------------------------------- |
-| `VHS_INFISICAL_CLIENT_ID`     | Infisical Universal Auth client ID; when set, startup loads the other variables from Infisical. | Unset; Infisical is not used                   |
-| `VHS_INFISICAL_CLIENT_SECRET` | Infisical Universal Auth client secret.                                                         | Unset; required with `VHS_INFISICAL_CLIENT_ID` |
-| `VHS_INFISICAL_PROJECT_ID`    | Infisical project ID.                                                                           | Unset; required with `VHS_INFISICAL_CLIENT_ID` |
-| `VHS_INFISICAL_ENVIRONMENT`   | Infisical environment slug.                                                                     | `prod`                                         |
-| `VHS_INFISICAL_SECRET_PATH`   | Infisical folder path that holds the secrets.                                                   | `/`                                            |
-| `VHS_INFISICAL_SITE_URL`      | Infisical instance URL, for the EU cloud or a self-hosted instance.                             | `https://app.infisical.com`                    |
+| Old variable | New variable | Purpose and default |
+| --- | --- | --- |
+| `VHS_INFISICAL_CLIENT_ID` | `VHS_infisical_clientId` | Universal Auth client ID. Unset disables Infisical unless required. |
+| `VHS_INFISICAL_CLIENT_SECRET` | `VHS_infisical_clientSecret` | Universal Auth secret. Required when a client ID is set. |
+| `VHS_INFISICAL_PROJECT_ID` | `VHS_infisical_projectId` | Project ID. Required when a client ID is set. |
+| `VHS_INFISICAL_ENVIRONMENT` | `VHS_infisical_environment` | Environment slug; defaults to `prod`. |
+| `VHS_INFISICAL_SECRET_PATH` | `VHS_infisical_secretPath` | Secret folder; defaults to `/`. |
+| `VHS_INFISICAL_SITE_URL` | `VHS_infisical_siteUrl` | Instance URL; defaults to `https://app.infisical.com`. HTTPS is required except on loopback. |
+| `VHS_REQUIRE_INFISICAL` | `VHS_infisical_required` | Set to `true` to require a client ID. Defaults to `false`, except in the admin image. |
 
-`bun run dev` and `bun run dev:local` load Infisical once at startup. Values already set in the environment win; if the configured Infisical instance cannot be reached, startup fails. In production, GitHub Actions loads the Worker secrets at release time, and the admin container loads its own secrets once at startup.
+`bun run dev`, `bun run dev:local`, `bun run dev:admin` and both production container entrypoints use SetMeUp to read Infisical once at startup. No build, release workflow, or request fetches it. A failed connection stops startup; restart after changing a setting.
 
-## Deploying to Cloudflare
+### Renaming settings at deployment
 
-The Worker `vhsfamily` uses the existing `vhsfamily` D1 database (`3dab4684-c4b9-4ddd-9f71-fb3e941a2314`, bound as `DB`) and private `vhsfamily-media` R2 bucket (bound as `BLOB`). The build emits the bindings and migration paths in `.output/server/wrangler.json`. Keep `vhsfamily.com` in the same Cloudflare account with no conflicting DNS record for the Worker custom domain. Production `NUXT_PUBLIC_SITE_URL` defaults to `https://vhsfamily.com`; if overridden, register the matching `/auth/*` callback URLs with the providers. Changing the serving domain also requires updating the Worker route.
+For both services, replace `NUXT_` with `VHS_` and lowercase the suffix for each key below in the environment and Infisical. There are no compatibility aliases; old uppercase `VHS_` app settings are not read. Startup discards old `NUXT_` and `NITRO_` overrides. Keep the existing session password **value** to keep cookies and native bearer tokens valid.
 
-### Automatic deploys from Git tags
+| Prefix change | Suffixes (expand braces for individual keys) |
+| --- | --- |
+| `NUXT_<SUFFIX>` → `VHS_<lowercase suffix>` | `ADMIN_{EMAILS,SERVICE_TOKEN,ORIGIN,BACKEND_ORIGIN}`, `APPLE_BUNDLE_ID`, `GOOGLE_AUDIENCE` |
+| `NUXT_<SUFFIX>` → `VHS_<lowercase suffix>` | `SESSION_{NAME,PASSWORD,MAX_AGE,COOKIE_PATH,COOKIE_HTTP_ONLY,COOKIE_SECURE,COOKIE_SAME_SITE}` |
+| `NUXT_<SUFFIX>` → `VHS_<lowercase suffix>` | `OAUTH_GOOGLE_{CLIENT_ID,CLIENT_SECRET,REDIRECT_URL}`, `OAUTH_APPLE_{CLIENT_ID,TEAM_ID,KEY_ID,PRIVATE_KEY,REDIRECT_URL}`, `OAUTH_MICROSOFT_{CLIENT_ID,CLIENT_SECRET,TENANT,REDIRECT_URL}` |
+| `NUXT_<SUFFIX>` → `VHS_<lowercase suffix>` | `GOOGLE_PHOTOS_{CLIENT_ID,CLIENT_SECRET}`, `OPENROUTER_{API_KEY,IMAGE_MODEL,TEXT_MODEL}` |
+| `NUXT_<SUFFIX>` → `VHS_<lowercase suffix>` | `CREEM_{API_KEY,WEBHOOK_SECRET,PREMIUM_PRODUCT_ID,CREDITS_PRODUCT_ID,AI_EVENT_NAME,STORAGE_EVENT_NAME,CREDITS_ACCOUNT,AI_CREDIT_PRICE}` |
+| `NUXT_<SUFFIX>` → `VHS_<lowercase suffix>` | `PUBLIC_{APP_NAME,SITE_URL,IOS_TESTFLIGHT_URL,ANDROID_APK_URL,WINDOWS_INSTALLER_URL}` |
 
-Production deploys run from GitHub Actions (`.github/workflows/deploy.yml`) when a `v*` tag is pushed. The workflow rejects tags whose commit is not in `master`. Pushes to branches and pull requests never deploy. To release, run from an up-to-date, clean `master`:
+Rename `CLOUDFLARE_ACCOUNT_ID` → `VHS_cloudflare_account_id`, `CLOUDFLARE_D1_DATABASE_ID` → `VHS_d1_database_id`, and `CLOUDFLARE_R2_BUCKET` → `VHS_r2_bucket`. Use the [Infisical bootstrap table](#secrets-from-infisical) to rename the startup variables. `CLOUDFLARE_API_TOKEN` does not change. Move any download URL values from GitHub Actions variables to the runtime environment/Infisical.
+
+### Outbound email
+
+The transport defaults to Cloudflare SMTP (`smtp.mx.cloudflare.net:465`, implicit TLS, user `api_token`). Set `VHS_smtp_password` or use `CLOUDFLARE_API_TOKEN` with **Email Sending: Edit**. Configure a sender domain in Cloudflare; free-plan recipients must be verified. A custom `VHS_smtp_host` or `VHS_smtp_user` never receives the shared token. Use `VHS_smtp_port` and `VHS_smtp_secure` to configure the relay; when implicit TLS is disabled the transport requires STARTTLS. No invite emails are sent automatically.
+
+## Deploying the Bun container
+
+Set `VHS_cloudflare_account_id` and `VHS_d1_database_id` for the existing database, and `VHS_r2_bucket` for the existing private media bucket (default: `vhsfamily-media`). D1 REST uses `VHS_d1_api_token` or falls back to `CLOUDFLARE_API_TOKEN` with **D1: Edit**. R2 uses `VHS_r2_api_token_value` and `VHS_r2_api_token_id`, or falls back to `CLOUDFLARE_API_TOKEN` and `VHS_cloudflare_api_token_id`. The token must have R2 object read/write access to the bucket; its ID is the S3 access key and SHA-256 of the token value is the S3 secret key. Prefer separately scoped tokens.
+
+### Release from Git tags
+
+GitHub Actions (`.github/workflows/deploy.yml`) publishes the image when a `v*` tag is pushed from `master`. To release, run from an up-to-date, clean `master`:
 
 ```bash
 make deploy
 # sets the date-based version in web/package.json, commits "Release vX", tags vX and pushes both
 ```
 
-The workflow checks both apps, builds the Worker, validates the app secrets from Infisical, applies the D1 migrations using the generated Wrangler config, then deploys. Set these in [GitHub Actions secrets](https://github.com/ramadasnet/vhsfamily/settings/secrets/actions) and [variables](https://github.com/ramadasnet/vhsfamily/settings/variables/actions):
+The workflow checks both apps, builds the image, runs `bun run db:migrate:remote` as a separate step, and pushes `ghcr.io/ramadasnet/vhsfamily:v<tag>`. Set `VHS_CLOUDFLARE_ACCOUNT_ID`, `VHS_D1_DATABASE_ID` and either `VHS_D1_API_TOKEN` or `CLOUDFLARE_API_TOKEN` in [GitHub Actions secrets](https://github.com/ramadasnet/vhsfamily/settings/secrets/actions). The workflow exposes these under the corresponding lowercase-suffix runtime names. To run migrations independently from `web/`, use `VHS_cloudflare_account_id`, `VHS_d1_database_id` and either `VHS_d1_api_token` or `CLOUDFLARE_API_TOKEN`. The image contains no application secrets; CI does not update a running container or move the domain.
 
-| Name                        | Type     | Value                                                                                      |
-| --------------------------- | -------- | ------------------------------------------------------------------------------------------ |
-| `CLOUDFLARE_API_TOKEN`      | Secret   | "Edit Cloudflare Workers" token with **Account > D1 > Edit**, scoped to the account and `vhsfamily.com` zone. |
-| `CLOUDFLARE_ACCOUNT_ID`     | Secret   | Cloudflare account ID (dashboard > Workers & Pages > Account details).                     |
-| `VHS_INFISICAL_CLIENT_ID`, `VHS_INFISICAL_CLIENT_SECRET`, `VHS_INFISICAL_PROJECT_ID` | Secrets | Universal Auth identity with read access to the Worker secrets folder. |
-| `VHS_INFISICAL_ENVIRONMENT`, `VHS_INFISICAL_SECRET_PATH`, `VHS_INFISICAL_SITE_URL` | Variables | Optional overrides; see [defaults](#secrets-from-infisical). |
+Run the versioned image behind an HTTPS reverse proxy. Pass the environment or Infisical bootstrap settings, a `VHS_session_password` of at least 32 characters, and at least one complete web OAuth provider. `VHS_public_site_url` defaults to `https://vhsfamily.com`. For a local image build, use `docker build -t vhsfamily .` from `web/`.
 
-In Infisical, set `NUXT_SESSION_PASSWORD` (at least 32 characters) and configure at least one complete web OAuth provider. Store optional billing, AI, native authentication and Google Photos settings in that same folder. The workflow sends only the supported Worker settings to Wrangler via a temporary secrets file that is deleted on exit; the Infisical credentials do not go to Cloudflare. Release a new tag to apply Worker secret changes. To retire an old Worker binding, delete it in Cloudflare as well; Wrangler can preserve secret bindings omitted from an upload.
+```bash
+docker run -d --name vhsfamily --restart unless-stopped \
+  --env-file /secure/path/vhsfamily.env -p 127.0.0.1:3003:3003 ghcr.io/ramadasnet/vhsfamily:<tag>
+```
+
+Stage the container against the existing resources first. Verify sign-in, media seeking and multipart uploads, then switch the domain from the Worker to the proxy without changing hostnames or OAuth callback URLs. Stop scheduling the Worker's billing cron before running the new scheduler with billing enabled. In-flight uploads from the old Worker binding may need to be restarted.
 
 ## Deploying the admin service to a VPS
 
-1. Choose a dedicated HTTPS hostname (for example, `admin.vhsfamily.com`). Point it at the VPS and terminate TLS at a reverse proxy. The public Worker no longer serves the admin site or `/api/admin/*`.
-2. Create a separate Google Web OAuth client with the exact callback `https://<admin-host>/auth/google`. Every admin must have signed into VHS Family with Google, and the verified Google email must match the app account and the Worker’s comma-separated `NUXT_ADMIN_EMAILS`.
-3. In the Worker's Infisical folder, set `NUXT_ADMIN_EMAILS` and `NUXT_ADMIN_SERVICE_TOKEN` (use a random token, e.g. `openssl rand -hex 32`). In a **separate admin Infisical folder**, set the same `NUXT_ADMIN_SERVICE_TOKEN`, a **different** `NUXT_SESSION_PASSWORD`, and the admin client's `NUXT_OAUTH_GOOGLE_CLIENT_ID` and `NUXT_OAUTH_GOOGLE_CLIENT_SECRET`. Give the VPS its own Universal Auth identity with access only to the admin folder. The admin does not need D1/R2 credentials.
-4. Release the Worker, then build and run the admin image from the same checkout. From `web/`:
+1. Choose a dedicated HTTPS hostname (for example, `admin.vhsfamily.com`). Point it at the VPS and terminate TLS at a reverse proxy. The public container does not serve the admin site or `/api/admin/*`.
+2. Create a separate Google Web OAuth client with the exact callback `https://<admin-host>/auth/google`. Every admin must have signed into VHS Family with Google, and the verified Google email must match the app account and the backend's comma-separated `VHS_admin_emails`.
+3. In the backend's Infisical folder, set `VHS_admin_emails` and `VHS_admin_service_token` (use a random token, e.g. `openssl rand -hex 32`). In a **separate admin Infisical folder**, set the same `VHS_admin_service_token`, a **different** `VHS_session_password`, and the admin client's `VHS_oauth_google_client_id` and `VHS_oauth_google_client_secret`. Give the VPS its own Universal Auth identity with access only to the admin folder. The admin does not need D1/R2 credentials.
+4. Release the backend, then build and run the admin image from the same checkout. From `web/`:
 
    ```bash
    docker build -f admin/Dockerfile -t vhsfamily-admin .
@@ -118,20 +138,20 @@ In Infisical, set `NUXT_SESSION_PASSWORD` (at least 32 characters) and configure
      --env-file /secure/path/vhsfamily-admin.env -p 127.0.0.1:3004:3004 vhsfamily-admin
    ```
 
-   The VPS env file holds the three `VHS_INFISICAL_*` bootstrap credentials, the admin `VHS_INFISICAL_SECRET_PATH`, and `NUXT_ADMIN_ORIGIN=https://<admin-host>` (no trailing slash). `NUXT_ADMIN_BACKEND_ORIGIN` defaults to `https://vhsfamily.com`. Proxy the admin hostname to the loopback port; do not expose it directly. Restart the container to pick up Infisical changes; rotate the shared token on both services together.
+   The VPS env file holds `VHS_infisical_clientId`, `VHS_infisical_clientSecret`, `VHS_infisical_projectId`, the admin `VHS_infisical_secretPath`, and `VHS_admin_origin=https://<admin-host>` (no trailing slash). `VHS_admin_backend_origin` defaults to `https://vhsfamily.com`. Proxy the admin hostname to the loopback port; do not expose it directly. Restart the container to pick up Infisical changes; rotate the shared token on both services together.
 5. Verify the public site returns 404 for `/admin`; then sign into the admin hostname with an allowlisted account and check the dashboard. Verify a non-allowlisted Google account gets denied.
 
 For local admin development, run `bun run dev:local` on port 3003 and `bun run dev:admin` on port 3004. Use a development Google client with `http://localhost:3004/auth/google`, a local admin allowlist, and the same local service token in both processes.
 
 ### Publishing native app downloads
 
-The public `/downloads` page shows each link only once it's configured with an HTTPS URL. Add the following as [GitHub Actions repository variables](https://github.com/ramadasnet/vhsfamily/settings/variables/actions) before a tag deploy, or set them in `web/.env` before a local build. These are public URLs, not secrets.
+The public `/downloads` page shows each link only once it's configured with an HTTPS URL. Set these in the runtime environment or Infisical, or in `web/.env` for local development. These are public URLs, not secrets.
 
 | Variable                            | Release URL                                                        |
 | ----------------------------------- | ------------------------------------------------------------------ |
-| `NUXT_PUBLIC_IOS_TESTFLIGHT_URL`      | Public `https://testflight.apple.com/join/…` invite for the beta.    |
-| `NUXT_PUBLIC_ANDROID_APK_URL`        | Cloudflare R2 URL for the signed Android release APK.                |
-| `NUXT_PUBLIC_WINDOWS_INSTALLER_URL`  | Cloudflare R2 URL for the Windows Ripper installer (`.exe` or `.msi`). |
+| `VHS_public_ios_testflight_url`      | Public `https://testflight.apple.com/join/…` invite for the beta.    |
+| `VHS_public_android_apk_url`        | Cloudflare R2 URL for the signed Android release APK.                |
+| `VHS_public_windows_installer_url`  | Cloudflare R2 URL for the Windows Ripper installer (`.exe` or `.msi`). |
 
 1. For iOS, add the build to an external testing group in [App Store Connect](https://appstoreconnect.apple.com/), then enable its public TestFlight invite after approval.
 2. For Android and Windows, create a **separate** R2 bucket (e.g. `vhsfamily-downloads`) and [connect a public custom domain](https://developers.cloudflare.com/r2/buckets/public-buckets/#connect-a-bucket-to-a-custom-domain), such as `downloads.vhsfamily.com`. Keep the family media bucket private; don't enable its public access. Leave the `r2.dev` development URL disabled on the downloads bucket.
@@ -146,12 +166,12 @@ The public `/downloads` page shows each link only once it's configured with an H
      --content-disposition 'attachment; filename="vhs-ripper-setup.exe"'
    ```
 
-4. Verify both object URLs return `200` with `Content-Disposition: attachment`, then set the variables to those URLs. For updates, publish at new object keys before changing the build variables and deploying the web app again. Leave the variable empty for any app that isn't released yet.
+4. Verify both object URLs return `200` with `Content-Disposition: attachment`, then set the variables to those URLs. For updates, publish at new object keys before changing the settings and restarting the container. Leave the variable empty for any app that isn't released yet.
 
 ## Project layout
 
 ```
-web/                     Nuxt project (web app + API), deployed to Cloudflare Workers
+web/                     Nuxt project (web app + API), deployed in a Bun container
 web/app/                 Nuxt app (pages, components, composables, middleware)
 web/admin/               Separate Nuxt admin app and VPS container
 web/server/api/          REST endpoints (albums, videos, upload, imports, family, invites)
@@ -176,13 +196,13 @@ Limits live in `shared/utils/plans.ts`. Free: 3 albums / 20 videos / 2 GB per fi
 Billing is handled by Creem (https://creem.io), no SDK: `server/utils/creem.ts` calls the REST API with `$fetch`, webhooks arrive at `POST /api/webhooks/creem` (HMAC-SHA256 signature in `creem-signature`). Dashboard setup:
 
 - **Premium product** – recurring subscription with two prepaid usage prices (`target_account: shared`):
-  - _Storage meter_: event `storage_used`, aggregation `average` over property `gb`, unit GB, `free_allowance` 100. The `billing:storage` Nitro task (daily cron `0 2 * * *`, registered in `nuxt.config.ts` via `scheduledTasks` + the wrangler `triggers.crons`) sends one `gb` snapshot per family per UTC day.
+  - _Storage meter_: event `storage_used`, aggregation `average` over property `gb`, unit GB, `free_allowance` 100. The in-process scheduler starts the `billing:storage` task at or after 02:00 UTC, using a unique D1 claim per date across replicas. If the task throws, the scheduler releases the claim and retries on the next tick. Creem deduplicates the per-family daily event IDs. The scheduler does not replay previous days or recover a claim if the container stops mid-run.
   - _AI meter_: event `ai_creation`, aggregation `count`, `free_allowance` 2 (the included creations per UTC month).
-- **AI credits product** – one-time top-up with a `customerCredits` feature crediting the `default` bucket (`NUXT_CREEM_CREDITS_ACCOUNT`). Free families spend these credits on extra AI creations; Premium metered usage is settled from the same prepaid wallet.
-- `NUXT_CREEM_AI_CREDIT_PRICE` must equal the AI usage price's `unit_price` (minor units per creation) so the app can soft-block when the wallet can't cover an extra creation.
+- **AI credits product** – one-time top-up with a `customerCredits` feature crediting the `default` bucket (`VHS_creem_credits_account`). Free families spend these credits on extra AI creations; Premium metered usage is settled from the same prepaid wallet.
+- `VHS_creem_ai_credit_price` must equal the AI usage price's `unit_price` (minor units per creation) so the app can soft-block when the wallet can't cover an extra creation.
 - Webhook: `<site>/api/webhooks/creem`, events `checkout.completed` + all `subscription.*`.
 
-All variables are `NUXT_CREEM_*` – see `.env.example`. Without `NUXT_CREEM_API_KEY` billing is disabled: upgrades return 501 and usage reporting is skipped.
+All variables are `VHS_creem_*` – see `.env.example`. Without `VHS_creem_api_key` billing is disabled: upgrades return 501 and usage reporting is skipped.
 
 ## Roadmap hooks
 

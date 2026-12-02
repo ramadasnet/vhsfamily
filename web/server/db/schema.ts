@@ -5,7 +5,7 @@ import { index, integer, primaryKey, sqliteTable, text, uniqueIndex } from 'driz
  * VHS Family data model (Cloudflare D1 / SQLite).
  *
  * Column names are camelCase here and mapped to snake_case in the database
- * (see `hub.db.casing` in nuxt.config.ts).
+ * (see the Drizzle config in server/utils/db.ts).
  */
 
 const timestamp = () =>
@@ -27,6 +27,10 @@ export const families = sqliteTable('families', {
   billingSubscriptionId: text(),
   createdAt: timestamp(),
   updatedAt: timestamp(),
+})
+
+export const billingStorageRuns = sqliteTable('billing_storage_runs', {
+  day: text().primaryKey(),
 })
 
 // ---------------------------------------------------------------------------

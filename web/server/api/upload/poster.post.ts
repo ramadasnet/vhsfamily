@@ -1,5 +1,5 @@
 import { eq } from 'drizzle-orm'
-import { blob, ensureBlob } from 'hub:blob'
+import { ensureBlob } from '@nuxthub/core/blob'
 import { z } from 'zod'
 
 const querySchema = z.object({ videoId: z.string().min(1) })

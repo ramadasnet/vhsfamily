@@ -1,6 +1,6 @@
 # VHS Family: agent briefing
 
-Private "Netflix for family videos". One backend (Nuxt 4 on Cloudflare Workers, D1 + R2) serves the web app and three native clients.
+Private "Netflix for family videos". One backend (Nuxt 4 on Bun, Cloudflare D1 + R2) serves the web app and three native clients.
 
 ## Layout
 
@@ -18,13 +18,13 @@ Paths like `server/utils/…` below are relative to `web/`. `bun run lint` calls
 
 ## Admin area
 
-- `web/admin/` builds a separate Node-compatible Nuxt server (`bun run build:admin`) for the VPS; the public Worker does not serve its pages or browser API.
-- The admin uses its own Google OAuth client and session cookie. Its server calls the Worker's `/api/internal/admin/*`; `requireAdmin` checks the service token, linked Google subject, and verified email against `NUXT_ADMIN_EMAILS`. Only the Worker connects to D1 and R2.
+- `web/admin/` builds a separate Nuxt server (`bun run build:admin`) for the VPS; the public container does not serve its pages or browser API.
+- The admin uses its own Google OAuth client and session cookie. Its server calls the backend's `/api/internal/admin/*`; `requireAdmin` checks the service token, linked Google subject, and verified email against `VHS_admin_emails`. Only the public backend connects to D1 and R2.
 
 ## Native app contract
 
 - Auth: native clients get a sealed bearer token (`AppTokenResponse`) from `POST /api/auth/apple {identityToken}` (iOS), `POST /api/auth/google {idToken}` (Android) or the web flow `/auth/app` → `vhsfamily://auth?code=…` → `POST /api/auth/app/token`. Every API call sends `Authorization: Bearer <token>`. ID tokens are verified in `server/utils/id-token.ts` (RS256 against the provider JWKS, WebCrypto). Provider accounts link through `resolveProviderUser` in `server/utils/auth.ts`: the native Google endpoint uses provider `google` with the token `sub`, the same key as the web Google login.
-- Config: `GET /api/auth/providers` reports enabled web and native providers without their credentials. Native: `NUXT_APPLE_BUNDLE_ID` (Apple audience; required to enable native sign-in), `NUXT_GOOGLE_AUDIENCE` (comma-separated Google Web client IDs; empty falls back to `NUXT_OAUTH_GOOGLE_CLIENT_ID`). Android reads its Web client ID from `android/local.properties` `vhsfamily.googleServerClientId` or `VHSFAMILY_GOOGLE_SERVER_CLIENT_ID` into BuildConfig; never commit client IDs, keystores or keys. See [Apple setup](README.md#sign-in-with-apple) for the separate web credentials.
+- Config: `GET /api/auth/providers` reports enabled web and native providers without their credentials. Native: `VHS_apple_bundle_id` (Apple audience; required to enable native sign-in), `VHS_google_audience` (comma-separated Google Web client IDs; empty falls back to `VHS_oauth_google_client_id`). Android reads its Web client ID from `android/local.properties` `vhsfamily.googleServerClientId` or `VHSFAMILY_GOOGLE_SERVER_CLIENT_ID` into BuildConfig; never commit client IDs, keystores or keys. See [Apple setup](README.md#sign-in-with-apple) for the separate web credentials.
 - Uploads: `POST /api/upload/init` (source `apple_photos` from iOS, `google_photos` from Android) → `PUT /api/upload/part?videoId&partNumber` per part → `POST /api/upload/complete` → `POST /api/upload/poster` (multipart `file`); `POST /api/upload/abort` cancels (404 = gone, 409 = already complete).
 - Both mobile apps are feature twins: when changing one, check the other. Strings live in `ios/VHSFamily/Localizable.xcstrings` and `android/app/src/main/res/values*/strings*.xml` (en + pt-BR).
 
@@ -36,4 +36,6 @@ Paths like `server/utils/…` below are relative to `web/`. `bun run lint` calls
 
 ## Releases
 
-- `make deploy` (clean, up-to-date `master` only) updates the package version and pushes a `v*` tag. CI checks master ancestry, reads Worker secrets from Infisical, migrates D1 via `.output/server/wrangler.json`, and deploys to Cloudflare. The VPS admin is deployed separately; see [deployment instructions](README.md#deploying-the-admin-service-to-a-vps).
+- `make deploy` (clean, up-to-date `master` only) tags a release. CI checks both apps, builds `web/Dockerfile`, applies D1 migrations, and publishes a versioned GHCR image. Running containers and the VPS admin are updated separately.
+- `cd web && bun run start` starts the production build with the Infisical preload. Both containers use SetMeUp to load `web/settings.json`, layer `web/settings.development.json` only in development, and read settings once at startup. The `infisical` block and its `VHS_infisical_*` overrides are passed to SetMeUp's built-in loader. Stored app secrets keep the same nested `VHS_*` names as the environment (for example, `VHS_session_password`), with `CLOUDFLARE_API_TOKEN` as the unprefixed fallback. Nonempty environment values override Infisical. See [deploy settings and renames](README.md#renaming-settings-at-deployment).
+- Development uses local Bun SQLite and filesystem blobs; production uses D1 REST and R2 S3. `cd web && bun run db:migrate:remote` applies migrations explicitly. A unique D1 claim prevents replicas from running the daily 02:00 UTC storage billing task twice.

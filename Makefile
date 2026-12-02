@@ -9,7 +9,6 @@ clean:
 	rm -rf ./$(WEB)/.nuxt-admin
 	rm -rf ./$(WEB)/.output
 	rm -rf ./$(WEB)/.output-admin
-	rm -rf ./$(WEB)/.wrangler
 	rm -rf ./$(WEB)/node_modules
 
 # Install dependencies
@@ -47,7 +46,7 @@ dev-local:
 
 # Run the production build locally
 preview: build
-	cd $(WEB) && bun run preview
+	cd $(WEB) && bun run start
 
 # Generate new database migrations from the Drizzle schema
 db-generate:
@@ -62,7 +61,7 @@ db-migrate-remote:
 	cd $(WEB) && bun run db:migrate:remote
 
 # Release to production: set the new version, commit, create a vX tag and push it to GitHub.
-# The tag triggers the GitHub Actions workflow which builds and deploys to Cloudflare Workers.
+# The tag triggers D1 migrations and publishes a Bun image to GHCR.
 deploy:
 	@test "$$(git rev-parse --abbrev-ref HEAD)" = "master" || (echo "Releases must be created from the master branch." && exit 1)
 	@git diff --quiet && git diff --cached --quiet || (echo "Commit or stash your changes before releasing." && exit 1)

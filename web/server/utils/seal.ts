@@ -8,7 +8,7 @@ import { defaults, seal, unseal } from 'iron-webcrypto'
 function password(): string {
   const pwd = useRuntimeConfig().session.password
   if (!pwd || pwd.length < 32) {
-    throw createError({ statusCode: 500, statusMessage: 'NUXT_SESSION_PASSWORD must be set (min 32 chars)' })
+    throw createError({ statusCode: 500, statusMessage: 'VHS_session_password must be set (min 32 chars)' })
   }
   return pwd
 }

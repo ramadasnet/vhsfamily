@@ -1,5 +1,4 @@
 import { eq } from 'drizzle-orm'
-import { blob } from 'hub:blob'
 import { z } from 'zod'
 
 const schema = z.object({
@@ -22,11 +21,32 @@ export default defineEventHandler(async (event) => {
   }
 
   const mpu = await blob.resumeMultipartUpload(video.objectKey, video.uploadId)
-  let object
+  type Measured = { size?: number | null; contentType?: string | null }
+  const measured = (o: Measured | null | undefined): o is Measured =>
+    o?.size != null && Number.isSafeInteger(o.size) && o.size > 0
+  let object: Measured | null = null
+  let completeError: unknown
   try {
     object = await mpu.complete([...body.parts].sort((a, b) => a.partNumber - b.partNumber))
   } catch (err) {
-    throw createError({ statusCode: 400, statusMessage: `Could not finalize upload: ${(err as Error).message}` })
+    completeError = err
+  }
+
+  // Completing a multipart upload is irreversible. If an earlier attempt completed it but failed before
+  // the video row was updated (e.g. the size lookup failed), complete() now throws because the upload id
+  // is gone. The object key is unique per video, so an existing object means the earlier attempt landed.
+  let metadata = measured(object) ? object : null
+  for (let attempt = 0; !metadata && attempt < 3; attempt++) {
+    if (attempt) await new Promise((resolve) => setTimeout(resolve, 250 * attempt))
+    const head = await blob.head(video.objectKey).catch(() => null)
+    if (measured(head)) metadata = head
+  }
+  if (!metadata) {
+    if (completeError) {
+      throw createError({ statusCode: 400, statusMessage: `Could not finalize upload: ${(completeError as Error).message}` })
+    }
+    // The object is stored but its size is unconfirmed: retrying recovers through the head lookup above.
+    throw createError({ statusCode: 502, statusMessage: 'Could not determine finalized upload size, please retry' })
   }
 
   await db
@@ -34,8 +54,8 @@ export default defineEventHandler(async (event) => {
     .set({
       status: 'ready',
       uploadId: null,
-      sizeBytes: object.size ?? video.sizeBytes,
-      mimeType: object.contentType || video.mimeType,
+      sizeBytes: metadata.size,
+      mimeType: metadata.contentType || video.mimeType,
       updatedAt: now(),
     })
     .where(eq(tables.videos.id, video.id))

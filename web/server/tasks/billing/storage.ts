@@ -10,7 +10,7 @@ export default defineTask<{skipped?: boolean; families?: number; day?: string}>(
         name: "billing:storage",
         description: "Report daily storage usage to Creem"
     },
-    async run() {
+    async run({payload}) {
         if (!creemEnabled()) return {result: {skipped: true}}
 
         const cfg = useRuntimeConfig().creem
@@ -25,7 +25,7 @@ export default defineTask<{skipped?: boolean; families?: number; day?: string}>(
             .where(and(eq(tables.families.plan, "premium"), isNotNull(tables.families.billingCustomerId)))
             .groupBy(tables.families.id)
 
-        const day = now().toISOString().slice(0, 10)
+        const day = typeof payload.day === "string" ? payload.day : now().toISOString().slice(0, 10)
         const events = rows.map((row) => ({
             name: cfg.storageEventName,
             customer_id: row.customerId!,
