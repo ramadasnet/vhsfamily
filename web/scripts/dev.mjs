@@ -49,7 +49,7 @@ function stopChildren(signal = "SIGTERM") {
 for (const entry of commands) {
     try {
         console.log(`[dev] Starting ${entry.name}`)
-        children.push({name: entry.name, process: Bun.spawn(entry.command, {stdin: "inherit", stdout: "inherit", stderr: "inherit"})})
+        children.push({name: entry.name, process: Bun.spawn(entry.command, {env: process.env, stdin: "inherit", stdout: "inherit", stderr: "inherit"})})
     } catch (error) {
         console.error(`[dev] Could not start ${entry.name}:`, error)
         stopChildren()

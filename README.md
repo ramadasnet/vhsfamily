@@ -68,18 +68,18 @@ Set the shared web session secret `VHS_session_password` (at least 32 characters
 
 ### Secrets from Infisical
 
-Create a machine identity with Universal Auth and read access to the project environment, then inject the `VHS_INFISICAL_*` bootstrap settings into the container or local `.env`. Store settings under exactly the same names as in the environment, including the `VHS_` prefix (for example, `VHS_session_password`) and the unprefixed `CLOUDFLARE_API_TOKEN`. Nonempty environment values win over Infisical; secrets in the selected folder win over imported ones.
+Create a machine identity with Universal Auth and read access to the project environment, then inject SetMeUp's `SMU_INFISICAL_*` bootstrap settings into the container or local `.env`. Store app settings under exactly the same names as in the environment, including the `VHS_` prefix (for example, `VHS_session_password`) and the unprefixed `CLOUDFLARE_API_TOKEN`. SetMeUp applies Infisical settings over the JSON defaults; nonempty environment values win over Infisical, and secrets in the selected folder win over imported ones.
 
 | Variable                      | Purpose                                                                                         | Default                                        |
 | ----------------------------- | ----------------------------------------------------------------------------------------------- | ---------------------------------------------- |
-| `VHS_INFISICAL_CLIENT_ID`     | Infisical Universal Auth client ID; when set, startup loads the other variables from Infisical. | Unset; Infisical is not used                   |
-| `VHS_INFISICAL_CLIENT_SECRET` | Infisical Universal Auth client secret.                                                         | Unset; required with `VHS_INFISICAL_CLIENT_ID` |
-| `VHS_INFISICAL_PROJECT_ID`    | Infisical project ID.                                                                           | Unset; required with `VHS_INFISICAL_CLIENT_ID` |
-| `VHS_INFISICAL_ENVIRONMENT`   | Infisical environment slug.                                                                     | `prod`                                         |
-| `VHS_INFISICAL_SECRET_PATH`   | Infisical folder path that holds the secrets.                                                   | `/`                                            |
-| `VHS_INFISICAL_SITE_URL`      | Infisical instance URL, for the EU cloud or a self-hosted instance.                             | `https://app.infisical.com`                    |
+| `SMU_INFISICAL_CLIENT_ID`      | Infisical Universal Auth client ID; when set, startup loads settings from Infisical.            | Unset; Infisical is not used                    |
+| `SMU_INFISICAL_CLIENT_SECRET`  | Infisical Universal Auth client secret.                                                         | Unset; required with `SMU_INFISICAL_CLIENT_ID`  |
+| `SMU_INFISICAL_PROJECT_ID`     | Infisical project ID.                                                                           | Unset; required with `SMU_INFISICAL_CLIENT_ID`  |
+| `SMU_INFISICAL_ENVIRONMENT`    | Infisical environment slug.                                                                     | `prod`                                         |
+| `SMU_INFISICAL_SECRET_PATH`    | Infisical folder path that holds the secrets.                                                   | `/`                                            |
+| `SMU_INFISICAL_SITE_URL`       | Infisical instance URL. HTTPS is required except on loopback.                                   | `https://app.infisical.com`                    |
 
-`bun run dev`, `bun run dev:local` and both production container entrypoints read Infisical once at startup. No build, release workflow, or request fetches it. A failed connection stops startup; restart after changing a setting. Set `VHS_REQUIRE_INFISICAL=1` to reject startup without an Infisical client ID (enabled by default in the admin image).
+`bun run dev`, `bun run dev:local`, `bun run dev:admin` and both production container entrypoints use SetMeUp to read Infisical once at startup. No build, release workflow, or request fetches it. A failed connection stops startup; restart after changing a setting. Set `VHS_REQUIRE_INFISICAL=1` to reject startup without an Infisical client ID (enabled by default in the admin image).
 
 ### Renaming settings at deployment
 
@@ -94,7 +94,7 @@ For both services, replace `NUXT_` with `VHS_` and lowercase the suffix for each
 | `NUXT_<SUFFIX>` → `VHS_<lowercase suffix>` | `CREEM_{API_KEY,WEBHOOK_SECRET,PREMIUM_PRODUCT_ID,CREDITS_PRODUCT_ID,AI_EVENT_NAME,STORAGE_EVENT_NAME,CREDITS_ACCOUNT,AI_CREDIT_PRICE}` |
 | `NUXT_<SUFFIX>` → `VHS_<lowercase suffix>` | `PUBLIC_{APP_NAME,SITE_URL,IOS_TESTFLIGHT_URL,ANDROID_APK_URL,WINDOWS_INSTALLER_URL}` |
 
-Rename `CLOUDFLARE_ACCOUNT_ID` → `VHS_cloudflare_account_id`, `CLOUDFLARE_D1_DATABASE_ID` → `VHS_d1_database_id`, and `CLOUDFLARE_R2_BUCKET` → `VHS_r2_bucket`. The `VHS_INFISICAL_*` keys and `CLOUDFLARE_API_TOKEN` do not change. Move any download URL values from GitHub Actions variables to the runtime environment/Infisical.
+Rename `CLOUDFLARE_ACCOUNT_ID` → `VHS_cloudflare_account_id`, `CLOUDFLARE_D1_DATABASE_ID` → `VHS_d1_database_id`, and `CLOUDFLARE_R2_BUCKET` → `VHS_r2_bucket`. For Infisical bootstrap, rename `VHS_INFISICAL_{CLIENT_ID,CLIENT_SECRET,PROJECT_ID,ENVIRONMENT,SECRET_PATH,SITE_URL}` → `SMU_INFISICAL_{CLIENT_ID,CLIENT_SECRET,PROJECT_ID,ENVIRONMENT,SECRET_PATH,SITE_URL}` (same suffixes). `VHS_REQUIRE_INFISICAL` and `CLOUDFLARE_API_TOKEN` do not change. Move any download URL values from GitHub Actions variables to the runtime environment/Infisical.
 
 ### Outbound email
 
@@ -137,7 +137,7 @@ Stage the container against the existing resources first. Verify sign-in, media 
      --env-file /secure/path/vhsfamily-admin.env -p 127.0.0.1:3004:3004 vhsfamily-admin
    ```
 
-   The VPS env file holds the three `VHS_INFISICAL_*` bootstrap credentials, the admin `VHS_INFISICAL_SECRET_PATH`, and `VHS_admin_origin=https://<admin-host>` (no trailing slash). `VHS_admin_backend_origin` defaults to `https://vhsfamily.com`. Proxy the admin hostname to the loopback port; do not expose it directly. Restart the container to pick up Infisical changes; rotate the shared token on both services together.
+   The VPS env file holds the three `SMU_INFISICAL_*` bootstrap credentials, the admin `SMU_INFISICAL_SECRET_PATH`, and `VHS_admin_origin=https://<admin-host>` (no trailing slash). `VHS_admin_backend_origin` defaults to `https://vhsfamily.com`. Proxy the admin hostname to the loopback port; do not expose it directly. Restart the container to pick up Infisical changes; rotate the shared token on both services together.
 5. Verify the public site returns 404 for `/admin`; then sign into the admin hostname with an allowlisted account and check the dashboard. Verify a non-allowlisted Google account gets denied.
 
 For local admin development, run `bun run dev:local` on port 3003 and `bun run dev:admin` on port 3004. Use a development Google client with `http://localhost:3004/auth/google`, a local admin allowlist, and the same local service token in both processes.

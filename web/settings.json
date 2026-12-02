@@ -39,6 +39,5 @@
     "cloudflare": {"account": {"id": ""}, "api": {"token": {"id": ""}}},
     "d1": {"database": {"id": ""}, "api": {"token": ""}},
     "r2": {"bucket": "vhsfamily-media", "api": {"token": {"value": "", "id": ""}}},
-    "smtp": {"host": "smtp.mx.cloudflare.net", "port": 465, "secure": true, "user": "api_token", "password": ""},
-    "infisical": {"site": {"url": "https://app.infisical.com"}, "environment": "prod", "secret": {"path": "/"}}
+    "smtp": {"host": "smtp.mx.cloudflare.net", "port": 465, "secure": true, "user": "api_token", "password": ""}
 }
