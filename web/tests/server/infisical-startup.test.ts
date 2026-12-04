@@ -27,11 +27,16 @@ test("SetMeUp loads Infisical once at startup and fills only missing or empty VH
                     imports: [{secrets: [{secretKey: "VHS_session_password", secretValue: "imported-value"}]}],
                     secrets: Object.entries({
                         VHS_session_password: password,
+                        session_password: "unprefixed-password",
                         VHS_oauth_google_client_id: "test-google-client",
                         VHS_oauth_google_client_secret: "test-google-secret",
+                        oauth_google_client_secret: "unprefixed-google-secret",
+                        oauth_microsoft_client_id: "unprefixed-microsoft-client",
+                        admin_service_token: "unprefixed-admin-token",
                         NUXT_PUBLIC_SITE_URL: "https://legacy.example",
                         CLOUDFLARE_API_TOKEN: "test-cloudflare-token",
                         VHS_infisical_clientSecret: "not-a-bootstrap-setting",
+                        infisical_environment: "not-a-bootstrap-setting",
                         UNRELATED_SECRET: "do-not-upload"
                     }).map(([secretKey, secretValue]) => ({secretKey, secretValue}))
                 })
@@ -41,15 +46,20 @@ test("SetMeUp loads Infisical once at startup and fills only missing or empty VH
     })
     const source = `
         import {strict as assert} from "node:assert"
-        import {getSettings} from "./server/utils/settings"
+        import {getSettings, loadSettings} from "./server/utils/settings"
         const settings = getSettings()
         assert.equal(settings.session.password, ${JSON.stringify(password)})
         assert.equal(JSON.parse(process.env.__VHS_RUNTIME_SESSION).password, ${JSON.stringify(password)})
         assert.equal(settings.oauth.google.client.id, "environment-wins")
         assert.equal(settings.oauth.google.client.secret, "test-google-secret")
+        assert.equal(settings.oauth.microsoft.client.id, "unprefixed-microsoft-client")
+        assert.equal(loadSettings(true, false, true).admin.service.token, "unprefixed-admin-token")
         assert.equal(settings.sharedCloudflareToken, "test-cloudflare-token")
         assert.equal(settings.public.site.url, "https://vhsfamily.com")
         assert.equal(settings.infisical.clientSecret, "")
+        assert.equal(settings.infisical.environment, "test")
+        assert.equal(JSON.parse(process.env.__VHS_INFISICAL_SETTINGS).VHS.infisical, undefined)
+        assert.equal(JSON.parse(process.env.__VHS_INFISICAL_SETTINGS).VHS.UNRELATED, undefined)
         assert.equal(process.env.VHS_oauth_google_client_id, "environment-wins")
         assert.equal(process.env.VHS_oauth_google_client_secret, "")
         for (const key of ["NUXT_PUBLIC_SITE_URL", "NITRO_PUBLIC_SITE_URL", "VHS_infisical_clientSecret", "UNRELATED_SECRET"]) {
@@ -68,6 +78,7 @@ test("SetMeUp loads Infisical once at startup and fills only missing or empty VH
             VHS_infisical_siteUrl: mock.url.origin,
             VHS_oauth_google_client_id: "environment-wins",
             VHS_oauth_google_client_secret: "",
+            oauth_microsoft_client_id: "ignored-environment-override",
             NITRO_PUBLIC_SITE_URL: "https://legacy.example",
             NUXT_PUBLIC_SITE_URL: "https://legacy.example",
             PATH: parse(process.execPath).dir
@@ -101,9 +112,9 @@ test("Worker startup retries a failed Infisical load and caches the successful s
                 reads++
                 return Response.json({
                     secrets: [
-                        {secretKey: "VHS_session_password", secretValue: "local-test-session-key".repeat(2)},
-                        {secretKey: "VHS_oauth_google_client_id", secretValue: "test-google-client"},
-                        {secretKey: "VHS_oauth_google_client_secret", secretValue: "test-google-secret"}
+                        {secretKey: "session_password", secretValue: "local-test-session-key".repeat(2)},
+                        {secretKey: "oauth_google_client_id", secretValue: "test-google-client"},
+                        {secretKey: "oauth_google_client_secret", secretValue: "test-google-secret"}
                     ]
                 })
             }
@@ -132,6 +143,7 @@ test("Worker startup retries a failed Infisical load and caches the successful s
             VHS_infisical_clientSecret: "test-bootstrap-secret",
             VHS_infisical_projectId: "test-project",
             VHS_infisical_siteUrl: mock.url.origin,
+            VHS_session_password: "",
             PATH: parse(process.execPath).dir
         },
         stderr: "pipe"

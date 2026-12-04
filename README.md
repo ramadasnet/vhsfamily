@@ -68,7 +68,7 @@ Set the shared web session secret `VHS_session_password` (at least 32 characters
 
 ### Secrets from Infisical
 
-Create a machine identity with Universal Auth and read access to the project environment, then inject the case-sensitive `VHS_infisical_*` bootstrap settings into the container or local `.env`. These override the `infisical` block in `web/settings.json` before SetMeUp connects. Store app settings under exactly the same names as in the environment, including the `VHS_` prefix (for example, `VHS_session_password`) and the unprefixed `CLOUDFLARE_API_TOKEN`. SetMeUp applies Infisical settings over the JSON defaults; nonempty environment values win over Infisical, and secrets in the selected folder win over imported ones.
+Create a machine identity with Universal Auth and read access to the project environment, then inject the case-sensitive `VHS_infisical_*` bootstrap settings into the container or local `.env`. These override the `infisical` block in `web/settings.json` before SetMeUp connects; bootstrap settings are not read from Infisical. The `VHS_` prefix is optional for app settings in Infisical: both `session_password` and `VHS_session_password` work, and the prefixed name wins if both exist. Keep `CLOUDFLARE_API_TOKEN` unprefixed. SetMeUp applies Infisical settings over the JSON defaults; nonempty environment values win over Infisical and still require `VHS_` for app settings. Secrets in the selected folder win over imported ones with the same name.
 
 | Old variable | New variable | Purpose and default |
 | --- | --- | --- |
@@ -84,7 +84,7 @@ Create a machine identity with Universal Auth and read access to the project env
 
 ### Renaming settings at deployment
 
-For both services, replace `NUXT_` with `VHS_` and lowercase the suffix for each key below in the environment and Infisical. There are no compatibility aliases; old uppercase `VHS_` app settings are not read. Startup discards old `NUXT_` and `NITRO_` overrides. Keep the existing session password **value** to keep cookies and native bearer tokens valid.
+For both services, replace `NUXT_` with `VHS_` and lowercase the suffix for each environment key below. In Infisical, drop `NUXT_` and use the lowercase name with or without `VHS_`. Old uppercase `VHS_` app settings are not read. Startup discards old `NUXT_` and `NITRO_` overrides. Keep the existing session password **value** to keep cookies and native bearer tokens valid.
 
 | Prefix change | Suffixes (expand braces for individual keys) |
 | --- | --- |

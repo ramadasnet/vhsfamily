@@ -1,5 +1,5 @@
 import setmeup from "setmeup"
-import {flattenSettings} from "setmeup/lib/utils.js"
+import {extend, flattenSettings} from "setmeup/lib/utils.js"
 import defaults from "../../settings.json"
 import devDefaults from "../../settings.development.json"
 
@@ -32,8 +32,10 @@ export async function readInfisicalSettings({required, ...options}: Settings["in
         .catch(() => {
             throw new Error("Could not load settings from Infisical; check the VHS_infisical_* configuration and machine identity access")
         })
-    if (loaded?.VHS) delete loaded.VHS.infisical
-    return {VHS: loaded?.VHS, CLOUDFLARE: {API: {TOKEN: loaded?.CLOUDFLARE?.API?.TOKEN}}}
+    const settings = Object.fromEntries(Object.entries(loaded ?? {}).filter(([key]) => Object.hasOwn(defaults, key)))
+    extend(loaded?.VHS, settings, true)
+    delete settings.infisical
+    return {VHS: settings, CLOUDFLARE: {API: {TOKEN: loaded?.CLOUDFLARE?.API?.TOKEN}}}
 }
 
 export function loadSettings(
@@ -49,7 +51,6 @@ export function loadSettings(
     if (admin) store.loadJson(settings.admin.defaults)
     if (includeEnv) {
         infisical ??= JSON.parse(process.env.__VHS_INFISICAL_SETTINGS ?? "{}") as InfisicalSettings
-        // SetMeUp parses the unchanged VHS_ secret prefix as a namespace.
         store.loadJson(infisical, {rootKey: "VHS"})
         const emptyOverrides = flattenSettings(infisical.VHS, "VHS_")
             .map(([key]) => key)
