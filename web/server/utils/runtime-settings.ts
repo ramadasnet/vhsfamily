@@ -20,7 +20,8 @@ export function runtimeSettings(settings = getSettings()) {
                 path: session.cookie?.path,
                 httpOnly: session.cookie?.http?.only,
                 secure: session.cookie?.secure,
-                sameSite: session.cookie?.same?.site
+                // settings.json widens "lax" to string; the cookie options expect the literal union.
+                sameSite: session.cookie?.same?.site as "lax" | "strict" | "none" | undefined
             }
         },
         oauth: {

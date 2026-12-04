@@ -22,7 +22,7 @@ export default defineEventHandler(async (event) => {
 
   const mpu = await blob.resumeMultipartUpload(video.objectKey, video.uploadId)
   type Measured = { size?: number | null; contentType?: string | null }
-  const measured = (o: Measured | null | undefined): o is Measured =>
+  const measured = (o: Measured | null | undefined): o is Measured & { size: number } =>
     o?.size != null && Number.isSafeInteger(o.size) && o.size > 0
   let object: Measured | null = null
   let completeError: unknown

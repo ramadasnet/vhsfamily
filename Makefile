@@ -19,10 +19,10 @@ install:
 build:
 	cd $(WEB) && bun run build
 
-# Run type checking and linting
+# Run type checking and the backend unit tests (ESLint is not installed, see the lint target)
 check:
 	cd $(WEB) && bun run typecheck
-	cd $(WEB) && bun run lint
+	cd $(WEB) && bun run test
 
 # Run type checking only
 typecheck:
