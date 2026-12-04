@@ -6,7 +6,7 @@ preview_urls = false
 routes = [{ pattern = "vhsfamily.com", custom_domain = true }]
 
 [triggers]
-crons = ["0 2 * * *"]
+crons = ["*/5 2-23 * * *"]
 
 [[d1_databases]]
 binding = "DB"

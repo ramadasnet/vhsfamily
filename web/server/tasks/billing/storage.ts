@@ -1,9 +1,9 @@
 import {and, eq, isNotNull, sum} from "drizzle-orm"
 
 /**
- * Daily cron (0 2 * * *): reports each Premium family's stored bytes to
- * Creem's storage meter. The meter averages the `gb` property, so exactly one
- * snapshot per family per UTC day is sent, including families at 0 GB.
+ * Reports one daily snapshot per Premium family to Creem's storage meter,
+ * including families at 0 GB. A failed run releases the UTC-day claim so the
+ * scheduler can retry.
  */
 export default defineTask<{skipped?: boolean; families?: number; day?: string}>({
     meta: {
