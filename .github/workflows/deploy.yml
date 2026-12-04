@@ -108,9 +108,9 @@ jobs:
                   VHS_infisical_clientId: ${{ secrets.VHS_INFISICAL_CLIENT_ID }}
                   VHS_infisical_clientSecret: ${{ secrets.VHS_INFISICAL_CLIENT_SECRET }}
                   VHS_infisical_projectId: ${{ secrets.VHS_INFISICAL_PROJECT_ID }}
-                  VHS_infisical_environment: ${{ vars.VHS_INFISICAL_ENVIRONMENT }}
-                  VHS_infisical_secretPath: ${{ vars.VHS_INFISICAL_SECRET_PATH }}
-                  VHS_infisical_siteUrl: ${{ vars.VHS_INFISICAL_SITE_URL }}
+                  VHS_infisical_environment: ${{ vars.VHS_INFISICAL_ENVIRONMENT || 'prod' }}
+                  VHS_infisical_secretPath: ${{ vars.VHS_INFISICAL_SECRET_PATH || '/' }}
+                  VHS_infisical_siteUrl: ${{ vars.VHS_INFISICAL_SITE_URL || 'https://app.infisical.com' }}
               run: |
                   : "${CLOUDFLARE_API_TOKEN:?Set CLOUDFLARE_API_TOKEN}"
                   : "${VHS_infisical_clientId:?Set VHS_INFISICAL_CLIENT_ID}"

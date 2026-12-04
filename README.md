@@ -124,7 +124,7 @@ Every push to `master`, including a PR merge, triggers `.github/workflows/deploy
 | `VHS_CLOUDFLARE_ACCOUNT_ID`, `VHS_D1_DATABASE_ID` | Cloudflare account ID and production D1 UUID. |
 | `VHS_INFISICAL_CLIENT_ID`, `VHS_INFISICAL_CLIENT_SECRET`, `VHS_INFISICAL_PROJECT_ID` | Public Infisical bootstrap, installed as the matching case-sensitive `VHS_infisical_*` Worker secrets. |
 
-Optional Actions variables: `CLOUDFLARE_R2_BUCKET` (default `vhsfamily-media`), `VHS_INFISICAL_ENVIRONMENT` (default `prod`), `VHS_INFISICAL_SECRET_PATH` (default `/`), and `VHS_INFISICAL_SITE_URL` (default `https://app.infisical.com`). The workflow passes configured Infisical overrides to the Worker as secrets.
+Optional Actions variables: `CLOUDFLARE_R2_BUCKET` (default `vhsfamily-media`), `VHS_INFISICAL_ENVIRONMENT` (default `prod`), `VHS_INFISICAL_SECRET_PATH` (default `/`), and `VHS_INFISICAL_SITE_URL` (default `https://app.infisical.com`). The workflow writes the Infisical values or their defaults as Worker secrets on every deploy.
 
 For a manual deploy, export `CLOUDFLARE_ACCOUNT_ID`, `CLOUDFLARE_D1_DATABASE_ID`, and `CLOUDFLARE_API_TOKEN` (and `CLOUDFLARE_R2_BUCKET` if needed). Put the case-sensitive [Infisical bootstrap settings](#secrets-from-infisical) in a private JSON file, then run:
 
