@@ -1,8 +1,7 @@
 import {runTask} from "nitropack/runtime"
-import {eq} from "drizzle-orm"
 
 export default defineNitroPlugin((nitro) => {
-    if (import.meta.dev) return
+    if (import.meta.dev || import.meta.preset === "cloudflare-module") return
     let running = false
     let lastDay = ""
 
@@ -14,15 +13,7 @@ export default defineNitroPlugin((nitro) => {
         if (day === lastDay) return
         running = true
         try {
-            const claim = await db.insert(tables.billingStorageRuns).values({day}).onConflictDoNothing().returning()
-            if (claim.length) {
-                try {
-                    await runTask("billing:storage", {payload: {day}})
-                } catch (error) {
-                    await db.delete(tables.billingStorageRuns).where(eq(tables.billingStorageRuns.day, day))
-                    throw error
-                }
-            }
+            await runTask("billing:storage", {payload: {day}})
             lastDay = day
         } catch (error) {
             console.error(`[billing:storage] ${day} failed`, error)

@@ -1,6 +1,6 @@
 {
     "name": "vhsfamily",
-    "version": "26.495.11701",
+    "version": "26.495.12144",
     "private": true,
     "type": "module",
     "packageManager": "bun@1.4.0",
@@ -9,6 +9,7 @@
         "dev:local": "NODE_ENV=development bun --preload ./server/preload.ts ./node_modules/.bin/nuxt dev",
         "dev:admin": "NODE_ENV=development VHS_service=admin bun --preload ./server/preload.ts ./node_modules/.bin/nuxt dev",
         "build": "nuxt build",
+        "build:worker": "VHS_build_target=worker nuxt build && bun scripts/configure-worker.ts",
         "build:admin": "VHS_service=admin nuxt build",
         "start": "bun --preload ./server/preload.ts .output/server/index.mjs",
         "start:admin": "VHS_service=admin bun --preload ./server/preload.ts .output-admin/server/index.mjs",

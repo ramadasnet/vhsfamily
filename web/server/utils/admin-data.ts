@@ -60,7 +60,7 @@ export async function toAdminUsers(users: User[]): Promise<AdminUser[]> {
         db.select({userId: tables.oauthAccounts.userId, provider: tables.oauthAccounts.provider}).from(tables.oauthAccounts).where(inArray(tables.oauthAccounts.userId, users.map((u) => u.id)))
     ])
     const familyNames = new Map(families.map((f) => [f.id, f.name]))
-    const adminEmails = useRuntimeConfig().adminEmails
+    const adminEmails = publicRuntimeConfig().adminEmails
     return users.map((user) => {
         const familyName = familyNames.get(user.familyId)
         if (familyName === undefined) throw createError({statusCode: 404, statusMessage: "Family not found"})

@@ -45,6 +45,15 @@ test("settings.json is production-ready and the development file only overrides 
     expect(development.smtp).toEqual(production.smtp)
 })
 
+test("loads an explicit Infisical snapshot over bundled defaults", () => {
+    const settings = loadSettings(true, false, false, {
+        VHS: {public: {app: {name: "Snapshot app"}}, oauth: {google: {client: {id: "id", secret: "secret"}}}}
+    })
+    expect(settings.public.app.name).toBe("Snapshot app")
+    expect(settings.public.site.url).toBe("https://vhsfamily.com")
+    expect(settings.oauth.google.client).toEqual({id: "id", secret: "secret"})
+})
+
 test("Cloudflare SMTP is the default, but never lends its token to a custom relay", () => {
     const config = {...loadSettings(false), sharedCloudflareToken: "shared"}
     expect(smtpOptions(config)).toEqual({host: "smtp.mx.cloudflare.net", port: 465, secure: true, auth: {user: "api_token", pass: "shared"}})

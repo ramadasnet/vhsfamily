@@ -49,7 +49,7 @@ export async function reserveAiCreation(family: Family, jobId: string, opts: {in
     if (opts.includedOnly) return null
 
     const message = limits.aiCreationsPeriod === "month" ? "You have used the AI creations included this month. Buy AI credits to create more." : "You have used the 2 free AI creations. Buy AI credits to create more."
-    const price = Number(useRuntimeConfig().creem.aiCreditPrice) || 0
+    const price = Number(publicRuntimeConfig().creem.aiCreditPrice) || 0
     if (!creemEnabled() || price <= 0 || !family.billingCustomerId) {
         throw createError({statusCode: 402, statusMessage: message, data: {code: "ai_credits_required"}})
     }
@@ -93,7 +93,7 @@ export async function settleAiCreation(family: Family, jobId: string): Promise<v
         await retryCreem(`report AI usage for job ${jobId}`, () =>
             ingestUsageEvents([
                 {
-                    name: useRuntimeConfig().creem.aiEventName,
+                    name: publicRuntimeConfig().creem.aiEventName,
                     customer_id: customerId,
                     event_id: `ai:${jobId}`,
                     timestamp: now().toISOString(),

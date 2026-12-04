@@ -1,4 +1,6 @@
 import tailwindcss from "@tailwindcss/vite"
+import {createRequire} from "node:module"
+import {fileURLToPath} from "node:url"
 import {adminConfig} from "./admin/config"
 import {removeLegacyOverrides} from "./runtime-env"
 import {loadSettings} from "./server/utils/settings"
@@ -12,6 +14,8 @@ try {
 }
 removeLegacyOverrides()
 const development = process.env.NODE_ENV === "development"
+const worker = process.env.VHS_build_target === "worker"
+const workerPreview = worker && process.env.VHS_worker_preview === "true"
 if (development) publishRuntimeSettings(loadSettings(true, true))
 
 /**
@@ -75,9 +79,21 @@ const webConfig = defineNuxtConfig({
     },
 
     nitro: {
-        preset: "bun",
+        preset: worker ? "cloudflare-module" : "bun",
         experimental: {tasks: true},
-        replace: {"process.env.NITRO_BUN_IDLE_TIMEOUT": JSON.stringify("120")}
+        ...(worker ? {
+            output: {dir: ".output-worker"},
+            cloudflare: {deployConfig: true, nodeCompat: true},
+            alias: {
+                anyhow: fileURLToPath(new URL("./scripts/worker-logger.cjs", import.meta.url)),
+                eventemitter3: createRequire(import.meta.url).resolve("eventemitter3")
+            },
+            scheduledTasks: {"0 2 * * *": ["billing:storage"]}
+        } : {}),
+        replace: {
+            "process.env.NITRO_BUN_IDLE_TIMEOUT": JSON.stringify("120"),
+            "process.env.VHS_WORKER_PREVIEW": JSON.stringify(String(workerPreview))
+        }
     },
 
     typescript: {

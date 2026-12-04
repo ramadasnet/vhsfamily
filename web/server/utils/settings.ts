@@ -1,6 +1,7 @@
 import setmeup from "setmeup"
 import {flattenSettings} from "setmeup/lib/utils.js"
-import type defaults from "../../settings.json"
+import defaults from "../../settings.json"
+import devDefaults from "../../settings.development.json"
 
 type Settings = typeof defaults & {
     sharedCloudflareToken?: string
@@ -12,11 +13,14 @@ type InfisicalSettings = {VHS?: Record<string, unknown>; CLOUDFLARE?: {API?: {TO
 export async function loadStartupSecrets() {
     // The bundled preload and the Nuxt dev child share this snapshot without another Infisical request.
     if (process.env.__VHS_INFISICAL_SETTINGS !== undefined) return
-    const {required, ...options} = loadSettings().infisical
+    const secrets = await readInfisicalSettings(loadSettings().infisical)
+    process.env.__VHS_INFISICAL_SETTINGS = JSON.stringify(secrets)
+}
+
+export async function readInfisicalSettings({required, ...options}: Settings["infisical"]): Promise<InfisicalSettings> {
     if (!options.clientId) {
         if (required) throw new Error("VHS_infisical_clientId is required")
-        process.env.__VHS_INFISICAL_SETTINGS = "{}"
-        return
+        return {}
     }
     // Pass every connection option so SetMeUp cannot fall back to its own environment variables.
     for (const [key, value] of Object.entries(options)) {
@@ -29,19 +33,22 @@ export async function loadStartupSecrets() {
             throw new Error("Could not load settings from Infisical; check the VHS_infisical_* configuration and machine identity access")
         })
     if (loaded?.VHS) delete loaded.VHS.infisical
-    const token = loaded?.CLOUDFLARE?.API?.TOKEN
-    process.env.__VHS_INFISICAL_SETTINGS = JSON.stringify({VHS: loaded?.VHS, CLOUDFLARE: {API: {TOKEN: token}}})
+    return {VHS: loaded?.VHS, CLOUDFLARE: {API: {TOKEN: loaded?.CLOUDFLARE?.API?.TOKEN}}}
 }
 
-export function loadSettings(includeEnv = true, development = process.env.NODE_ENV === "development", admin = process.env.VHS_service === "admin") {
+export function loadSettings(
+    includeEnv = true,
+    development = process.env.NODE_ENV === "development",
+    admin = process.env.VHS_service === "admin",
+    infisical?: InfisicalSettings
+) {
     const store = setmeup.newInstance()
-    if (!store.load(development ? ["settings.json", "settings.development.json"] : ["settings.json"])) {
-        throw new Error("Could not load settings.json")
-    }
+    store.loadJson(defaults)
+    if (development) store.loadJson(devDefaults)
     const settings = store.settings as Settings
     if (admin) store.loadJson(settings.admin.defaults)
     if (includeEnv) {
-        const infisical: InfisicalSettings = JSON.parse(process.env.__VHS_INFISICAL_SETTINGS ?? "{}")
+        infisical ??= JSON.parse(process.env.__VHS_INFISICAL_SETTINGS ?? "{}") as InfisicalSettings
         // SetMeUp parses the unchanged VHS_ secret prefix as a namespace.
         store.loadJson(infisical, {rootKey: "VHS"})
         const emptyOverrides = flattenSettings(infisical.VHS, "VHS_")

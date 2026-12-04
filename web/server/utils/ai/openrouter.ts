@@ -22,7 +22,7 @@ export interface GeneratedImage {
 }
 
 function headers(apiKey: string) {
-  const cfg = useRuntimeConfig()
+  const cfg = publicRuntimeConfig()
   return {
     'Authorization': `Bearer ${apiKey}`,
     'Content-Type': 'application/json',
@@ -32,11 +32,11 @@ function headers(apiKey: string) {
 }
 
 export function isOpenRouterConfigured(): boolean {
-  return !!useRuntimeConfig().openrouter.apiKey
+  return !!publicRuntimeConfig().openrouter.apiKey
 }
 
 export async function generateImage(opts: GenerateImageOptions): Promise<GeneratedImage> {
-  const cfg = useRuntimeConfig()
+  const cfg = publicRuntimeConfig()
   const apiKey = cfg.openrouter.apiKey
   if (!apiKey) {
     throw createError({ statusCode: 503, statusMessage: 'AI image generation is not configured (VHS_openrouter_api_key)' })
@@ -104,7 +104,7 @@ async function callImages(
  * good image prompt; also the entry point for future "AI story" scripts).
  */
 export async function completeText(prompt: string, opts: { model?: string, system?: string } = {}): Promise<string> {
-  const cfg = useRuntimeConfig()
+  const cfg = publicRuntimeConfig()
   const apiKey = cfg.openrouter.apiKey
   if (!apiKey) throw createError({ statusCode: 503, statusMessage: 'OpenRouter is not configured' })
 
