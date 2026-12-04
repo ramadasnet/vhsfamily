@@ -105,22 +105,32 @@ The transport defaults to Cloudflare SMTP (`smtp.mx.cloudflare.net:465`, implici
 
 Set `VHS_cloudflare_account_id` and `VHS_d1_database_id` for the existing database, and `VHS_r2_bucket` for the existing private media bucket (default: `vhsfamily-media`). D1 REST uses `VHS_d1_api_token` or falls back to `CLOUDFLARE_API_TOKEN` with **D1: Edit**. R2 uses `VHS_r2_api_token_value` and `VHS_r2_api_token_id`, or falls back to `CLOUDFLARE_API_TOKEN` and `VHS_cloudflare_api_token_id`. The token must have R2 object read/write access to the bucket; its ID is the S3 access key and SHA-256 of the token value is the S3 secret key. Prefer separately scoped tokens.
 
-### Release from Git tags
+### Deploy on pushes to master
 
-GitHub Actions (`.github/workflows/deploy.yml`) publishes the image when a `v*` tag is pushed from `master`. To release, run from an up-to-date, clean `master`:
+Every push to `master`, including a PR merge, triggers `.github/workflows/deploy.yml`. Runs are serialized. The workflow typechecks both apps, runs tests, builds the public image, applies D1 migrations, publishes `ghcr.io/ramadasnet/vhsfamily:<7-character-commit-sha>` and `:latest`, then replaces the VPS's `vhsfamily` container using the commit-specific image. From a clean local `master` that includes the current remote `master`, `make deploy` pushes already-committed changes without creating a release commit or tag. With no new commits, there is no push event.
 
-```bash
-make deploy
-# sets the date-based version in web/package.json, commits "Release vX", tags vX and pushes both
-```
+Before merging or pushing to `master`, configure the following [GitHub Actions secrets](https://github.com/ramadasnet/vhsfamily/settings/secrets/actions):
 
-The workflow checks both apps, builds the image, runs `bun run db:migrate:remote` as a separate step, and pushes `ghcr.io/ramadasnet/vhsfamily:v<tag>`. Set `VHS_CLOUDFLARE_ACCOUNT_ID`, `VHS_D1_DATABASE_ID` and either `VHS_D1_API_TOKEN` or `CLOUDFLARE_API_TOKEN` in [GitHub Actions secrets](https://github.com/ramadasnet/vhsfamily/settings/secrets/actions). The workflow exposes these under the corresponding lowercase-suffix runtime names. To run migrations independently from `web/`, use `VHS_cloudflare_account_id`, `VHS_d1_database_id` and either `VHS_d1_api_token` or `CLOUDFLARE_API_TOKEN`. The image contains no application secrets; CI does not update a running container or move the domain.
+| Secret | What to set |
+| --- | --- |
+| `VHS_CLOUDFLARE_ACCOUNT_ID`, `VHS_D1_DATABASE_ID` | Account ID and database UUID for production migrations. |
+| `VHS_D1_API_TOKEN` or `CLOUDFLARE_API_TOKEN` | A Cloudflare API token with **D1: Edit**. Prefer the dedicated token. |
+| `VPS_HOST`, `VPS_USER`, `VPS_SSH_KEY` | SSH hostname or IP reachable from GitHub Actions, deploy user with Docker access, and private key authorized on the VPS. |
+| `VPS_PORT` | Optional SSH port, defaults to `22`. |
+| `VPS_HOST_FINGERPRINT` | Recommended: trusted SHA256 fingerprint of the VPS SSH host key. |
+| `VPS_ENV_FILE` | Optional path on the VPS, defaults to `/etc/vhsfamily/vhsfamily.env`. Set the path (not file contents) as an Actions variable or secret; the variable takes precedence. |
 
-Run the versioned image behind an HTTPS reverse proxy. Pass the environment or Infisical bootstrap settings, a `VHS_session_password` of at least 32 characters, and at least one complete web OAuth provider. `VHS_public_site_url` defaults to `https://vhsfamily.com`. For a local image build, use `docker build -t vhsfamily .` from `web/`.
+Install Docker on the VPS and create the protected runtime env file, readable by the deploy user. It must supply the application's production settings or [Infisical bootstrap credentials](#secrets-from-infisical); neither goes into the image. If the GHCR package is private, **log in once on the VPS as the deploy user** with `docker login ghcr.io`, using a GitHub classic personal access token with `read:packages` and package access. The SSH step pulls the image before stopping the old container and binds the new container to `127.0.0.1:3003`. The VPS admin service and Cloudflare routing remain separate.
+
+To run migrations independently from `web/`, run `bun run db:migrate:remote` with `VHS_cloudflare_account_id`, `VHS_d1_database_id` and either `VHS_d1_api_token` or `CLOUDFLARE_API_TOKEN`.
+
+### Manual deployment
+
+Run the commit-specific image behind an HTTPS reverse proxy. Pass the environment or Infisical bootstrap settings, a `VHS_session_password` of at least 32 characters, and at least one complete web OAuth provider. `VHS_public_site_url` defaults to `https://vhsfamily.com`. For a local image build, use `docker build -t vhsfamily .` from `web/`.
 
 ```bash
 docker run -d --name vhsfamily --restart unless-stopped \
-  --env-file /secure/path/vhsfamily.env -p 127.0.0.1:3003:3003 ghcr.io/ramadasnet/vhsfamily:<tag>
+  --env-file /etc/vhsfamily/vhsfamily.env -p 127.0.0.1:3003:3003 ghcr.io/ramadasnet/vhsfamily:<short-sha>
 ```
 
 Stage the container against the existing resources first. Verify sign-in, media seeking and multipart uploads, then switch the domain from the Worker to the proxy without changing hostnames or OAuth callback URLs. Stop scheduling the Worker's billing cron before running the new scheduler with billing enabled. In-flight uploads from the old Worker binding may need to be restarted.

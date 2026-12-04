@@ -1,12 +1,12 @@
-# Publish the Bun image and migrate D1 when a version tag (v*) is pushed.
-name: Release VHS Family
+# Build, migrate D1, and roll out the Bun container on every push to master.
+name: Deploy VHS Family
 on:
     push:
-        tags:
-            - "v*"
+        branches: [master]
 concurrency:
     group: deploy
     cancel-in-progress: false
+    queue: max
 permissions:
     contents: read
     packages: write
@@ -19,15 +19,6 @@ jobs:
                 working-directory: web
         steps:
             - uses: actions/checkout@v7
-              with:
-                  fetch-depth: 0
-
-            - name: Verify tag is on master
-              run: |
-                  if ! git merge-base --is-ancestor "$GITHUB_SHA" origin/master; then
-                      echo "::error::Only tags pointing to commits on master can be released."
-                      exit 1
-                  fi
 
             - uses: oven-sh/setup-bun@v2
               with:
@@ -43,7 +34,12 @@ jobs:
               run: bun run test
 
             - name: Build production image
-              run: docker build -t "ghcr.io/${GITHUB_REPOSITORY,,}:${GITHUB_REF_NAME}" .
+              id: image
+              run: |
+                  repository="ghcr.io/${GITHUB_REPOSITORY,,}"
+                  image="$repository:${GITHUB_SHA::7}"
+                  docker build -t "$image" -t "$repository:latest" .
+                  echo "image=$image" >> "$GITHUB_OUTPUT"
 
             - name: Apply D1 migrations
               env:
@@ -59,6 +55,35 @@ jobs:
                   username: ${{ github.actor }}
                   password: ${{ secrets.GITHUB_TOKEN }}
 
-            - name: Publish versioned image
+            - name: Publish images
+              env:
+                  VHS_IMAGE: ${{ steps.image.outputs.image }}
               run: |
-                  docker push "ghcr.io/${GITHUB_REPOSITORY,,}:${GITHUB_REF_NAME}"
+                  docker push "$VHS_IMAGE"
+                  docker push "${VHS_IMAGE%:*}:latest"
+
+            - name: Deploy to VPS
+              uses: appleboy/ssh-action@0ff4204d59e8e51228ff73bce53f80d53301dee2 # v1.2.5
+              env:
+                  VHS_IMAGE: ${{ steps.image.outputs.image }}
+                  VPS_ENV_FILE: ${{ vars.VPS_ENV_FILE || secrets.VPS_ENV_FILE || '/etc/vhsfamily/vhsfamily.env' }}
+              with:
+                  host: ${{ secrets.VPS_HOST }}
+                  username: ${{ secrets.VPS_USER }}
+                  key: ${{ secrets.VPS_SSH_KEY }}
+                  port: ${{ secrets.VPS_PORT || '22' }}
+                  fingerprint: ${{ secrets.VPS_HOST_FINGERPRINT }}
+                  envs: VHS_IMAGE,VPS_ENV_FILE
+                  script: |
+                      set -eu
+                      if [ ! -r "$VPS_ENV_FILE" ]; then
+                          echo "The VPS environment file is not readable."
+                          exit 1
+                      fi
+                      docker pull "$VHS_IMAGE"
+                      container_id=$(docker ps -aq --filter 'name=^/vhsfamily$')
+                      if [ -n "$container_id" ]; then
+                          docker rm -f vhsfamily
+                      fi
+                      docker run -d --name vhsfamily --restart unless-stopped \
+                          --env-file "$VPS_ENV_FILE" -p 127.0.0.1:3003:3003 "$VHS_IMAGE"
