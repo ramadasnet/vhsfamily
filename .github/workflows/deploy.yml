@@ -1,45 +1,103 @@
-# Build, migrate D1, and roll out the Bun container on every push to master.
+# Build and deploy both VHS Family containers on pushes to master.
 name: Deploy VHS Family
 on:
     push:
         branches: [master]
+    workflow_dispatch:
 concurrency:
     group: deploy
     cancel-in-progress: false
-permissions:
-    contents: read
-    packages: write
 jobs:
-    deploy:
+    check:
+        if: github.ref == 'refs/heads/master'
         runs-on: ubuntu-latest
         timeout-minutes: 20
+        permissions:
+            contents: read
         defaults:
             run:
                 working-directory: web
         steps:
             - uses: actions/checkout@v7
-
             - uses: oven-sh/setup-bun@v2
               with:
                   bun-version-file: web/package.json
-
             - name: Install
               run: bun install --frozen-lockfile
-
             - name: Typecheck
               run: bun run typecheck && bun run typecheck:admin
-
             - name: Test
               run: bun run test
 
-            - name: Build production image
-              id: image
+    build:
+        needs: check
+        name: build (${{ matrix.image }}, ${{ matrix.arch }})
+        runs-on: ${{ matrix.runner }}
+        timeout-minutes: 30
+        permissions:
+            contents: read
+            packages: write
+        strategy:
+            matrix:
+                image: [vhsfamily, vhsfamily-admin]
+                arch: [amd64, arm64]
+                include:
+                    - image: vhsfamily
+                      dockerfile: web/Dockerfile
+                    - image: vhsfamily-admin
+                      dockerfile: web/admin/Dockerfile
+                    - arch: amd64
+                      runner: ubuntu-latest
+                    - arch: arm64
+                      runner: ubuntu-24.04-arm
+        steps:
+            - uses: actions/checkout@v7
+            - id: image
+              run: echo "name=ghcr.io/${GITHUB_REPOSITORY_OWNER,,}/${{ matrix.image }}" >> "$GITHUB_OUTPUT"
+            - uses: docker/setup-buildx-action@v4
+            - uses: docker/login-action@v4
+              with:
+                  registry: ghcr.io
+                  username: ${{ github.actor }}
+                  password: ${{ secrets.GITHUB_TOKEN }}
+            - id: build
+              uses: docker/build-push-action@v7
+              with:
+                  context: web
+                  file: ${{ matrix.dockerfile }}
+                  platforms: linux/${{ matrix.arch }}
+                  outputs: type=image,name=${{ steps.image.outputs.name }},push-by-digest=true,name-canonical=true,push=true
+                  cache-from: type=gha,scope=${{ matrix.image }}-${{ matrix.arch }}
+                  cache-to: type=gha,scope=${{ matrix.image }}-${{ matrix.arch }},mode=max
+            - name: Export digest
+              env:
+                  DIGEST: ${{ steps.build.outputs.digest }}
               run: |
-                  repository="ghcr.io/${GITHUB_REPOSITORY,,}"
-                  image="$repository:${GITHUB_SHA::7}"
-                  docker build -t "$image" -t "$repository:latest" .
-                  echo "image=$image" >> "$GITHUB_OUTPUT"
+                  mkdir -p "$RUNNER_TEMP/digests"
+                  touch "$RUNNER_TEMP/digests/${DIGEST#sha256:}"
+            - uses: actions/upload-artifact@v7
+              with:
+                  name: digests-${{ matrix.image }}-${{ matrix.arch }}
+                  path: ${{ runner.temp }}/digests/*
+                  if-no-files-found: error
+                  retention-days: 1
 
+    migrate:
+        needs: build
+        runs-on: ubuntu-latest
+        timeout-minutes: 20
+        permissions:
+            contents: read
+        defaults:
+            run:
+                working-directory: web
+        steps:
+            - uses: actions/checkout@v7
+            - uses: oven-sh/setup-bun@v2
+              with:
+                  bun-version-file: web/package.json
+            - name: Install
+              run: bun install --frozen-lockfile
             - name: Apply D1 migrations
               env:
                   CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
@@ -48,41 +106,77 @@ jobs:
                   VHS_d1_api_token: ${{ secrets.VHS_d1_api_token }}
               run: bun run db:migrate:remote
 
-            - uses: docker/login-action@v3
+    merge:
+        needs: migrate
+        name: publish (${{ matrix.image }})
+        runs-on: ubuntu-latest
+        timeout-minutes: 20
+        permissions:
+            contents: read
+            packages: write
+        strategy:
+            matrix:
+                image: [vhsfamily, vhsfamily-admin]
+        steps:
+            - id: image
+              run: echo "name=ghcr.io/${GITHUB_REPOSITORY_OWNER,,}/${{ matrix.image }}" >> "$GITHUB_OUTPUT"
+            - uses: actions/download-artifact@v8
+              with:
+                  path: ${{ runner.temp }}/digests
+                  pattern: digests-${{ matrix.image }}-*
+                  merge-multiple: true
+            - uses: docker/setup-buildx-action@v4
+            - uses: docker/login-action@v4
               with:
                   registry: ghcr.io
                   username: ${{ github.actor }}
                   password: ${{ secrets.GITHUB_TOKEN }}
-
-            - name: Publish images
+            - name: Create multi-arch manifest
+              working-directory: ${{ runner.temp }}/digests
               env:
-                  VHS_IMAGE: ${{ steps.image.outputs.image }}
+                  IMAGE: ${{ steps.image.outputs.name }}
               run: |
-                  docker push "$VHS_IMAGE"
-                  docker push "${VHS_IMAGE%:*}:latest"
+                  shopt -s nullglob
+                  digests=(*)
+                  if [ "${#digests[@]}" -ne 2 ]; then
+                      echo "::error::Expected two image digests for $IMAGE"
+                      exit 1
+                  fi
+                  refs=()
+                  for digest in "${digests[@]}"; do
+                      refs+=("$IMAGE@sha256:$digest")
+                  done
+                  docker buildx imagetools create -t "$IMAGE:$GITHUB_SHA" -t "$IMAGE:latest" "${refs[@]}"
+                  docker buildx imagetools inspect "$IMAGE:$GITHUB_SHA"
 
-            - name: Deploy to VPS
-              uses: appleboy/ssh-action@0ff4204d59e8e51228ff73bce53f80d53301dee2 # v1.2.5
+    deploy:
+        needs: merge
+        runs-on: ubuntu-latest
+        timeout-minutes: 5
+        permissions: {}
+        env:
+            DOKPLOY_ENABLED: ${{ secrets.DOKPLOY_API_KEY != '' && secrets.DOKPLOY_URL != '' }}
+        steps:
+            - name: Redeploy in Dokploy
+              if: env.DOKPLOY_ENABLED == 'true'
               env:
-                  VHS_IMAGE: ${{ steps.image.outputs.image }}
-                  VPS_ENV_FILE: ${{ vars.VPS_ENV_FILE || secrets.VPS_ENV_FILE || '/etc/vhsfamily/vhsfamily.env' }}
-              with:
-                  host: ${{ secrets.VPS_HOST }}
-                  username: ${{ secrets.VPS_USER }}
-                  key: ${{ secrets.VPS_SSH_KEY }}
-                  port: ${{ secrets.VPS_PORT || '22' }}
-                  fingerprint: ${{ secrets.VPS_HOST_FINGERPRINT }}
-                  envs: VHS_IMAGE,VPS_ENV_FILE
-                  script: |
-                      set -eu
-                      if [ ! -r "$VPS_ENV_FILE" ]; then
-                          echo "The VPS environment file is not readable."
-                          exit 1
-                      fi
-                      docker pull "$VHS_IMAGE"
-                      container_id=$(docker ps -aq --filter 'name=^/vhsfamily$')
-                      if [ -n "$container_id" ]; then
-                          docker rm -f vhsfamily
-                      fi
-                      docker run -d --name vhsfamily --restart unless-stopped \
-                          --env-file "$VPS_ENV_FILE" -p 127.0.0.1:3003:3003 "$VHS_IMAGE"
+                  DOKPLOY_URL: ${{ secrets.DOKPLOY_URL }}
+                  DOKPLOY_API_KEY: ${{ secrets.DOKPLOY_API_KEY }}
+                  DOKPLOY_PUBLIC_APP_ID: ${{ secrets.DOKPLOY_PUBLIC_APP_ID }}
+                  DOKPLOY_ADMIN_APP_ID: ${{ secrets.DOKPLOY_ADMIN_APP_ID }}
+              run: |
+                  if [ -z "$DOKPLOY_PUBLIC_APP_ID" ] || [ -z "$DOKPLOY_ADMIN_APP_ID" ]; then
+                      echo "::error::Set both DOKPLOY_PUBLIC_APP_ID and DOKPLOY_ADMIN_APP_ID before enabling Dokploy redeploys"
+                      exit 1
+                  fi
+                  for app_id in "$DOKPLOY_PUBLIC_APP_ID" "$DOKPLOY_ADMIN_APP_ID"; do
+                      status=$(curl -fsS --max-time 30 \
+                          -o /dev/null -w '%{http_code}' -X POST "$DOKPLOY_URL/api/application.deploy" \
+                          -H "x-api-key: $DOKPLOY_API_KEY" \
+                          -H "Content-Type: application/json" \
+                          -d "$(jq -cn --arg id "$app_id" '{applicationId: $id}')")
+                      case "$status" in
+                          2??) ;;
+                          *) echo "::error::Dokploy returned HTTP $status"; exit 1 ;;
+                      esac
+                  done

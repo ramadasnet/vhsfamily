@@ -18,7 +18,7 @@ Paths like `server/utils/…` below are relative to `web/`. `bun run lint` calls
 
 ## Admin area
 
-- `web/admin/` builds a separate Nuxt server (`bun run build:admin`) for the VPS; the public container does not serve its pages or browser API.
+- `web/admin/` builds a separate Nuxt server (`bun run build:admin`) for Dokploy; the public container does not serve its pages or browser API.
 - The admin uses its own Google OAuth client and session cookie. Its server calls the backend's `/api/internal/admin/*`; `requireAdmin` checks the service token, linked Google subject, and verified email against `VHS_admin_emails`. Only the public backend connects to D1 and R2.
 
 ## Native app contract
@@ -36,6 +36,6 @@ Paths like `server/utils/…` below are relative to `web/`. `bun run lint` calls
 
 ## Releases
 
-- Every push to `master` queues a public deployment: CI checks both apps, builds `web/Dockerfile`, migrates D1, publishes short-SHA and `latest` GHCR images, then rolls out the SHA image to the VPS over SSH. `make deploy` pushes committed changes from clean local `master` without tagging. See [VPS setup and Actions secrets](README.md#deploy-on-pushes-to-master); the admin deploy is separate.
+- Pushes to `master` or a manual run on `master` check both apps, build AMD64/ARM64 images, migrate D1 once, publish full-SHA and `latest` GHCR tags, then request redeploys of both applications on the same Dokploy server if configured. `make deploy` pushes committed changes from clean local `master` without tagging. See [Dokploy setup and Actions secrets](README.md#auto-deploy-to-dokploy).
 - `cd web && bun run start` starts the production build with the Infisical preload. Both containers use SetMeUp to load `web/settings.json`, layer `web/settings.development.json` only in development, and read settings once at startup. The `infisical` block and its `VHS_infisical_*` overrides are passed to SetMeUp's built-in loader. Stored app secrets keep the same nested `VHS_*` names as the environment (for example, `VHS_session_password`), with `CLOUDFLARE_API_TOKEN` as the unprefixed fallback. Nonempty environment values override Infisical. See [deploy settings and renames](README.md#renaming-settings-at-deployment).
 - Development uses local Bun SQLite and filesystem blobs; production uses D1 REST and R2 S3. `cd web && bun run db:migrate:remote` applies migrations explicitly. A unique D1 claim prevents replicas from running the daily 02:00 UTC storage billing task twice.

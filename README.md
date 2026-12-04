@@ -101,13 +101,22 @@ Rename `CLOUDFLARE_ACCOUNT_ID` → `VHS_cloudflare_account_id`, `CLOUDFLARE_D1_D
 
 The transport defaults to Cloudflare SMTP (`smtp.mx.cloudflare.net:465`, implicit TLS, user `api_token`). Set `VHS_smtp_password` or use `CLOUDFLARE_API_TOKEN` with **Email Sending: Edit**. Configure a sender domain in Cloudflare; free-plan recipients must be verified. A custom `VHS_smtp_host` or `VHS_smtp_user` never receives the shared token. Use `VHS_smtp_port` and `VHS_smtp_secure` to configure the relay; when implicit TLS is disabled the transport requires STARTTLS. No invite emails are sent automatically.
 
-## Deploying the Bun container
+## Deploying the containers to Dokploy
 
 Set `VHS_cloudflare_account_id` and `VHS_d1_database_id` for the existing database, and `VHS_r2_bucket` for the existing private media bucket (default: `vhsfamily-media`). D1 REST uses `VHS_d1_api_token` or falls back to `CLOUDFLARE_API_TOKEN` with **D1: Edit**. R2 uses `VHS_r2_api_token_value` and `VHS_r2_api_token_id`, or falls back to `CLOUDFLARE_API_TOKEN` and `VHS_cloudflare_api_token_id`. The token must have R2 object read/write access to the bucket; its ID is the S3 access key and SHA-256 of the token value is the S3 secret key. Prefer separately scoped tokens.
 
-### Deploy on pushes to master
+### Auto-deploy to Dokploy
 
-Every push to `master`, including a PR merge, triggers `.github/workflows/deploy.yml`. Runs are serialized. The workflow typechecks both apps, runs tests, builds the public image, applies D1 migrations, publishes `ghcr.io/ramadasnet/vhsfamily:<7-character-commit-sha>` and `:latest`, then replaces the VPS's `vhsfamily` container using the commit-specific image. From a clean local `master` that includes the current remote `master`, `make deploy` pushes already-committed changes without creating a release commit or tag. With no new commits, there is no push event.
+Every push to `master`, including a PR merge, triggers `.github/workflows/deploy.yml`. You can also use **Run workflow** on `master`. The workflow typechecks both apps, runs tests, builds both images for AMD64 and ARM64, applies D1 migrations once, publishes full commit SHA and `latest` tags for each image, then requests both redeploys in [Dokploy](https://dokploy.com). From a clean local `master` that includes the current remote `master`, `make deploy` pushes already-committed changes without creating a release commit or tag.
+
+Create two applications on the same Dokploy server, each with Docker as its source:
+
+| Application | Docker image | Domain destination |
+| --- | --- | --- |
+| Public | `ghcr.io/ramadasnet/vhsfamily:latest` | `vhsfamily.com` → container port `3003` |
+| Admin | `ghcr.io/ramadasnet/vhsfamily-admin:latest` | `admin.vhsfamily.com` → container port `3004` |
+
+Point both HTTPS hostnames at Dokploy. For private images, set `ghcr.io` as the Docker registry and add a GitHub username and a classic personal access token with `read:packages` and access to both packages. In the public app's Dokploy environment, provide the production settings directly or set the [Infisical bootstrap credentials](#secrets-from-infisical). The public app needs D1 and R2 credentials, a `VHS_session_password` of at least 32 characters, and at least one complete web OAuth provider. See [admin settings](#admin-settings-in-dokploy) for the separate admin environment.
 
 Before merging or pushing to `master`, configure the following [GitHub Actions secrets](https://github.com/ramadasnet/vhsfamily/settings/secrets/actions):
 
@@ -115,12 +124,12 @@ Before merging or pushing to `master`, configure the following [GitHub Actions s
 | --- | --- |
 | `VHS_CLOUDFLARE_ACCOUNT_ID`, `VHS_D1_DATABASE_ID` | Account ID and database UUID for production migrations. |
 | `VHS_D1_API_TOKEN` or `CLOUDFLARE_API_TOKEN` | A Cloudflare API token with **D1: Edit**. Prefer the dedicated token. |
-| `VPS_HOST`, `VPS_USER`, `VPS_SSH_KEY` | SSH hostname or IP reachable from GitHub Actions, deploy user with Docker access, and private key authorized on the VPS. |
-| `VPS_PORT` | Optional SSH port, defaults to `22`. |
-| `VPS_HOST_FINGERPRINT` | Recommended: trusted SHA256 fingerprint of the VPS SSH host key. |
-| `VPS_ENV_FILE` | Optional path on the VPS, defaults to `/etc/vhsfamily/vhsfamily.env`. Set the path (not file contents) as an Actions variable or secret; the variable takes precedence. |
+| `DOKPLOY_URL` | Base URL of your Dokploy instance, reachable from GitHub Actions, without a trailing slash. |
+| `DOKPLOY_API_KEY` | Dokploy API key (Settings → Profile → API/CLI). |
+| `DOKPLOY_PUBLIC_APP_ID` | Public app's `applicationId` (the last segment of its URL in Dokploy). |
+| `DOKPLOY_ADMIN_APP_ID` | Admin app's `applicationId` (the last segment of its URL in Dokploy). |
 
-Install Docker on the VPS and create the protected runtime env file, readable by the deploy user. It must supply the application's production settings or [Infisical bootstrap credentials](#secrets-from-infisical); neither goes into the image. If the GHCR package is private, **log in once on the VPS as the deploy user** with `docker login ghcr.io`, using a GitHub classic personal access token with `read:packages` and package access. The SSH step pulls the image before stopping the old container and binds the new container to `127.0.0.1:3003`. The VPS admin service and Cloudflare routing remain separate.
+CI still publishes both images if either `DOKPLOY_URL` or `DOKPLOY_API_KEY` is unset, but skips redeployment. When both are configured, either missing application ID fails the deploy job before it calls Dokploy.
 
 To run migrations independently from `web/`, run `bun run db:migrate:remote` with `VHS_cloudflare_account_id`, `VHS_d1_database_id` and either `VHS_d1_api_token` or `CLOUDFLARE_API_TOKEN`.
 
@@ -130,26 +139,17 @@ Run the commit-specific image behind an HTTPS reverse proxy. Pass the environmen
 
 ```bash
 docker run -d --name vhsfamily --restart unless-stopped \
-  --env-file /etc/vhsfamily/vhsfamily.env -p 127.0.0.1:3003:3003 ghcr.io/ramadasnet/vhsfamily:<short-sha>
+  --env-file /secure/path/vhsfamily.env -p 127.0.0.1:3003:3003 ghcr.io/ramadasnet/vhsfamily:<commit-sha>
 ```
 
 Stage the container against the existing resources first. Verify sign-in, media seeking and multipart uploads, then switch the domain from the Worker to the proxy without changing hostnames or OAuth callback URLs. Stop scheduling the Worker's billing cron before running the new scheduler with billing enabled. In-flight uploads from the old Worker binding may need to be restarted.
 
-## Deploying the admin service to a VPS
+### Admin settings in Dokploy
 
-1. Choose a dedicated HTTPS hostname (for example, `admin.vhsfamily.com`). Point it at the VPS and terminate TLS at a reverse proxy. The public container does not serve the admin site or `/api/admin/*`.
-2. Create a separate Google Web OAuth client with the exact callback `https://<admin-host>/auth/google`. Every admin must have signed into VHS Family with Google, and the verified Google email must match the app account and the backend's comma-separated `VHS_admin_emails`.
-3. In the backend's Infisical folder, set `VHS_admin_emails` and `VHS_admin_service_token` (use a random token, e.g. `openssl rand -hex 32`). In a **separate admin Infisical folder**, set the same `VHS_admin_service_token`, a **different** `VHS_session_password`, and the admin client's `VHS_oauth_google_client_id` and `VHS_oauth_google_client_secret`. Give the VPS its own Universal Auth identity with access only to the admin folder. The admin does not need D1/R2 credentials.
-4. Release the backend, then build and run the admin image from the same checkout. From `web/`:
-
-   ```bash
-   docker build -f admin/Dockerfile -t vhsfamily-admin .
-   docker run -d --name vhsfamily-admin --restart unless-stopped \
-     --env-file /secure/path/vhsfamily-admin.env -p 127.0.0.1:3004:3004 vhsfamily-admin
-   ```
-
-   The VPS env file holds `VHS_infisical_clientId`, `VHS_infisical_clientSecret`, `VHS_infisical_projectId`, the admin `VHS_infisical_secretPath`, and `VHS_admin_origin=https://<admin-host>` (no trailing slash). `VHS_admin_backend_origin` defaults to `https://vhsfamily.com`. Proxy the admin hostname to the loopback port; do not expose it directly. Restart the container to pick up Infisical changes; rotate the shared token on both services together.
-5. Verify the public site returns 404 for `/admin`; then sign into the admin hostname with an allowlisted account and check the dashboard. Verify a non-allowlisted Google account gets denied.
+1. Use a dedicated HTTPS hostname, such as `admin.vhsfamily.com`. The public container does not serve the admin site or `/api/admin/*`. Create a separate Google Web OAuth client with the exact callback `https://<admin-host>/auth/google`. Every admin must have signed into VHS Family with Google, and the verified Google email must match the app account and the backend's comma-separated `VHS_admin_emails`.
+2. In the backend's settings, set `VHS_admin_emails` and `VHS_admin_service_token` (use a random token, e.g. `openssl rand -hex 32`). In a **separate admin Infisical folder**, set the same `VHS_admin_service_token`, a **different** `VHS_session_password`, and the admin client's `VHS_oauth_google_client_id` and `VHS_oauth_google_client_secret`. Give the admin application its own Universal Auth identity with access only to the admin folder. It does not need D1/R2 credentials.
+3. In the admin application's Dokploy environment, set `VHS_infisical_clientId`, `VHS_infisical_clientSecret`, `VHS_infisical_projectId`, the admin `VHS_infisical_secretPath`, and `VHS_admin_origin=https://<admin-host>` (no trailing slash). `VHS_admin_backend_origin` defaults to `https://vhsfamily.com`; override it with the public app's HTTPS origin if different. Restart the application to pick up Infisical changes; rotate the shared token on both services together.
+4. Verify the public site returns 404 for `/admin`; then sign into the admin hostname with an allowlisted account and check the dashboard. Verify a non-allowlisted Google account gets denied.
 
 For local admin development, run `bun run dev:local` on port 3003 and `bun run dev:admin` on port 3004. Use a development Google client with `http://localhost:3004/auth/google`, a local admin allowlist, and the same local service token in both processes.
 
@@ -183,7 +183,7 @@ The public `/downloads` page shows each link only once it's configured with an H
 ```
 web/                     Nuxt project (web app + API), deployed in a Bun container
 web/app/                 Nuxt app (pages, components, composables, middleware)
-web/admin/               Separate Nuxt admin app and VPS container
+web/admin/               Separate Nuxt admin app and container
 web/server/api/          REST endpoints (albums, videos, upload, imports, family, invites)
 web/server/routes/       OAuth callbacks (/auth/*) and authenticated media streaming (/media/*)
 web/server/db/schema.ts  Drizzle schema (families, users, oauth_accounts, family_invites,

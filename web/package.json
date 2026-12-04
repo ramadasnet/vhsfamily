@@ -1,6 +1,6 @@
 {
     "name": "vhsfamily",
-    "version": "26.495.11700",
+    "version": "26.495.11701",
     "private": true,
     "type": "module",
     "packageManager": "bun@1.4.0",
