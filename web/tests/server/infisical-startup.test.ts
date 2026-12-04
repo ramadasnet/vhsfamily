@@ -85,6 +85,63 @@ test("SetMeUp loads Infisical once at startup and fills only missing or empty VH
     }
 })
 
+test("Worker startup retries a failed Infisical load and caches the successful snapshot", async () => {
+    let logins = 0
+    let reads = 0
+    using mock = Bun.serve({
+        hostname: "127.0.0.1",
+        port: 0,
+        fetch(request) {
+            const {pathname} = new URL(request.url)
+            if (pathname === "/api/v1/auth/universal-auth/login") {
+                if (++logins === 1) return new Response(null, {status: 401})
+                return Response.json({accessToken: "test-access-token"})
+            }
+            if (pathname === "/api/v4/secrets") {
+                reads++
+                return Response.json({
+                    secrets: [
+                        {secretKey: "VHS_session_password", secretValue: "local-test-session-key".repeat(2)},
+                        {secretKey: "VHS_oauth_google_client_id", secretValue: "test-google-client"},
+                        {secretKey: "VHS_oauth_google_client_secret", secretValue: "test-google-secret"}
+                    ]
+                })
+            }
+            return new Response(null, {status: 404})
+        }
+    })
+    const source = `
+        import {mock} from "bun:test"
+        import {strict as assert} from "node:assert"
+        mock.module("nitropack/runtime", () => ({useRuntimeConfig() { throw new Error("Unexpected Nitro fallback") }}))
+        const {initWorkerConfig, publicRuntimeConfig} = await import("./server/utils/public-config")
+        const failed = initWorkerConfig()
+        assert.equal(initWorkerConfig(), failed)
+        await assert.rejects(failed, /Could not load settings from Infisical/)
+        const retry = initWorkerConfig()
+        assert.notEqual(retry, failed)
+        assert.equal(initWorkerConfig(), retry)
+        const config = await retry
+        assert.equal(config.oauth.google.clientId, "test-google-client")
+        assert.equal(publicRuntimeConfig(), config)
+        assert.equal(initWorkerConfig(), retry)
+    `
+    const startup = Bun.spawn([process.execPath, "--no-env-file", "-e", source], {
+        env: {
+            VHS_infisical_clientId: "test-client",
+            VHS_infisical_clientSecret: "test-bootstrap-secret",
+            VHS_infisical_projectId: "test-project",
+            VHS_infisical_siteUrl: mock.url.origin,
+            PATH: parse(process.execPath).dir
+        },
+        stderr: "pipe"
+    })
+    expect(await new Response(startup.stderr).text()).toBe("")
+    expect(await startup.exited).toBe(0)
+    expect(logins).toBe(2)
+    expect(reads).toBe(1)
+})
+
 test("Infisical bootstrap ignores SetMeUp's default connection environment variables", async () => {
     const env = {
         SMU_INFISICAL_CLIENT_ID: "ignored",

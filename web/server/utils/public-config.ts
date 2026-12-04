@@ -31,7 +31,10 @@ export function initWorkerConfig() {
         validatePublicConfig(config, preview)
         workerConfig = config
         return config
-    })())
+    })().catch((error) => {
+        workerStartup = undefined
+        throw error
+    }))
 }
 
 export function publicRuntimeConfig() {
