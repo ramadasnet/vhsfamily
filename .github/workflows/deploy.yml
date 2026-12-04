@@ -1,4 +1,4 @@
-# Build and deploy both VHS Family containers on pushes to master.
+# Deploy the public Worker and publish the VPS admin image on pushes to master.
 name: Deploy VHS Family
 on:
     push:
@@ -31,7 +31,7 @@ jobs:
 
     build:
         needs: check
-        name: build (${{ matrix.image }}, ${{ matrix.arch }})
+        name: build admin (${{ matrix.arch }})
         runs-on: ${{ matrix.runner }}
         timeout-minutes: 30
         permissions:
@@ -39,13 +39,8 @@ jobs:
             packages: write
         strategy:
             matrix:
-                image: [vhsfamily, vhsfamily-admin]
                 arch: [amd64, arm64]
                 include:
-                    - image: vhsfamily
-                      dockerfile: web/Dockerfile
-                    - image: vhsfamily-admin
-                      dockerfile: web/admin/Dockerfile
                     - arch: amd64
                       runner: ubuntu-latest
                     - arch: arm64
@@ -53,7 +48,7 @@ jobs:
         steps:
             - uses: actions/checkout@v7
             - id: image
-              run: echo "name=ghcr.io/${GITHUB_REPOSITORY_OWNER,,}/${{ matrix.image }}" >> "$GITHUB_OUTPUT"
+              run: echo "name=ghcr.io/${GITHUB_REPOSITORY_OWNER,,}/vhsfamily-admin" >> "$GITHUB_OUTPUT"
             - uses: docker/setup-buildx-action@v4
             - uses: docker/login-action@v4
               with:
@@ -64,11 +59,11 @@ jobs:
               uses: docker/build-push-action@v7
               with:
                   context: web
-                  file: ${{ matrix.dockerfile }}
+                  file: web/admin/Dockerfile
                   platforms: linux/${{ matrix.arch }}
                   outputs: type=image,name=${{ steps.image.outputs.name }},push-by-digest=true,name-canonical=true,push=true
-                  cache-from: type=gha,scope=${{ matrix.image }}-${{ matrix.arch }}
-                  cache-to: type=gha,scope=${{ matrix.image }}-${{ matrix.arch }},mode=max
+                  cache-from: type=gha,scope=admin-${{ matrix.arch }}
+                  cache-to: type=gha,scope=admin-${{ matrix.arch }},mode=max
             - name: Export digest
               env:
                   DIGEST: ${{ steps.build.outputs.digest }}
@@ -77,13 +72,13 @@ jobs:
                   touch "$RUNNER_TEMP/digests/${DIGEST#sha256:}"
             - uses: actions/upload-artifact@v7
               with:
-                  name: digests-${{ matrix.image }}-${{ matrix.arch }}
+                  name: digests-admin-${{ matrix.arch }}
                   path: ${{ runner.temp }}/digests/*
                   if-no-files-found: error
                   retention-days: 1
 
-    migrate:
-        needs: build
+    worker:
+        needs: check
         runs-on: ubuntu-latest
         timeout-minutes: 20
         permissions:
@@ -98,32 +93,52 @@ jobs:
                   bun-version-file: web/package.json
             - name: Install
               run: bun install --frozen-lockfile
-            - name: Apply D1 migrations
+            - name: Build Worker
+              env:
+                  CLOUDFLARE_ACCOUNT_ID: ${{ secrets.VHS_CLOUDFLARE_ACCOUNT_ID }}
+                  CLOUDFLARE_D1_DATABASE_ID: ${{ secrets.VHS_D1_DATABASE_ID }}
+                  CLOUDFLARE_R2_BUCKET: ${{ vars.CLOUDFLARE_R2_BUCKET }}
+              run: |
+                  : "${CLOUDFLARE_ACCOUNT_ID:?Set VHS_CLOUDFLARE_ACCOUNT_ID}"
+                  : "${CLOUDFLARE_D1_DATABASE_ID:?Set VHS_D1_DATABASE_ID}"
+                  bun run build:worker
+            - name: Deploy public Worker
               env:
                   CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
-                  VHS_cloudflare_account_id: ${{ secrets.VHS_CLOUDFLARE_ACCOUNT_ID }}
-                  VHS_d1_database_id: ${{ secrets.VHS_d1_database_id }}
-                  VHS_d1_api_token: ${{ secrets.VHS_d1_api_token }}
-              run: bun run db:migrate:remote
+                  VHS_infisical_clientId: ${{ secrets.VHS_INFISICAL_CLIENT_ID }}
+                  VHS_infisical_clientSecret: ${{ secrets.VHS_INFISICAL_CLIENT_SECRET }}
+                  VHS_infisical_projectId: ${{ secrets.VHS_INFISICAL_PROJECT_ID }}
+                  VHS_infisical_environment: ${{ vars.VHS_INFISICAL_ENVIRONMENT }}
+                  VHS_infisical_secretPath: ${{ vars.VHS_INFISICAL_SECRET_PATH }}
+                  VHS_infisical_siteUrl: ${{ vars.VHS_INFISICAL_SITE_URL }}
+              run: |
+                  : "${CLOUDFLARE_API_TOKEN:?Set CLOUDFLARE_API_TOKEN}"
+                  : "${VHS_infisical_clientId:?Set VHS_INFISICAL_CLIENT_ID}"
+                  : "${VHS_infisical_clientSecret:?Set VHS_INFISICAL_CLIENT_SECRET}"
+                  : "${VHS_infisical_projectId:?Set VHS_INFISICAL_PROJECT_ID}"
+                  umask 077
+                  secrets_file=$(mktemp)
+                  trap 'rm -f "$secrets_file"' EXIT
+                  jq -n 'env | with_entries(select(.key | startswith("VHS_infisical_")) | select(.value != ""))' > "$secrets_file"
+                  config=.output-worker/server/wrangler.json
+                  bunx --no-install wrangler d1 migrations apply DB --config "$config" --remote
+                  bunx --no-install wrangler deploy --config "$config" --secrets-file "$secrets_file"
 
     merge:
-        needs: migrate
-        name: publish (${{ matrix.image }})
+        needs: [build, worker]
+        name: Publish admin image
         runs-on: ubuntu-latest
         timeout-minutes: 20
         permissions:
             contents: read
             packages: write
-        strategy:
-            matrix:
-                image: [vhsfamily, vhsfamily-admin]
         steps:
             - id: image
-              run: echo "name=ghcr.io/${GITHUB_REPOSITORY_OWNER,,}/${{ matrix.image }}" >> "$GITHUB_OUTPUT"
+              run: echo "name=ghcr.io/${GITHUB_REPOSITORY_OWNER,,}/vhsfamily-admin" >> "$GITHUB_OUTPUT"
             - uses: actions/download-artifact@v8
               with:
                   path: ${{ runner.temp }}/digests
-                  pattern: digests-${{ matrix.image }}-*
+                  pattern: digests-admin-*
                   merge-multiple: true
             - uses: docker/setup-buildx-action@v4
             - uses: docker/login-action@v4
@@ -149,7 +164,7 @@ jobs:
                   docker buildx imagetools create -t "$IMAGE:$GITHUB_SHA" -t "$IMAGE:latest" "${refs[@]}"
                   docker buildx imagetools inspect "$IMAGE:$GITHUB_SHA"
 
-    deploy:
+    deploy-admin:
         needs: merge
         runs-on: ubuntu-latest
         timeout-minutes: 5
@@ -162,21 +177,15 @@ jobs:
               env:
                   DOKPLOY_URL: ${{ secrets.DOKPLOY_URL }}
                   DOKPLOY_API_KEY: ${{ secrets.DOKPLOY_API_KEY }}
-                  DOKPLOY_PUBLIC_APP_ID: ${{ secrets.DOKPLOY_PUBLIC_APP_ID }}
                   DOKPLOY_ADMIN_APP_ID: ${{ secrets.DOKPLOY_ADMIN_APP_ID }}
               run: |
-                  if [ -z "$DOKPLOY_PUBLIC_APP_ID" ] || [ -z "$DOKPLOY_ADMIN_APP_ID" ]; then
-                      echo "::error::Set both DOKPLOY_PUBLIC_APP_ID and DOKPLOY_ADMIN_APP_ID before enabling Dokploy redeploys"
-                      exit 1
-                  fi
-                  for app_id in "$DOKPLOY_PUBLIC_APP_ID" "$DOKPLOY_ADMIN_APP_ID"; do
-                      status=$(curl -fsS --max-time 30 \
-                          -o /dev/null -w '%{http_code}' -X POST "$DOKPLOY_URL/api/application.deploy" \
-                          -H "x-api-key: $DOKPLOY_API_KEY" \
-                          -H "Content-Type: application/json" \
-                          -d "$(jq -cn --arg id "$app_id" '{applicationId: $id}')")
-                      case "$status" in
-                          2??) ;;
-                          *) echo "::error::Dokploy returned HTTP $status"; exit 1 ;;
-                      esac
-                  done
+                  : "${DOKPLOY_ADMIN_APP_ID:?Set DOKPLOY_ADMIN_APP_ID before enabling Dokploy redeploys}"
+                  status=$(curl -fsS --max-time 30 \
+                      -o /dev/null -w '%{http_code}' -X POST "$DOKPLOY_URL/api/application.deploy" \
+                      -H "x-api-key: $DOKPLOY_API_KEY" \
+                      -H "Content-Type: application/json" \
+                      -d "$(jq -cn --arg id "$DOKPLOY_ADMIN_APP_ID" '{applicationId: $id}')")
+                  case "$status" in
+                      2??) ;;
+                      *) echo "::error::Dokploy returned HTTP $status"; exit 1 ;;
+                  esac
