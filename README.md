@@ -105,10 +105,10 @@ The public Worker does not use this SMTP transport. If server-side email is adde
 
 ## Deploying the public app to Cloudflare Workers
 
-Add the `vhsfamily.com` zone to the Cloudflare account. Reuse the existing D1 database and private R2 bucket if they contain data; otherwise create them from `web/`:
+Add the `vhsfamily.com` zone to the Cloudflare account. Reuse the production D1 database `vhsfamily` and the existing private R2 bucket. If setting up a new account, create any missing resources from `web/`:
 
 ```bash
-bunx --no-install wrangler d1 create vhsfamily-db
+bunx --no-install wrangler d1 create vhsfamily
 bunx --no-install wrangler r2 bucket create vhsfamily-media
 ```
 

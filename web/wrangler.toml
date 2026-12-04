@@ -10,7 +10,7 @@ crons = ["0 2 * * *"]
 
 [[d1_databases]]
 binding = "DB"
-database_name = "vhsfamily-db"
+database_name = "vhsfamily"
 database_id = "00000000-0000-0000-0000-000000000000"
 migrations_dir = "../../server/db/migrations/sqlite"
 migrations_table = "_hub_migrations"
