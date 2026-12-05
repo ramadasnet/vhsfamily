@@ -1,4 +1,4 @@
-import type {AuthProvider} from "~~/shared/types"
+import type {AuthProvider} from "../../shared/types"
 
 interface LoginConfig {
     appleBundleId: string

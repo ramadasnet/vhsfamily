@@ -42,7 +42,7 @@ export interface CreemUsageEvent {
 
 /** Billing is active once the API key and the Premium product are configured. */
 export function creemEnabled(): boolean {
-    const cfg = useRuntimeConfig().creem
+    const cfg = publicRuntimeConfig().creem
     return !!(cfg.apiKey && cfg.premiumProductId)
 }
 
@@ -52,7 +52,7 @@ function creemBaseUrl(apiKey: string): string {
 
 /** Authenticated call against the Creem API (JSON, snake_case bodies). */
 async function creemFetch<T>(path: string, opts: {method?: string; body?: unknown; query?: Record<string, string>; signal?: AbortSignal} = {}): Promise<T> {
-    const apiKey = useRuntimeConfig().creem.apiKey
+    const apiKey = publicRuntimeConfig().creem.apiKey
     return await $fetch<T>(`${creemBaseUrl(apiKey)}${path}`, {
         method: (opts.method ?? "GET") as "GET",
         headers: {"x-api-key": apiKey},
@@ -98,7 +98,7 @@ export async function getCreemSubscription(id: string, signal?: AbortSignal): Pr
 
 /** The family's active credit account matching `creem.creditsAccount`, if any. */
 export async function getCreditsAccount(customerId: string): Promise<CreemCreditsAccount | null> {
-    const cfg = useRuntimeConfig().creem
+    const cfg = publicRuntimeConfig().creem
     const res = await creemFetch<{data?: CreemCreditsAccount[]}>("/v1/customer-credits/accounts", {
         query: {customer_id: customerId}
     })
@@ -154,7 +154,7 @@ export async function ingestUsageEvents(events: CreemUsageEvent[]): Promise<void
  * webhook secret. Runs on Workers via Web Crypto; compared in constant time.
  */
 export async function verifyCreemSignature(rawBody: string, signature: string | null): Promise<boolean> {
-    const secret = useRuntimeConfig().creem.webhookSecret
+    const secret = publicRuntimeConfig().creem.webhookSecret
     if (!secret || !signature) return false
     const key = await crypto.subtle.importKey("raw", new TextEncoder().encode(secret), {name: "HMAC", hash: "SHA-256"}, false, ["sign"])
     const mac = await crypto.subtle.sign("HMAC", key, new TextEncoder().encode(rawBody))

@@ -3,6 +3,7 @@
 .nuxt-admin
 .output
 .output-admin
+.output-worker
 .data
 web/.data
 .nitro
@@ -23,6 +24,8 @@ logs
 
 # Cloudflare
 .wrangler
+.dev.vars
+.dev.vars.*
 wrangler.json
 .cloudflared
 

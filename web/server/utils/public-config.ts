@@ -1,0 +1,42 @@
+import {useRuntimeConfig} from "nitropack/runtime"
+import {configuredLoginProviders} from "./login-providers"
+import {runtimeSettings} from "./runtime-settings"
+import {loadSettings, readInfisicalSettings} from "./settings"
+
+let workerConfig: ReturnType<typeof runtimeSettings> | undefined
+let workerStartup: Promise<ReturnType<typeof runtimeSettings>> | undefined
+
+export function validatePublicConfig(
+    config: Pick<ReturnType<typeof runtimeSettings>, "adminEmails" | "adminServiceToken" | "oauth" | "appleBundleId" | "googleAudience"> & {
+        session: {password: string}
+    },
+    preview = false
+) {
+    if (config.session.password.length < 32) throw new Error("VHS_session_password must have at least 32 characters")
+    if ((config.adminEmails || config.adminServiceToken) && (!config.adminEmails.trim() || config.adminServiceToken.length < 32)) {
+        throw new Error("Configure both VHS_admin_emails and a VHS_admin_service_token of at least 32 characters, or omit both")
+    }
+    if (!preview && !configuredLoginProviders(config).web.length) throw new Error("Configure at least one web sign-in provider")
+}
+
+export function initWorkerConfig() {
+    return (workerStartup ??= (async () => {
+        const preview = process.env.VHS_WORKER_PREVIEW === "true"
+        const {infisical} = loadSettings(true, preview, false, {})
+        const secrets = await readInfisicalSettings({...infisical, required: !preview})
+        const config = runtimeSettings(loadSettings(true, preview, false, secrets))
+        config.session.cookie.path ??= "/"
+        config.session.cookie.httpOnly ??= true
+        config.session.cookie.secure ??= !preview
+        validatePublicConfig(config, preview)
+        workerConfig = config
+        return config
+    })().catch((error) => {
+        workerStartup = undefined
+        throw error
+    }))
+}
+
+export function publicRuntimeConfig() {
+    return workerConfig ?? useRuntimeConfig()
+}

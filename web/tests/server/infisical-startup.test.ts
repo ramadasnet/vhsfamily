@@ -27,11 +27,16 @@ test("SetMeUp loads Infisical once at startup and fills only missing or empty VH
                     imports: [{secrets: [{secretKey: "VHS_session_password", secretValue: "imported-value"}]}],
                     secrets: Object.entries({
                         VHS_session_password: password,
+                        session_password: "unprefixed-password",
                         VHS_oauth_google_client_id: "test-google-client",
                         VHS_oauth_google_client_secret: "test-google-secret",
+                        oauth_google_client_secret: "unprefixed-google-secret",
+                        oauth_microsoft_client_id: "unprefixed-microsoft-client",
+                        admin_service_token: "unprefixed-admin-token",
                         NUXT_PUBLIC_SITE_URL: "https://legacy.example",
                         CLOUDFLARE_API_TOKEN: "test-cloudflare-token",
                         VHS_infisical_clientSecret: "not-a-bootstrap-setting",
+                        infisical_environment: "not-a-bootstrap-setting",
                         UNRELATED_SECRET: "do-not-upload"
                     }).map(([secretKey, secretValue]) => ({secretKey, secretValue}))
                 })
@@ -41,15 +46,20 @@ test("SetMeUp loads Infisical once at startup and fills only missing or empty VH
     })
     const source = `
         import {strict as assert} from "node:assert"
-        import {getSettings} from "./server/utils/settings"
+        import {getSettings, loadSettings} from "./server/utils/settings"
         const settings = getSettings()
         assert.equal(settings.session.password, ${JSON.stringify(password)})
         assert.equal(JSON.parse(process.env.__VHS_RUNTIME_SESSION).password, ${JSON.stringify(password)})
         assert.equal(settings.oauth.google.client.id, "environment-wins")
         assert.equal(settings.oauth.google.client.secret, "test-google-secret")
+        assert.equal(settings.oauth.microsoft.client.id, "unprefixed-microsoft-client")
+        assert.equal(loadSettings(true, false, true).admin.service.token, "unprefixed-admin-token")
         assert.equal(settings.sharedCloudflareToken, "test-cloudflare-token")
         assert.equal(settings.public.site.url, "https://vhsfamily.com")
         assert.equal(settings.infisical.clientSecret, "")
+        assert.equal(settings.infisical.environment, "test")
+        assert.equal(JSON.parse(process.env.__VHS_INFISICAL_SETTINGS).VHS.infisical, undefined)
+        assert.equal(JSON.parse(process.env.__VHS_INFISICAL_SETTINGS).VHS.UNRELATED, undefined)
         assert.equal(process.env.VHS_oauth_google_client_id, "environment-wins")
         assert.equal(process.env.VHS_oauth_google_client_secret, "")
         for (const key of ["NUXT_PUBLIC_SITE_URL", "NITRO_PUBLIC_SITE_URL", "VHS_infisical_clientSecret", "UNRELATED_SECRET"]) {
@@ -68,6 +78,7 @@ test("SetMeUp loads Infisical once at startup and fills only missing or empty VH
             VHS_infisical_siteUrl: mock.url.origin,
             VHS_oauth_google_client_id: "environment-wins",
             VHS_oauth_google_client_secret: "",
+            oauth_microsoft_client_id: "ignored-environment-override",
             NITRO_PUBLIC_SITE_URL: "https://legacy.example",
             NUXT_PUBLIC_SITE_URL: "https://legacy.example",
             PATH: parse(process.execPath).dir
@@ -83,6 +94,64 @@ test("SetMeUp loads Infisical once at startup and fills only missing or empty VH
     } finally {
         mock.stop(true)
     }
+})
+
+test("Worker startup retries a failed Infisical load and caches the successful snapshot", async () => {
+    let logins = 0
+    let reads = 0
+    using mock = Bun.serve({
+        hostname: "127.0.0.1",
+        port: 0,
+        fetch(request) {
+            const {pathname} = new URL(request.url)
+            if (pathname === "/api/v1/auth/universal-auth/login") {
+                if (++logins === 1) return new Response(null, {status: 401})
+                return Response.json({accessToken: "test-access-token"})
+            }
+            if (pathname === "/api/v4/secrets") {
+                reads++
+                return Response.json({
+                    secrets: [
+                        {secretKey: "session_password", secretValue: "local-test-session-key".repeat(2)},
+                        {secretKey: "oauth_google_client_id", secretValue: "test-google-client"},
+                        {secretKey: "oauth_google_client_secret", secretValue: "test-google-secret"}
+                    ]
+                })
+            }
+            return new Response(null, {status: 404})
+        }
+    })
+    const source = `
+        import {mock} from "bun:test"
+        import {strict as assert} from "node:assert"
+        mock.module("nitropack/runtime", () => ({useRuntimeConfig() { throw new Error("Unexpected Nitro fallback") }}))
+        const {initWorkerConfig, publicRuntimeConfig} = await import("./server/utils/public-config")
+        const failed = initWorkerConfig()
+        assert.equal(initWorkerConfig(), failed)
+        await assert.rejects(failed, /Could not load settings from Infisical/)
+        const retry = initWorkerConfig()
+        assert.notEqual(retry, failed)
+        assert.equal(initWorkerConfig(), retry)
+        const config = await retry
+        assert.equal(config.oauth.google.clientId, "test-google-client")
+        assert.equal(publicRuntimeConfig(), config)
+        assert.equal(initWorkerConfig(), retry)
+    `
+    const startup = Bun.spawn([process.execPath, "--no-env-file", "-e", source], {
+        env: {
+            VHS_infisical_clientId: "test-client",
+            VHS_infisical_clientSecret: "test-bootstrap-secret",
+            VHS_infisical_projectId: "test-project",
+            VHS_infisical_siteUrl: mock.url.origin,
+            VHS_session_password: "",
+            PATH: parse(process.execPath).dir
+        },
+        stderr: "pipe"
+    })
+    expect(await new Response(startup.stderr).text()).toBe("")
+    expect(await startup.exited).toBe(0)
+    expect(logins).toBe(2)
+    expect(reads).toBe(1)
 })
 
 test("Infisical bootstrap ignores SetMeUp's default connection environment variables", async () => {

@@ -1,0 +1,20 @@
+name = "vhsfamily"
+compatibility_date = "2025-07-15"
+compatibility_flags = ["nodejs_compat_populate_process_env"]
+workers_dev = false
+preview_urls = false
+routes = [{ pattern = "vhsfamily.com", custom_domain = true }]
+
+[triggers]
+crons = ["*/5 2-23 * * *"]
+
+[[d1_databases]]
+binding = "DB"
+database_name = "vhsfamily"
+database_id = "00000000-0000-0000-0000-000000000000"
+migrations_dir = "../../server/db/migrations/sqlite"
+migrations_table = "_hub_migrations"
+
+[[r2_buckets]]
+binding = "BLOB"
+bucket_name = "vhsfamily-media"

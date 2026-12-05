@@ -52,7 +52,7 @@ export default defineEventHandler(async (event) => {
 
 /** Syncs the family's plan and billing ids from a freshly fetched subscription. */
 async function applySubscription(sub: {id: string; status: string; product?: string | {id?: string}; customer?: string | {id?: string}; metadata?: Record<string, unknown>}) {
-    const cfg = useRuntimeConfig().creem
+    const cfg = publicRuntimeConfig().creem
     const productId = typeof sub.product === "object" ? sub.product?.id : sub.product
     if (productId !== cfg.premiumProductId) return
 

@@ -1,64 +1,191 @@
-# Publish the Bun image and migrate D1 when a version tag (v*) is pushed.
-name: Release VHS Family
+# Deploy the public Worker and publish the VPS admin image on pushes to master.
+name: Deploy VHS Family
 on:
     push:
-        tags:
-            - "v*"
+        branches: [master]
+    workflow_dispatch:
 concurrency:
     group: deploy
     cancel-in-progress: false
-permissions:
-    contents: read
-    packages: write
 jobs:
-    deploy:
+    check:
+        if: github.ref == 'refs/heads/master'
         runs-on: ubuntu-latest
         timeout-minutes: 20
+        permissions:
+            contents: read
         defaults:
             run:
                 working-directory: web
         steps:
             - uses: actions/checkout@v7
-              with:
-                  fetch-depth: 0
-
-            - name: Verify tag is on master
-              run: |
-                  if ! git merge-base --is-ancestor "$GITHUB_SHA" origin/master; then
-                      echo "::error::Only tags pointing to commits on master can be released."
-                      exit 1
-                  fi
-
             - uses: oven-sh/setup-bun@v2
               with:
                   bun-version-file: web/package.json
-
             - name: Install
               run: bun install --frozen-lockfile
-
             - name: Typecheck
               run: bun run typecheck && bun run typecheck:admin
-
             - name: Test
               run: bun run test
 
-            - name: Build production image
-              run: docker build -t "ghcr.io/${GITHUB_REPOSITORY,,}:${GITHUB_REF_NAME}" .
-
-            - name: Apply D1 migrations
-              env:
-                  CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
-                  VHS_cloudflare_account_id: ${{ secrets.VHS_CLOUDFLARE_ACCOUNT_ID }}
-                  VHS_d1_database_id: ${{ secrets.VHS_d1_database_id }}
-                  VHS_d1_api_token: ${{ secrets.VHS_d1_api_token }}
-              run: bun run db:migrate:remote
-
-            - uses: docker/login-action@v3
+    build:
+        needs: check
+        name: build admin (${{ matrix.arch }})
+        runs-on: ${{ matrix.runner }}
+        timeout-minutes: 30
+        permissions:
+            contents: read
+            packages: write
+        strategy:
+            matrix:
+                arch: [amd64, arm64]
+                include:
+                    - arch: amd64
+                      runner: ubuntu-latest
+                    - arch: arm64
+                      runner: ubuntu-24.04-arm
+        steps:
+            - uses: actions/checkout@v7
+            - id: image
+              run: echo "name=ghcr.io/${GITHUB_REPOSITORY_OWNER,,}/vhsfamily-admin" >> "$GITHUB_OUTPUT"
+            - uses: docker/setup-buildx-action@v4
+            - uses: docker/login-action@v4
               with:
                   registry: ghcr.io
                   username: ${{ github.actor }}
                   password: ${{ secrets.GITHUB_TOKEN }}
-
-            - name: Publish versioned image
+            - id: build
+              uses: docker/build-push-action@v7
+              with:
+                  context: web
+                  file: web/admin/Dockerfile
+                  platforms: linux/${{ matrix.arch }}
+                  outputs: type=image,name=${{ steps.image.outputs.name }},push-by-digest=true,name-canonical=true,push=true
+                  cache-from: type=gha,scope=admin-${{ matrix.arch }}
+                  cache-to: type=gha,scope=admin-${{ matrix.arch }},mode=max
+            - name: Export digest
+              env:
+                  DIGEST: ${{ steps.build.outputs.digest }}
               run: |
-                  docker push "ghcr.io/${GITHUB_REPOSITORY,,}:${GITHUB_REF_NAME}"
+                  mkdir -p "$RUNNER_TEMP/digests"
+                  touch "$RUNNER_TEMP/digests/${DIGEST#sha256:}"
+            - uses: actions/upload-artifact@v7
+              with:
+                  name: digests-admin-${{ matrix.arch }}
+                  path: ${{ runner.temp }}/digests/*
+                  if-no-files-found: error
+                  retention-days: 1
+
+    worker:
+        needs: check
+        runs-on: ubuntu-latest
+        timeout-minutes: 20
+        permissions:
+            contents: read
+        defaults:
+            run:
+                working-directory: web
+        steps:
+            - uses: actions/checkout@v7
+            - uses: oven-sh/setup-bun@v2
+              with:
+                  bun-version-file: web/package.json
+            - name: Install
+              run: bun install --frozen-lockfile
+            - name: Build Worker
+              env:
+                  CLOUDFLARE_ACCOUNT_ID: ${{ secrets.VHS_CLOUDFLARE_ACCOUNT_ID }}
+                  CLOUDFLARE_D1_DATABASE_ID: ${{ secrets.VHS_D1_DATABASE_ID }}
+                  CLOUDFLARE_R2_BUCKET: ${{ vars.CLOUDFLARE_R2_BUCKET }}
+              run: |
+                  : "${CLOUDFLARE_ACCOUNT_ID:?Set VHS_CLOUDFLARE_ACCOUNT_ID}"
+                  : "${CLOUDFLARE_D1_DATABASE_ID:?Set VHS_D1_DATABASE_ID}"
+                  bun run build:worker
+            - name: Deploy public Worker
+              env:
+                  CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+                  VHS_infisical_clientId: ${{ secrets.VHS_INFISICAL_CLIENT_ID }}
+                  VHS_infisical_clientSecret: ${{ secrets.VHS_INFISICAL_CLIENT_SECRET }}
+                  VHS_infisical_projectId: ${{ secrets.VHS_INFISICAL_PROJECT_ID }}
+                  VHS_infisical_environment: ${{ vars.VHS_INFISICAL_ENVIRONMENT || 'prod' }}
+                  VHS_infisical_secretPath: ${{ vars.VHS_INFISICAL_SECRET_PATH || '/' }}
+                  VHS_infisical_siteUrl: ${{ vars.VHS_INFISICAL_SITE_URL || 'https://app.infisical.com' }}
+              run: |
+                  : "${CLOUDFLARE_API_TOKEN:?Set CLOUDFLARE_API_TOKEN}"
+                  : "${VHS_infisical_clientId:?Set VHS_INFISICAL_CLIENT_ID}"
+                  : "${VHS_infisical_clientSecret:?Set VHS_INFISICAL_CLIENT_SECRET}"
+                  : "${VHS_infisical_projectId:?Set VHS_INFISICAL_PROJECT_ID}"
+                  umask 077
+                  secrets_file=$(mktemp)
+                  trap 'rm -f "$secrets_file"' EXIT
+                  jq -n 'env | with_entries(select(.key | startswith("VHS_infisical_")) | select(.value != ""))' > "$secrets_file"
+                  config=.output-worker/server/wrangler.json
+                  bunx --no-install wrangler d1 migrations apply DB --config "$config" --remote
+                  bunx --no-install wrangler deploy --config "$config" --secrets-file "$secrets_file"
+
+    merge:
+        needs: [build, worker]
+        name: Publish admin image
+        runs-on: ubuntu-latest
+        timeout-minutes: 20
+        permissions:
+            contents: read
+            packages: write
+        steps:
+            - id: image
+              run: echo "name=ghcr.io/${GITHUB_REPOSITORY_OWNER,,}/vhsfamily-admin" >> "$GITHUB_OUTPUT"
+            - uses: actions/download-artifact@v8
+              with:
+                  path: ${{ runner.temp }}/digests
+                  pattern: digests-admin-*
+                  merge-multiple: true
+            - uses: docker/setup-buildx-action@v4
+            - uses: docker/login-action@v4
+              with:
+                  registry: ghcr.io
+                  username: ${{ github.actor }}
+                  password: ${{ secrets.GITHUB_TOKEN }}
+            - name: Create multi-arch manifest
+              working-directory: ${{ runner.temp }}/digests
+              env:
+                  IMAGE: ${{ steps.image.outputs.name }}
+              run: |
+                  shopt -s nullglob
+                  digests=(*)
+                  if [ "${#digests[@]}" -ne 2 ]; then
+                      echo "::error::Expected two image digests for $IMAGE"
+                      exit 1
+                  fi
+                  refs=()
+                  for digest in "${digests[@]}"; do
+                      refs+=("$IMAGE@sha256:$digest")
+                  done
+                  docker buildx imagetools create -t "$IMAGE:$GITHUB_SHA" -t "$IMAGE:latest" "${refs[@]}"
+                  docker buildx imagetools inspect "$IMAGE:$GITHUB_SHA"
+
+    deploy-admin:
+        needs: merge
+        runs-on: ubuntu-latest
+        timeout-minutes: 5
+        permissions: {}
+        env:
+            DOKPLOY_ENABLED: ${{ secrets.DOKPLOY_API_KEY != '' && secrets.DOKPLOY_URL != '' }}
+        steps:
+            - name: Redeploy in Dokploy
+              if: env.DOKPLOY_ENABLED == 'true'
+              env:
+                  DOKPLOY_URL: ${{ secrets.DOKPLOY_URL }}
+                  DOKPLOY_API_KEY: ${{ secrets.DOKPLOY_API_KEY }}
+                  DOKPLOY_ADMIN_APP_ID: ${{ secrets.DOKPLOY_ADMIN_APP_ID }}
+              run: |
+                  : "${DOKPLOY_ADMIN_APP_ID:?Set DOKPLOY_ADMIN_APP_ID before enabling Dokploy redeploys}"
+                  status=$(curl -fsS --max-time 30 \
+                      -o /dev/null -w '%{http_code}' -X POST "$DOKPLOY_URL/api/application.deploy" \
+                      -H "x-api-key: $DOKPLOY_API_KEY" \
+                      -H "Content-Type: application/json" \
+                      -d "$(jq -cn --arg id "$DOKPLOY_ADMIN_APP_ID" '{applicationId: $id}')")
+                  case "$status" in
+                      2??) ;;
+                      *) echo "::error::Dokploy returned HTTP $status"; exit 1 ;;
+                  esac

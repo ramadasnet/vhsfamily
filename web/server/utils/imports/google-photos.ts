@@ -61,7 +61,7 @@ async function getAccessToken(userId: string): Promise<string> {
     throw createError({ statusCode: 412, statusMessage: 'Google Photos access expired, please reconnect', data: { code: 'not_connected' } })
   }
 
-  const cfg = useRuntimeConfig()
+  const cfg = publicRuntimeConfig()
   const clientId = cfg.googlePhotos.clientId || cfg.oauth.google.clientId
   const clientSecret = cfg.googlePhotos.clientSecret || cfg.oauth.google.clientSecret
 

@@ -60,18 +60,13 @@ db-migrate:
 db-migrate-remote:
 	cd $(WEB) && bun run db:migrate:remote
 
-# Release to production: set the new version, commit, create a vX tag and push it to GitHub.
-# The tag triggers D1 migrations and publishes a Bun image to GHCR.
+# Push committed changes on master to trigger the production workflow.
 deploy:
-	@test "$$(git rev-parse --abbrev-ref HEAD)" = "master" || (echo "Releases must be created from the master branch." && exit 1)
-	@git diff --quiet && git diff --cached --quiet || (echo "Commit or stash your changes before releasing." && exit 1)
-	git pull --ff-only
-	@test "$$(git rev-parse HEAD)" = "$$(git rev-parse '@{upstream}')" || (echo "Local master has unpushed commits, push or reset them before releasing." && exit 1)
-	cd $(WEB) && npm pkg set version=$(VERSION)
-	git commit -m "Release v$(VERSION)" -- $(WEB)/package.json
-	git tag -a "v$(VERSION)" -m "Release v$(VERSION)"
-	git push
-	git push origin "v$(VERSION)"
+	@test "$$(git rev-parse --abbrev-ref HEAD)" = "master" || (echo "Deployments must be pushed from the master branch." && exit 1)
+	@test -z "$$(git status --porcelain)" || (echo "Commit or stash your changes before deploying." && exit 1)
+	git fetch origin master
+	@git merge-base --is-ancestor FETCH_HEAD HEAD || (echo "Fast-forward or rebase local master before deploying." && exit 1)
+	git push origin HEAD:master
 
 # Update dependencies (within their semver ranges) and set new version
 update:

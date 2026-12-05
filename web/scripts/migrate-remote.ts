@@ -16,7 +16,7 @@ try {
             d1_databases: [
                 {
                     binding: "DB",
-                    database_name: "vhsfamily-db",
+                    database_name: "vhsfamily",
                     database_id: databaseId,
                     migrations_dir: "migrations",
                     migrations_table: "_hub_migrations"

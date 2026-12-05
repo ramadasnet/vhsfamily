@@ -5,7 +5,7 @@
  *   /auth/dev?name=Igor&email=igor@example.com
  */
 export default defineEventHandler(async (event) => {
-  if (!import.meta.dev) {
+  if (!import.meta.dev && process.env.VHS_WORKER_PREVIEW !== 'true') {
     throw createError({ statusCode: 404, statusMessage: 'Not found' })
   }
   const q = getQuery(event)

@@ -6,7 +6,7 @@ import { defaults, seal, unseal } from 'iron-webcrypto'
  * secret as the session cookie.
  */
 function password(): string {
-  const pwd = useRuntimeConfig().session.password
+  const pwd = publicRuntimeConfig().session.password
   if (!pwd || pwd.length < 32) {
     throw createError({ statusCode: 500, statusMessage: 'VHS_session_password must be set (min 32 chars)' })
   }
