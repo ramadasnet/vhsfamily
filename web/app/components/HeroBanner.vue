@@ -20,11 +20,8 @@ const meta = computed(() =>
 <template>
   <section class="mx-4 my-8 grid items-center gap-6 rounded-lg border border-ink/15 bg-surface-2 p-5 md:mx-12 md:grid-cols-2 md:gap-10 md:p-8">
     <div class="order-2 min-w-0 md:order-1">
-      <p class="eyebrow">
-        {{ resume ? $t('browse.continueWatching') : $t('browse.newestMemory') }}
-      </p>
-      <p class="mt-4 text-sm text-muted">{{ video.albumName }}</p>
-      <h1 class="mt-2 break-words text-4xl leading-tight lg:text-5xl">{{ video.title }}</h1>
+      <h1 class="break-words text-4xl leading-tight lg:text-5xl">{{ video.title }}</h1>
+      <p class="mt-2 text-sm text-muted">{{ video.albumName }}</p>
       <div class="mt-4 flex flex-wrap items-center gap-3 text-xs text-muted">
         <span v-for="(m, i) in meta" :key="i">{{ m }}</span>
       </div>

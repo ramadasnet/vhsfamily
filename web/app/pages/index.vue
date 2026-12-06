@@ -1,70 +1,115 @@
 <script setup lang="ts">
-import type { MessageKey } from '~~/shared/i18n'
+import livingRoom from '~/assets/living-room.jpg'
 
 definePageMeta({ auth: false })
 
 const { t } = useI18n()
-useSeoMeta({ title: () => t('landing.title') })
+const highlights = ['families', 'memories', 'watch'] as const
 
-const features = computed(() => (['memories', 'cinematic', 'watch', 'families'] as const).map(id => ({
-  title: t(`landing.features.${id}.title` as MessageKey),
-  text: t(`landing.features.${id}.text` as MessageKey),
-})))
+useSeoMeta({ title: () => t('landing.title'), description: () => t('landing.heroSub') })
 </script>
 
 <template>
-  <div class="min-h-screen">
-    <header class="mx-5 flex items-center justify-between gap-3 border-b border-ink/15 py-5 md:mx-12">
-      <AppLogo />
-      <div class="flex items-center gap-3">
-        <LanguageSelect />
-        <NuxtLink to="/login" class="button-secondary">{{ $t('nav.signIn') }}</NuxtLink>
+  <section class="landing-hero" aria-labelledby="landing-title">
+    <div class="landing-scene" aria-hidden="true">
+      <img :src="livingRoom" alt="" width="1920" height="1088" fetchpriority="high">
+    </div>
+    <div class="landing-copy mx-auto w-full max-w-6xl px-5 sm:px-8">
+      <h1 id="landing-title" class="text-[clamp(2.6rem,6vw,5.75rem)] leading-[1.03]">{{ $t('landing.title') }}</h1>
+      <p class="mt-5 max-w-md text-base leading-relaxed text-[#f0dfc8] md:text-lg">{{ $t('landing.heroSub') }}</p>
+      <div class="mt-7 flex flex-wrap gap-3">
+        <NuxtLink to="/login" class="button-primary landing-start">{{ $t('landing.start') }}</NuxtLink>
+        <NuxtLink to="/features" class="button-secondary landing-features">{{ $t('landing.seeFeatures') }}</NuxtLink>
       </div>
-    </header>
+    </div>
+  </section>
 
-    <section class="grid items-center gap-12 px-6 py-12 md:grid-cols-2 md:gap-16 md:px-12 md:py-20">
-      <div class="max-w-xl">
-        <p class="eyebrow mb-5">{{ $t('landing.eyebrow') }}</p>
-        <h1 class="text-5xl leading-[1.08] lg:text-7xl">
-          {{ $t('landing.heroLead') }}
-          <span class="italic text-brand">{{ $t('landing.heroAccent') }}</span>
-        </h1>
-        <p class="mt-6 max-w-lg text-base leading-relaxed text-muted lg:text-lg">
-          {{ $t('landing.heroSub') }}
-        </p>
-        <div class="mt-8 max-w-sm">
-          <SocialLoginButtons />
-          <p class="mt-4 text-center text-xs text-muted">{{ $t('landing.freeNote') }}</p>
-          <NuxtLink to="/downloads" class="mt-2 flex min-h-11 items-center justify-center text-sm font-semibold text-brand underline underline-offset-4 hover:text-brand-dark">
-            {{ $t('downloads.title') }}
-          </NuxtLink>
-        </div>
-      </div>
-
-      <div class="mx-auto w-full max-w-lg px-3 py-6" aria-hidden="true">
-        <div class="relative isolate">
-          <div class="absolute inset-0 -z-10 rotate-6 rounded-sm border border-ink/15 bg-surface-3" />
-          <div class="-rotate-3 rounded-sm border border-ink/15 bg-surface-2 p-3 pb-6 shadow-sm">
-            <div class="aspect-[6/4.6] overflow-hidden"><MemoryIllustration /></div>
-            <p class="mt-5 text-center font-serif text-2xl italic text-ink">{{ $t('landing.keepsake') }}</p>
-          </div>
-          <div class="absolute inset-x-0 -top-7 mx-auto h-10 w-28 rotate-[-8deg] bg-[#d4c39b]/70" />
-        </div>
-        <p class="eyebrow mt-9 text-center">{{ $t('landing.privateNote') }}</p>
-      </div>
-    </section>
-
-    <section class="mx-6 grid border-y border-ink/15 py-4 sm:grid-cols-2 md:mx-12 lg:grid-cols-4">
-      <article
-        v-for="(f, index) in features"
-        :key="f.title"
-        class="px-2 py-6 sm:px-5"
-      >
-        <span class="mb-4 block font-serif text-sm italic text-brand">0{{ index + 1 }}</span>
-        <h2 class="text-xl">{{ f.title }}</h2>
-        <p class="mt-3 text-sm leading-relaxed text-muted">{{ f.text }}</p>
-      </article>
-    </section>
-    <AppFooter />
-  </div>
+  <section class="mx-auto grid max-w-6xl divide-y divide-ink/15 px-5 sm:px-8 md:grid-cols-3 md:divide-x md:divide-y-0" :aria-label="$t('nav.features')">
+    <article v-for="id in highlights" :key="id" class="py-5 md:p-6 md:first:pl-0">
+      <h2 class="text-2xl">{{ $t(`landing.features.${id}.title`) }}</h2>
+      <p class="mt-2 max-w-sm text-sm leading-relaxed text-muted">{{ $t(`landing.features.${id}.text`) }}</p>
+    </article>
+  </section>
 </template>
+
+<style scoped>
+.landing-hero {
+  position: relative;
+  isolation: isolate;
+  background: #22150f;
+  color: #fff3df;
+}
+
+.landing-scene {
+  position: relative;
+  height: clamp(12rem, 54vw, 21rem);
+}
+
+.landing-scene img {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  object-position: 67% 35%;
+}
+
+.landing-scene::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+  background: linear-gradient(transparent 63%, #22150f);
+}
+
+.landing-copy {
+  position: relative;
+  padding-block: 0.5rem 2.75rem;
+}
+
+.landing-copy h1 {
+  max-width: 13ch;
+}
+
+.landing-start {
+  background: #efad68;
+  color: #22150f;
+}
+
+.landing-start:hover {
+  background: #ffca8e;
+}
+
+.landing-features,
+.landing-features:hover {
+  border-color: #d4b49a;
+  background: transparent;
+  color: inherit;
+}
+
+.landing-features:hover {
+  background: #fff3df20;
+}
+
+.landing-copy a:focus-visible {
+  outline-color: #ffca8e;
+}
+
+@media (min-width: 768px) {
+  .landing-scene {
+    position: absolute;
+    z-index: -1;
+    inset: 0;
+    height: auto;
+  }
+
+  .landing-scene img {
+    object-position: 65% 38%;
+  }
+
+  .landing-scene::after {
+    background: linear-gradient(90deg, #1a100cea 0%, #1a100cba 31%, #1a100c18 66%, transparent);
+  }
+
+  .landing-copy {
+    padding-block: clamp(5rem, 9vw, 9rem);
+  }
+}
+</style>
