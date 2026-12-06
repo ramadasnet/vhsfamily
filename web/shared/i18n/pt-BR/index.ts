@@ -104,7 +104,7 @@ const ptBR: Messages = {
         cnpj: "CNPJ",
         address: "Endereço da sede",
         contact: "E-mail de contato",
-        pending: "A informar",
+        cnpjPending: "Pendente",
         loadFailed: "Não foi possível carregar este documento.",
         retry: "Tentar novamente"
     },

@@ -26,17 +26,14 @@ useSeoMeta({title: () => title.value, description: () => data.value?.intro})
                 <h2 id="legal-operator" class="text-2xl">{{ $t(document === "terms" ? "legal.operator" : "legal.controller") }}</h2>
                 <dl class="mt-3 grid gap-x-5 gap-y-1 text-sm leading-relaxed sm:grid-cols-[max-content_1fr]">
                     <dt class="font-semibold">{{ $t("legal.companyName") }}</dt>
-                    <dd class="mb-2 sm:mb-0">{{ legalOperator.companyName || $t("legal.pending") }}</dd>
+                    <dd class="mb-2 sm:mb-0">{{ legalOperator.companyName }}</dd>
                     <dt class="font-semibold">{{ $t("legal.cnpj") }}</dt>
-                    <dd class="mb-2 sm:mb-0">{{ legalOperator.cnpj || $t("legal.pending") }}</dd>
+                    <dd class="mb-2 sm:mb-0">{{ legalOperator.cnpj || $t("legal.cnpjPending") }}</dd>
                     <dt class="font-semibold">{{ $t("legal.address") }}</dt>
-                    <dd class="mb-2 sm:mb-0">{{ legalOperator.address || $t("legal.pending") }}</dd>
+                    <dd class="mb-2 sm:mb-0">{{ legalOperator.address }}</dd>
                     <dt class="font-semibold">{{ $t("legal.contact") }}</dt>
                     <dd class="wrap-break-word">
-                        <a v-if="legalOperator.contactEmail" :href="`mailto:${legalOperator.contactEmail}`" class="text-brand underline">{{ legalOperator.contactEmail }}</a>
-                        <template v-else>
-                            {{ $t("legal.pending") }} · <NuxtLink to="/help" class="text-brand underline">{{ $t("nav.help") }}</NuxtLink>
-                        </template>
+                        <a :href="`mailto:${legalOperator.contactEmail}`" class="text-brand underline">{{ legalOperator.contactEmail }}</a>
                     </dd>
                 </dl>
             </section>

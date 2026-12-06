@@ -1,10 +1,10 @@
 import type {Locale} from "../i18n"
 
 export const legalOperator = {
-    companyName: "",
+    companyName: "Ramadas.net",
     cnpj: "",
-    address: "",
-    contactEmail: ""
+    address: "Alameda do Ingá 789 / 1101, Nova Lima, CEP 34000-000",
+    contactEmail: "info@vhsfamily.com"
 }
 
 export type LegalDocumentId = "terms" | "privacy"

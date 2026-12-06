@@ -102,7 +102,7 @@ const en = {
         cnpj: "CNPJ",
         address: "Registered address",
         contact: "Contact email",
-        pending: "To be provided",
+        cnpjPending: "Pending",
         loadFailed: "This document could not be loaded.",
         retry: "Try again"
     },
