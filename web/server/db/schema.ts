@@ -250,7 +250,7 @@ export const importJobs = sqliteTable(
     albumId: text()
       .notNull()
       .references(() => albums.id, { onDelete: 'cascade' }),
-    /** Set once every item finished; the provider session is then released. */
+    /** Set once every item finished; the provider session is then released unless an item failed (retries need it). */
     finishedAt: integer({ mode: 'timestamp_ms' }),
     createdAt: timestamp(),
     updatedAt: timestamp(),
