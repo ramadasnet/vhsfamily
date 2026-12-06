@@ -1,5 +1,5 @@
 /**
- * (Re)generate the AI cover for an album via OpenRouter. Runs synchronously;
+ * (Re)generate the AI cover for an album via the configured AI provider. Runs synchronously;
  * image models typically answer in 10-40s so the client shows a spinner.
  * `body.auto` marks background calls that may only use the included allowance.
  */

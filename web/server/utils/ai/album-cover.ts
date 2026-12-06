@@ -5,7 +5,7 @@ const MAX_REFERENCE_FRAMES = 4
 
 /**
  * Builds a descriptive prompt from the album metadata and its videos, then
- * asks OpenRouter for a cinematic cover image. Frames captured from the
+ * asks the configured AI provider for a cinematic cover image. Frames captured from the
  * videos (their posters) are passed as reference images when available.
  */
 export function buildCoverPrompt(album: Album, videos: Video[]): string {
@@ -55,6 +55,9 @@ export async function generateAlbumCover(albumId: string, family: Family, reques
     if (videos.length === 0) {
         throw createError({statusCode: 422, statusMessage: "Add at least one video before generating a cover"})
     }
+
+    // Check before reserving so an unconfigured provider never touches the AI allowance.
+    if (!aiImageEnabled()) throw createError({statusCode: 503, statusMessage: "AI covers are not available right now"})
 
     const prompt = buildCoverPrompt(album, videos)
     const jobId = newId()

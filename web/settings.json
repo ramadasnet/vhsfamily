@@ -20,6 +20,14 @@
         "apple": {"client": {"id": ""}, "team": {"id": ""}, "key": {"id": ""}, "private": {"key": ""}, "redirect": {"url": ""}},
         "microsoft": {"client": {"id": "", "secret": ""}, "tenant": "common", "redirect": {"url": ""}}
     },
+    "ai": {
+        "provider": "",
+        "base": {"url": ""},
+        "api": {"key": ""},
+        "headers": "",
+        "text": {"model": ""},
+        "image": {"provider": "", "base": {"url": ""}, "api": {"key": ""}, "headers": "", "model": ""}
+    },
     "openrouter": {"api": {"key": ""}, "image": {"model": "google/gemini-2.5-flash-image"}, "text": {"model": "google/gemini-2.5-flash"}},
     "creem": {
         "api": {"key": ""},
