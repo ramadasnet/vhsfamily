@@ -31,6 +31,52 @@ interface PickedMediaItem {
   }
 }
 
+interface GoogleErrorBody {
+  error?: { code?: number, status?: string, message?: string, details?: Array<{ reason?: string }> } | string
+  error_description?: string
+}
+
+/**
+ * Logs a failed Google call (status and reason only, never tokens) and returns
+ * an error with a message the user can act on.
+ */
+export function googlePhotosError(action: string, status: number, body?: GoogleErrorBody | null) {
+  const err = typeof body?.error === 'object' ? body.error : null
+  const reason = err?.details?.find(d => d.reason)?.reason || err?.status || (typeof body?.error === 'string' ? body.error : '')
+  const detail = err?.message || body?.error_description || ''
+  console.error(`[google photos] ${action} failed: ${status} ${reason} ${detail}`.trim())
+
+  if (status === 401 || reason === 'ACCESS_TOKEN_SCOPE_INSUFFICIENT' || reason === 'invalid_grant') {
+    return createError({ statusCode: 412, statusMessage: 'Google Photos access expired, please reconnect', data: { code: 'not_connected' } })
+  }
+  if (reason === 'SERVICE_DISABLED' || reason === 'accessNotConfigured') {
+    return createError({ statusCode: 503, statusMessage: 'The Google Photos Picker API is not enabled for this app yet', data: { code: 'provider_disabled' } })
+  }
+  if (status === 403) {
+    return createError({ statusCode: 403, statusMessage: 'Google Photos denied access to this request', data: { code: 'provider_denied' } })
+  }
+  if (status === 404) {
+    return createError({ statusCode: 404, statusMessage: 'The Google Photos selection expired, please pick again', data: { code: 'session_expired' } })
+  }
+  if (status === 400 && reason === 'FAILED_PRECONDITION') {
+    return createError({ statusCode: 409, statusMessage: 'Finish picking your videos in Google Photos first' })
+  }
+  if (status === 429) {
+    return createError({ statusCode: 429, statusMessage: 'Google Photos is busy, please try again in a minute' })
+  }
+  return createError({ statusCode: 502, statusMessage: `Google Photos request failed (${status || 'network error'})` })
+}
+
+/** `$fetch` against Google with readable errors instead of unhandled 500s. */
+async function googleFetch<T>(action: string, url: string, opts: Parameters<typeof $fetch>[1]): Promise<T> {
+  try {
+    return await $fetch<T>(url, opts as never) as T
+  } catch (e) {
+    const fe = e as { status?: number, response?: { status?: number }, data?: GoogleErrorBody }
+    throw googlePhotosError(action, fe.response?.status ?? fe.status ?? 0, fe.data)
+  }
+}
+
 function parseDurationSeconds(v?: string): number | null {
   if (!v) return null
   const m = /^([\d.]+)s$/.exec(v)
@@ -65,7 +111,7 @@ async function getAccessToken(userId: string): Promise<string> {
   const clientId = cfg.googlePhotos.clientId || cfg.oauth.google.clientId
   const clientSecret = cfg.googlePhotos.clientSecret || cfg.oauth.google.clientSecret
 
-  const refreshed = await $fetch<{ access_token: string, expires_in: number, scope?: string }>(TOKEN_URL, {
+  const refreshed = await googleFetch<{ access_token: string, expires_in: number, scope?: string }>('token refresh', TOKEN_URL, {
     method: 'POST',
     headers: { 'Content-Type': 'application/x-www-form-urlencoded' },
     body: new URLSearchParams({
@@ -74,7 +120,7 @@ async function getAccessToken(userId: string): Promise<string> {
       client_id: clientId,
       client_secret: clientSecret,
     }).toString(),
-  }).catch(() => null)
+  })
 
   if (!refreshed?.access_token) {
     throw createError({ statusCode: 412, statusMessage: 'Google Photos access expired, please reconnect', data: { code: 'not_connected' } })
@@ -131,7 +177,7 @@ export const googlePhotosProvider: MediaImportProvider = {
 
   async createSession(userId) {
     const token = await getAccessToken(userId)
-    const session = await $fetch<PickerSession>(`${PICKER_API}/sessions`, {
+    const session = await googleFetch<PickerSession>('create picker session', `${PICKER_API}/sessions`, {
       method: 'POST',
       headers: { Authorization: `Bearer ${token}` },
       body: {},
@@ -141,7 +187,7 @@ export const googlePhotosProvider: MediaImportProvider = {
 
   async getSession(userId, sessionId) {
     const token = await getAccessToken(userId)
-    const session = await $fetch<PickerSession>(`${PICKER_API}/sessions/${encodeURIComponent(sessionId)}`, {
+    const session = await googleFetch<PickerSession>('get picker session', `${PICKER_API}/sessions/${encodeURIComponent(sessionId)}`, {
       headers: { Authorization: `Bearer ${token}` },
     })
     return toSession(session)
@@ -160,7 +206,7 @@ export const googlePhotosProvider: MediaImportProvider = {
     const items: ImportableItem[] = []
     let pageToken: string | undefined
     do {
-      const page = await $fetch<{ mediaItems?: PickedMediaItem[], nextPageToken?: string }>(`${PICKER_API}/mediaItems`, {
+      const page = await googleFetch<{ mediaItems?: PickedMediaItem[], nextPageToken?: string }>('list picked items', `${PICKER_API}/mediaItems`, {
         headers: { Authorization: `Bearer ${token}` },
         query: { sessionId, pageSize: 100, pageToken },
       })
@@ -176,9 +222,10 @@ export const googlePhotosProvider: MediaImportProvider = {
   async fetchMedia(userId, item): Promise<MediaFetchResult> {
     if (!item.mediaUrl) throw createError({ statusCode: 422, statusMessage: 'Item has no downloadable media' })
     const token = await getAccessToken(userId)
-    const res = await fetch(item.mediaUrl, { headers: { Authorization: `Bearer ${token}` } })
-    if (!res.ok || !res.body) {
-      throw createError({ statusCode: 502, statusMessage: `Google Photos download failed (${res.status})` })
+    const res = await fetch(item.mediaUrl, { headers: { Authorization: `Bearer ${token}` } }).catch(() => null)
+    if (!res || !res.ok || !res.body) {
+      const body = (await res?.json().catch(() => null)) as GoogleErrorBody | null
+      throw googlePhotosError('video download', !res ? 0 : res.ok ? 502 : res.status, body)
     }
     const len = res.headers.get('content-length')
     return {
