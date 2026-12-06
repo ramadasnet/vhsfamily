@@ -31,7 +31,8 @@ export function runtimeSettings(settings = getSettings()) {
                 teamId: oauth.apple.team.id,
                 keyId: oauth.apple.key.id,
                 privateKey: oauth.apple.private.key,
-                redirectURL: oauth.apple.redirect.url
+                // Defaults to <site>/auth/apple: nuxt-auth-utils' Apple token exchange has no request-host fallback.
+                redirectURL: oauth.apple.redirect.url || (URL.parse("/auth/apple", settings.public.site.url)?.href ?? "")
             },
             microsoft: {
                 clientId: oauth.microsoft.client.id,

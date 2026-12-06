@@ -40,13 +40,20 @@ cloudflared tunnel create <name>
 cloudflared tunnel route dns <name> dev.<your-domain>
 ```
 
-Then copy the credentials file the `create` command wrote to `~/.cloudflared/<TUNNEL-ID>.json` into `.cloudflared/credentials.json` (git-ignored) and set `VHS_public_site_url` in `.env` to the tunnel hostname. `bun run dev` generates `.cloudflared/config.yml` automatically and starts both processes; if the site URL is `localhost` or the credentials are missing it runs the dev server alone (`bun run dev:local` always skips the tunnel).
+Then copy the credentials file the `create` command wrote to `~/.cloudflared/<TUNNEL-ID>.json` into `.cloudflared/credentials.json` (git-ignored) and set the site URL to the tunnel hostname, either as `VHS_public_site_url` in `.env` or as `public_site_url` in the Infisical environment chosen by `VHS_infisical_environment`. Both override `web/settings.development.json` (localhost), and `.env` wins over Infisical. The site URL also sets the dev server's allowed host and the default Apple return URL. For example, with `https://dev.vhsfamily.com`, register these OAuth redirect URIs:
+
+- `https://dev.vhsfamily.com/auth/google` and `https://dev.vhsfamily.com/auth/google-photos` (Google client)
+- `https://dev.vhsfamily.com/auth/apple` (Apple Services ID, with domain `dev.vhsfamily.com`)
+- `https://dev.vhsfamily.com/auth/microsoft` (Microsoft app registration)
+
+Leave the `VHS_oauth_*_redirect_url` settings empty in dev unless you need to pin one. `bun run dev` generates `.cloudflared/config.yml` automatically and starts both processes; if the site URL is `localhost` or the credentials are missing it runs the dev server alone (`bun run dev:local` always skips the tunnel).
 
 ## Configuring providers
 
 SetMeUp loads production defaults from `web/settings.json` and dev-only overrides from `web/settings.development.json`. SetMeUp reads nested settings from `VHS_` environment variables (for example, `VHS_creem_api_key` sets `creem.api.key`). `CLOUDFLARE_API_TOKEN` remains unprefixed. See [`web/.env.example`](web/.env.example) for settings and redirect URIs. The web sign-in screen only shows configured providers, in Google, Apple, Microsoft order.
 
 - **Google / Microsoft login** – `VHS_oauth_<PROVIDER>_CLIENT_ID` / `_CLIENT_SECRET`.
+- **Redirect URIs** – Register `<site>/auth/google`, `<site>/auth/google-photos`, `<site>/auth/apple` and `<site>/auth/microsoft`, where `<site>` is `VHS_public_site_url`. Apple uses that URL by default. Google and Microsoft use the host of the incoming request unless `VHS_oauth_<provider>_redirect_url` is set. Do not set the Google one, because it would also redirect the Google Photos consent to `/auth/google`.
 - **Native Sign in with Google** – `POST /api/auth/google` accepts `{ idToken }` from Android Credential Manager and returns the same bearer-token response. The token is verified against Google's public keys; its audience must be one of `VHS_google_audience` (comma-separated Web client IDs, default `VHS_oauth_google_client_id`). It links to the same `google` account as the web login.
 - **Google Photos import** – enable the _Google Photos Picker API_ in the same Google Cloud project; optionally set separate `VHS_google_photos_*` credentials.
 - **AI covers** – `VHS_openrouter_api_key`, plus optional `VHS_openrouter_image_model` / `VHS_openrouter_text_model`.
@@ -61,10 +68,10 @@ In Apple Developer, enable **Sign in with Apple** on the primary App ID. For web
 | `VHS_oauth_apple_team_id` | The Apple Developer Team ID. |
 | `VHS_oauth_apple_key_id` | The ID of the Sign in with Apple key. |
 | `VHS_oauth_apple_private_key` | The complete `.p8` PEM, including its header and footer. Use literal `\n` for line breaks in a single-line secret. Never commit it or include it in an app build. |
-| `VHS_oauth_apple_redirect_url` | The exact registered HTTPS return URL ending in `/auth/apple`. Apple POSTs to this URL; keep it reachable without authentication. |
+| `VHS_oauth_apple_redirect_url` | Optional. Defaults to `VHS_public_site_url` + `/auth/apple` (never the request host). Set it only if the registered HTTPS return URL differs. Apple POSTs to this URL; keep it reachable without authentication. |
 | `VHS_apple_bundle_id` | The iOS app's bundle identifier, normally `com.vhsfamily.app`. Required for native Sign in with Apple only. |
 
-Set the shared web session secret `VHS_session_password` (at least 32 characters) and point `VHS_public_site_url` at the HTTPS site. All five `VHS_oauth_apple_*` values are required for the browser option. Native iOS sign-in needs only `VHS_apple_bundle_id` and the Sign in with Apple capability on the signed app; the server verifies the identity token and its bundle ID audience at `POST /api/auth/apple`. See [iOS setup](ios/README.md) for signing the app.
+Set the shared web session secret `VHS_session_password` (at least 32 characters) and point `VHS_public_site_url` at the HTTPS site. The four Apple credentials above plus the site URL enable the browser option. Native iOS sign-in needs only `VHS_apple_bundle_id` and the Sign in with Apple capability on the signed app; the server verifies the identity token and its bundle ID audience at `POST /api/auth/apple`. See [iOS setup](ios/README.md) for signing the app.
 
 ### Secrets from Infisical
 

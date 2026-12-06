@@ -2,7 +2,9 @@ import {createHash} from "node:crypto"
 import {expect, test} from "bun:test"
 import {removeLegacyOverrides} from "../../runtime-env"
 import {d1Connection, r2Connection} from "../../server/utils/cloudflare"
+import {configuredLoginProviders} from "../../server/utils/login-providers"
 import {smtpOptions} from "../../server/utils/mail"
+import {runtimeSettings} from "../../server/utils/runtime-settings"
 import {loadSettings} from "../../server/utils/settings"
 
 test("loads native SetMeUp paths without coercing the session password", () => {
@@ -52,6 +54,30 @@ test("loads an explicit Infisical snapshot over bundled defaults", () => {
     expect(settings.public.app.name).toBe("Snapshot app")
     expect(settings.public.site.url).toBe("https://vhsfamily.com")
     expect(settings.oauth.google.client).toEqual({id: "id", secret: "secret"})
+})
+
+test("the Apple redirect URL defaults to the configured site URL and an explicit value wins", () => {
+    const apple = {client: {id: "services-id"}, team: {id: "team"}, key: {id: "key-id"}, private: {key: "private-key"}}
+    const production = runtimeSettings(loadSettings(true, false, false, {VHS: {oauth: {apple}}}))
+    expect(production.oauth.apple.redirectURL).toBe("https://vhsfamily.com/auth/apple")
+    expect(configuredLoginProviders(production).web).toEqual(["apple"])
+    // Infisical overrides settings.development.json, and the trailing slash does not double up.
+    const development = runtimeSettings(loadSettings(true, true, false, {VHS: {public: {site: {url: "https://dev.vhsfamily.com/"}}}}))
+    expect(development.oauth.apple.redirectURL).toBe("https://dev.vhsfamily.com/auth/apple")
+    const explicit = loadSettings(true, true, false, {VHS: {oauth: {apple: {...apple, redirect: {url: "https://example.com/auth/apple"}}}}})
+    expect(runtimeSettings(explicit).oauth.apple.redirectURL).toBe("https://example.com/auth/apple")
+})
+
+test("an environment site URL overrides Infisical and the development defaults", () => {
+    const prior = process.env.VHS_public_site_url
+    try {
+        process.env.VHS_public_site_url = "https://dev.vhsfamily.com"
+        const settings = loadSettings(true, true, false, {VHS: {public: {site: {url: "https://other.example"}}}})
+        expect(runtimeSettings(settings).oauth.apple.redirectURL).toBe("https://dev.vhsfamily.com/auth/apple")
+    } finally {
+        if (prior === undefined) delete process.env.VHS_public_site_url
+        else process.env.VHS_public_site_url = prior
+    }
 })
 
 test("Cloudflare SMTP is the default, but never lends its token to a custom relay", () => {
