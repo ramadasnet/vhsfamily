@@ -24,28 +24,31 @@ const schema = z
   .refine(v => !!v.albumId || !!v.newAlbum, { message: 'Choose an album or create a new one' })
 
 /**
- * Step 1 of an upload: validates plan limits, creates (or picks) the album,
+ * Step 1 of an upload (videos and photos share this flow; photos don't count towards the video limit): validates plan limits, creates (or picks) the album,
  * registers the video and opens a multipart upload on R2.
  */
 export default defineEventHandler(async (event): Promise<UploadInitResponse & { albumId: string }> => {
   const { user, family } = await requireUser(event)
   const body = await readValidatedBody(event, schema.parse)
+  // Stored and later served as the object's Content-Type: keep only the checked essence.
+  const mimeType = normalizeMime(body.mimeType)
 
-  if (!isAllowedVideoType(body.mimeType)) {
-    throw createError({ statusCode: 415, statusMessage: 'Only video files can be uploaded' })
+  const photo = isAllowedPhotoType(mimeType)
+  if (!photo && !isAllowedVideoType(mimeType)) {
+    throw createError({ statusCode: 415, statusMessage: 'Only videos and photos can be uploaded' })
   }
 
   const limits = getPlanLimits(family.plan)
   if (body.sizeBytes > limits.maxVideoBytes) {
     throw createError({
       statusCode: 413,
-      statusMessage: `Videos must be smaller than ${formatBytes(limits.maxVideoBytes)} on the ${limits.plan} plan`,
+      statusMessage: `Files must be smaller than ${formatBytes(limits.maxVideoBytes)} on the ${limits.plan} plan`,
       data: { code: 'limit_size' },
     })
   }
 
   const usage = await familyUsage(family.id, family.plan)
-  if (!canAddVideo(family.plan, usage.videos)) {
+  if (!photo && !canAddVideo(family.plan, usage.videos)) {
     throw createError({
       statusCode: 402,
       statusMessage: `Free families can store up to ${getPlanLimits('free').maxVideos} videos. Upgrade to Premium for unlimited videos.`,
@@ -68,8 +71,9 @@ export default defineEventHandler(async (event): Promise<UploadInitResponse & { 
 
   // Open the multipart upload first so a storage failure never leaves an orphan album/video row.
   const videoId = newId()
-  const objectKey = mediaKeys.videoSource(family.id, videoId, extensionForMime(body.mimeType, body.filename))
-  const mpu = await blob.createMultipartUpload(objectKey, { contentType: body.mimeType })
+  const ext = extensionForMime(mimeType, body.filename)
+  const objectKey = photo ? mediaKeys.photoSource(family.id, videoId, ext) : mediaKeys.videoSource(family.id, videoId, ext)
+  const mpu = await blob.createMultipartUpload(objectKey, { contentType: mimeType })
 
   if (!albumId) {
     albumId = newId()
@@ -86,10 +90,11 @@ export default defineEventHandler(async (event): Promise<UploadInitResponse & { 
     id: videoId,
     familyId: family.id,
     albumId,
+    mediaType: photo ? 'photo' : 'video',
     title: body.title,
     description: body.description || null,
     objectKey,
-    mimeType: body.mimeType,
+    mimeType,
     sizeBytes: body.sizeBytes,
     durationSec: body.durationSec ? Math.round(body.durationSec) : null,
     width: body.width ?? null,

@@ -88,7 +88,8 @@ export async function generateAlbumCover(albumId: string, family: Family, reques
             .set({
                 coverKey: key,
                 coverStatus: "ready",
-                coverVideoCount: videos.length,
+                // Photos ground the prompt too, but stale-cover detection compares video counts only.
+                coverVideoCount: videos.filter((v) => v.mediaType === "video").length,
                 updatedAt: now()
             })
             .where(eq(tables.albums.id, albumId))

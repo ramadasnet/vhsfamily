@@ -78,6 +78,36 @@ export async function extractVideoMetadata(file: File): Promise<VideoMetadata> {
   }
 }
 
+/** Reads a photo's dimensions and draws a JPEG thumbnail (the browser may not decode e.g. HEIC). */
+export async function extractPhotoMetadata(file: File): Promise<VideoMetadata> {
+  const empty: VideoMetadata = { durationSec: null, width: null, height: null, poster: null, posterUrl: null }
+  if (!import.meta.client) return empty
+  try {
+    const bitmap = await createImageBitmap(file)
+    const scale = Math.min(1, 1280 / Math.max(bitmap.width, bitmap.height))
+    const canvas = document.createElement('canvas')
+    canvas.width = Math.round(bitmap.width * scale)
+    canvas.height = Math.round(bitmap.height * scale)
+    const ctx = canvas.getContext('2d')
+    if (ctx) {
+      // JPEG has no alpha: flatten transparent pixels onto white instead of black.
+      ctx.fillStyle = '#fff'
+      ctx.fillRect(0, 0, canvas.width, canvas.height)
+      ctx.drawImage(bitmap, 0, 0, canvas.width, canvas.height)
+    }
+    const poster = await new Promise<Blob | null>(resolve => canvas.toBlob(resolve, 'image/jpeg', 0.85))
+    const meta = { durationSec: null, width: bitmap.width, height: bitmap.height, poster, posterUrl: poster ? URL.createObjectURL(poster) : null }
+    bitmap.close()
+    return meta
+  } catch {
+    return empty
+  }
+}
+
+export function isPhotoFile(file: File) {
+  return file.type.startsWith('image/') || /\.(jpe?g|png|webp|gif|heic|heif|avif)$/i.test(file.name)
+}
+
 function waitFor(el: HTMLMediaElement, eventName: string, timeoutMs: number) {
   return new Promise<void>((resolve, reject) => {
     const timer = setTimeout(() => {
@@ -106,10 +136,14 @@ export function useVideoUpload() {
   const items = ref<UploadItem[]>([])
   const isUploading = computed(() => items.value.some(i => i.status === 'uploading'))
   const aborted = new Set<string>()
+  /** Metadata extraction per item; photos wait for it before uploading. */
+  const metaReady = new Map<string, Promise<VideoMetadata>>()
 
   async function addFiles(files: FileList | File[]) {
     for (const file of Array.from(files)) {
-      if (!file.type.startsWith('video/') && !/\.(mp4|mov|m4v|webm|mkv|avi|mpeg|3gp)$/i.test(file.name)) continue
+      const photo = isPhotoFile(file)
+      if (!photo && !file.type.startsWith('video/') && !/\.(mp4|mov|m4v|webm|mkv|avi|mpeg|3gp)$/i.test(file.name)) continue
+      if (file.type === 'image/svg+xml') continue
       const item: UploadItem = reactive({
         id: crypto.randomUUID(),
         file,
@@ -123,9 +157,16 @@ export function useVideoUpload() {
         result: null,
       })
       items.value.push(item)
-      extractVideoMetadata(file).then((meta) => {
+      const ready = (photo ? extractPhotoMetadata(file) : extractVideoMetadata(file)).then((meta) => {
         item.meta = meta
+        // Albums show photos through this JPEG thumbnail: without one (e.g. HEIC outside Safari) the photo can't be shown.
+        if (photo && !meta.poster) {
+          item.status = 'error'
+          item.error = useNuxtApp().$t('upload.photoNoPreview')
+        }
+        return meta
       })
+      metaReady.set(item.id, ready)
     }
   }
 
@@ -133,6 +174,7 @@ export function useVideoUpload() {
     const item = items.value.find(i => i.id === id)
     if (item?.meta?.posterUrl) URL.revokeObjectURL(item.meta.posterUrl)
     items.value = items.value.filter(i => i.id !== id)
+    metaReady.delete(id)
   }
 
   function clearFinished() {
@@ -158,6 +200,14 @@ export function useVideoUpload() {
   }
 
   async function uploadOne(item: UploadItem, target: UploadTarget): Promise<VideoDTO | null> {
+    if (isPhotoFile(item.file)) {
+      const meta = await metaReady.get(item.id)
+      if (!meta?.poster) {
+        item.status = 'error'
+        item.error = useNuxtApp().$t('upload.photoNoPreview')
+        return null
+      }
+    }
     item.status = 'uploading'
     item.progress = 0
     item.error = null
@@ -292,6 +342,14 @@ function guessMime(name: string): string {
     avi: 'video/x-msvideo',
     mpeg: 'video/mpeg',
     '3gp': 'video/3gpp',
+    jpg: 'image/jpeg',
+    jpeg: 'image/jpeg',
+    png: 'image/png',
+    webp: 'image/webp',
+    gif: 'image/gif',
+    heic: 'image/heic',
+    heif: 'image/heif',
+    avif: 'image/avif',
   }
   return (ext && map[ext]) || 'video/mp4'
 }

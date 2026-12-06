@@ -59,7 +59,7 @@ export function googlePhotosError(action: string, status: number, body?: GoogleE
     return createError({ statusCode: 404, statusMessage: 'The Google Photos selection expired, please pick again', data: { code: 'session_expired' } })
   }
   if (status === 400 && reason === 'FAILED_PRECONDITION') {
-    return createError({ statusCode: 409, statusMessage: 'Finish picking your videos in Google Photos first' })
+    return createError({ statusCode: 409, statusMessage: 'Finish picking in Google Photos first' })
   }
   if (status === 429) {
     return createError({ statusCode: 429, statusMessage: 'Google Photos is busy, please try again in a minute' })
@@ -151,8 +151,10 @@ function toSession(s: PickerSession): ImportSession {
 
 function toItem(m: PickedMediaItem): ImportableItem {
   const meta = m.mediaFile.mediaFileMetadata
+  const mediaType = m.type === 'VIDEO' ? 'video' : 'photo'
   return {
     id: m.id,
+    mediaType,
     filename: m.mediaFile.filename,
     mimeType: m.mediaFile.mimeType,
     createdAt: m.createTime ? new Date(m.createTime) : null,
@@ -161,8 +163,8 @@ function toItem(m: PickedMediaItem): ImportableItem {
     height: meta?.height ?? null,
     // `-no` removes the play-button overlay from video thumbnails.
     thumbnailUrl: `${m.mediaFile.baseUrl}=w1280-h720-no`,
-    // `=dv` downloads a high quality transcoded version of the video.
-    mediaUrl: `${m.mediaFile.baseUrl}=dv`,
+    // `=dv` downloads a high quality transcoded video, `=d` the photo with its metadata.
+    mediaUrl: `${m.mediaFile.baseUrl}=${mediaType === 'video' ? 'dv' : 'd'}`,
   }
 }
 
@@ -211,8 +213,7 @@ export const googlePhotosProvider: MediaImportProvider = {
         query: { sessionId, pageSize: 100, pageToken },
       })
       for (const m of page.mediaItems ?? []) {
-        if (m.type !== 'VIDEO') continue
-        items.push(toItem(m))
+        if (m.type === 'VIDEO' || m.type === 'PHOTO') items.push(toItem(m))
       }
       pageToken = page.nextPageToken
     } while (pageToken)
@@ -225,12 +226,12 @@ export const googlePhotosProvider: MediaImportProvider = {
     const res = await fetch(item.mediaUrl, { headers: { Authorization: `Bearer ${token}` } }).catch(() => null)
     if (!res || !res.ok || !res.body) {
       const body = (await res?.json().catch(() => null)) as GoogleErrorBody | null
-      throw googlePhotosError('video download', !res ? 0 : res.ok ? 502 : res.status, body)
+      throw googlePhotosError(`${item.mediaType} download`, !res ? 0 : res.ok ? 502 : res.status, body)
     }
     const len = res.headers.get('content-length')
     return {
       stream: res.body as ReadableStream<Uint8Array>,
-      mimeType: res.headers.get('content-type')?.split(';')[0] || item.mimeType || 'video/mp4',
+      mimeType: res.headers.get('content-type')?.split(';')[0] || item.mimeType,
       sizeBytes: len ? Number(len) : null,
     }
   },

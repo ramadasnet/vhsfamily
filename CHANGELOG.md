@@ -1,9 +1,18 @@
 # Changelog
 
-## 26.497.12206
+## 26.497.12246
 
-- AI text helpers and covers can use OpenAI-compatible providers (OpenAI, Together, Groq, Mistral, DeepSeek, Ollama, vLLM, Cloudflare AI Gateway and others) through the new `ai_*` settings; providers without an image-generation endpoint require a separate image provider. OpenRouter stays the default and existing `openrouter_*` settings keep working.
+- NEW! AI text helpers and covers can use OpenAI-compatible providers (OpenAI, Together, Groq, Mistral, DeepSeek, Ollama, vLLM, Cloudflare AI Gateway and others) through the new `ai_*` settings; providers without an image-generation endpoint require a separate image provider. OpenRouter stays the default and existing `openrouter_*` settings keep working.
 - AI provider errors are logged with their status and reason and shown to users as a friendly message.
+
+## 26.497.12230
+
+- NEW! Photos can be uploaded and imported from Google Photos; they appear in a Photos section of each album and open in a viewer.
+- NEW! Google Photos imports run in the background and keep going after you leave the page or close the browser; the import page shows their progress and can retry failed items.
+
+## 26.497.12203
+
+- Fixed Google Photos video imports failing with "All non-trailing parts must have the same length".
 
 ## 26.497.12139
 

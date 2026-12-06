@@ -7,5 +7,7 @@ if (CLOUDFLARE_R2_BUCKET) config.r2_buckets[0].bucket_name = CLOUDFLARE_R2_BUCKE
 if (process.env.VHS_worker_preview === "true") {
     config.name = "vhsfamily-local-preview"
     config.routes = []
+    // A queue has a single consumer: previews import in-process instead of taking production's messages.
+    delete config.queues
 }
 await Bun.write(file, JSON.stringify(config, null, 2) + "\n")

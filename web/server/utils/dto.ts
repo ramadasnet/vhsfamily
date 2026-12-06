@@ -62,6 +62,7 @@ export function toVideoDTO(
     width: v.width ?? null,
     height: v.height ?? null,
     status: v.status,
+    mediaType: v.mediaType,
     source: v.source,
     recordedAt: v.recordedAt?.getTime() ?? null,
     uploadedByName: extra.uploadedByName,
