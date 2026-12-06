@@ -31,8 +31,11 @@ export function initWorkerConfig() {
         validatePublicConfig(config, preview)
         workerConfig = config
         return config
-    })().catch((error) => {
+    })().catch((error: unknown) => {
         workerStartup = undefined
+        // Workers Logs may show only the stack of the error Nitro logs; a plain string keeps the reason visible.
+        // Startup messages name settings and statuses only, never their values.
+        console.error(`[vhs] Worker startup failed: ${error instanceof Error ? error.message : String(error)}`)
         throw error
     }))
 }
