@@ -15,6 +15,7 @@ export default defineEventHandler(async (event): Promise<TimelineEntry[]> => {
       title: videos.title,
       mediaType: videos.mediaType,
       thumbnailKey: videos.thumbnailKey,
+      updatedAt: videos.updatedAt,
       latitude: videos.latitude,
       longitude: videos.longitude,
     },
@@ -30,7 +31,7 @@ export default defineEventHandler(async (event): Promise<TimelineEntry[]> => {
       id: media.id,
       title: media.title,
       mediaType: media.mediaType,
-      thumbnailUrl: mediaUrl(media.thumbnailKey),
+      thumbnailUrl: mediaUrl(media.thumbnailKey, media.updatedAt),
       location: toMediaLocation(media.latitude, media.longitude),
     },
   }))
