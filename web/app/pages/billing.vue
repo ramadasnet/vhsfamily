@@ -44,24 +44,12 @@ const subscriptionStatus = computed(() => {
     return status && Object.hasOwn(labels, status) ? labels[status] : t("family.subscriptionUnavailable")
 })
 
-const planMessage = ref<string | null>(null)
-const planBusy = ref(false)
+const { planBusy, planMessage, changePlan: checkout } = usePlanCheckout()
 async function changePlan(plan: "free" | "premium") {
-    planBusy.value = true
-    planMessage.value = null
-    try {
-        const res = await $fetch<{url?: string; plan?: string; dev?: boolean}>("/api/family/plan", {method: "POST", body: {plan}})
-        if (res.url) {
-            window.location.href = res.url
-            return
-        }
+    await checkout(plan, async () => {
         await Promise.all([refresh(), refreshMe()])
-        if (res.dev) planMessage.value = t("family.planSwitched", {plan})
-    } catch (e) {
-        planMessage.value = errorMessage(e)
-    } finally {
-        planBusy.value = false
-    }
+        planMessage.value = t("family.planSwitched", {plan})
+    })
 }
 
 async function buyCredits() {
@@ -83,13 +71,12 @@ async function buyCredits() {
 
 <template>
     <div v-if="data" class="mx-auto max-w-4xl px-4 pb-20 pt-8 md:px-8">
-        <p class="text-[11px] font-bold uppercase tracking-widest text-muted">{{ family.name }}</p>
-        <h1 class="mt-1 text-3xl font-black md:text-4xl">{{ $t("family.planTitle") }}</h1>
+        <h1 class="text-3xl font-black md:text-4xl">{{ $t("family.planTitle") }}</h1>
+        <p class="mt-2 text-sm text-muted">{{ family.name }}</p>
         <p v-if="billingNotice" class="mt-4 rounded-sm border border-emerald-400/40 bg-emerald-400/10 px-3 py-2 text-sm text-emerald-800" role="status">{{ $t("family.billingNotice") }}</p>
 
         <section class="mt-6 rounded-md border border-ink/15 bg-surface-2 p-5">
-            <p class="text-[11px] font-bold uppercase tracking-widest text-muted">{{ $t("family.currentPlan") }}</p>
-            <h2 class="mt-1 text-xl font-bold">{{ $t("family.planBadge", {plan: planName}) }}</h2>
+            <h2 class="text-xl font-bold">{{ $t("family.currentPlan") }}: {{ planName }}</h2>
             <p v-if="family.promoEndsAt" class="mt-2 text-sm text-muted">{{ $t("family.promoNote", {date: date(family.promoEndsAt - 1, {day: "numeric", month: "long", year: "numeric", timeZone: "UTC"})}) }}</p>
             <p v-else-if="data.hasSubscription" class="mt-2 text-sm text-muted">{{ $t("family.subscriptionStatus", {status: subscriptionStatus}) }}</p>
             <p v-else class="mt-2 text-sm text-muted">{{ $t("family.noSubscription") }}</p>

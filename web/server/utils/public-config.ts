@@ -1,4 +1,5 @@
 import {useRuntimeConfig} from "nitropack/runtime"
+import {adminApiEnabled} from "./admin"
 import {configuredLoginProviders} from "./login-providers"
 import {runtimeSettings} from "./runtime-settings"
 import {loadSettings, readInfisicalSettings} from "./settings"
@@ -13,10 +14,11 @@ export function validatePublicConfig(
     preview = false
 ) {
     if (config.session.password.length < 32) throw new Error("VHS_session_password must have at least 32 characters")
-    if ((config.adminEmails || config.adminServiceToken) && (!config.adminEmails.trim() || config.adminServiceToken.length < 32)) {
-        throw new Error("Configure both VHS_admin_emails and a VHS_admin_service_token of at least 32 characters, or omit both")
-    }
     if (!preview && !configuredLoginProviders(config).web.length) throw new Error("Configure at least one web sign-in provider")
+    // Admin settings only gate /api/internal/admin/*; an incomplete pair disables that API instead of the public app.
+    if ((config.adminEmails || config.adminServiceToken) && !adminApiEnabled(config)) {
+        console.warn("[vhs] Admin API disabled: configure both VHS_admin_emails and a VHS_admin_service_token of at least 32 characters, or omit both")
+    }
 }
 
 export function initWorkerConfig() {

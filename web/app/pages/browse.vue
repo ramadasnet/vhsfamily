@@ -24,9 +24,8 @@ onMounted(() => {
   <div class="pt-7">
     <div class="flex flex-wrap items-end justify-between gap-4 px-4 md:px-12">
       <div>
-        <p class="eyebrow">{{ $t('browse.yourFamilySpace') }}</p>
-        <h1 v-if="!feed?.featured" class="mt-2 text-3xl">{{ family?.name ?? $t('browse.title') }}</h1>
-        <p v-else class="mt-2 font-serif text-2xl">{{ family?.name }}</p>
+        <h1 v-if="!feed?.featured" class="text-3xl">{{ family?.name ?? $t('browse.title') }}</h1>
+        <p v-else class="font-serif text-2xl">{{ family?.name }}</p>
       </div>
       <NuxtLink to="/upload" class="button-secondary">{{ $t('browse.uploadVideos') }} <span aria-hidden="true">+</span></NuxtLink>
     </div>

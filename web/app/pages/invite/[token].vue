@@ -47,8 +47,7 @@ async function accept() {
       </template>
 
       <template v-else>
-        <p class="mt-6 text-[11px] font-bold uppercase tracking-widest text-muted">{{ $t('invite.youreInvited') }}</p>
-        <h1 class="mt-1 text-2xl font-bold">{{ $t('invite.join', { family: invite.familyName }) }}</h1>
+        <h1 class="mt-6 text-2xl font-bold">{{ $t('invite.join', { family: invite.familyName }) }}</h1>
         <p class="mt-2 text-sm text-muted">
           {{ $t('invite.invitedYou', { name: invite.invitedByName, count: invite.memberCount, members: $t('common.members', { count: invite.memberCount }) }) }}
           {{ $t('invite.validUntil', { date: date(invite.expiresAt) }) }}

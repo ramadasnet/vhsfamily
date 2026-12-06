@@ -23,6 +23,9 @@ const ptBR: Messages = {
         albums: {one: "álbum", other: "álbuns"}
     },
     nav: {
+        features: "Recursos",
+        pricing: "Preços",
+        help: "Ajuda",
         home: "Início",
         albums: "Álbuns",
         upload: "Enviar",
@@ -34,26 +37,82 @@ const ptBR: Messages = {
         menu: "Menu",
         premium: "Premium"
     },
-    footer: {
-        tagline: "Pequenos momentos. Sempre por perto."
+    features: {
+        intro: "Veja o que você pode fazer no navegador e nos aplicativos para iOS e Android.",
+        comparison: "Recursos por plataforma",
+        feature: "Recurso",
+        web: "Web",
+        available: "Disponível",
+        unavailable: "Indisponível",
+        deviceNote: "A criação de filmes e os lembretes de viagem dependem dos recursos e das permissões do dispositivo.",
+        ripperTitle: "Digitalize fitas VHS no Windows",
+        ripperText: "O VHS Family Ripper captura de um dispositivo de vídeo USB. Pré-visualize e recorte cada fita em clipes, depois envie para um álbum em segundo plano.",
+        groups: {
+            library: "Biblioteca",
+            watch: "Reprodução",
+            create: "Criação",
+            account: "Família e conta"
+        },
+        rows: {
+            albums: "Navegar e criar álbuns",
+            upload: "Enviar vídeos",
+            queue: "Envio em segundo plano com reenvio",
+            google: "Importar do Google Fotos",
+            manage: "Editar ou excluir álbuns e vídeos",
+            play: "Assistir aos vídeos da família",
+            resume: "Continuar de onde parou",
+            record: "Salvar o progresso da reprodução",
+            filters: "Filtros de vídeo, incluindo VHS",
+            download: "Baixar vídeos originais",
+            covers: "Gerar capas de álbum com IA",
+            movies: "Criar filmes no dispositivo",
+            trips: "Lembretes e álbuns de viagem",
+            invite: "Convidar e gerenciar familiares",
+            billing: "Gerenciar assinatura e créditos de IA",
+            languages: "Inglês e português do Brasil"
+        }
+    },
+    pricing: {
+        intro: "Os dois planos oferecem um espaço privado para sua família enviar, organizar e assistir aos vídeos.",
+        freePrice: "Sem assinatura ou cartão de crédito.",
+        premiumPrice: "Assinatura recorrente. Confira o preço atual e o período de cobrança no checkout da Creem.",
+        openLibrary: "Abrir sua biblioteca",
+        signInToSubscribe: "Entre para assinar",
+        openingCheckout: "Abrindo checkout…",
+        loadingPlan: "Carregando seu plano…",
+        unlimited: "Ilimitado",
+        withinLimits: "Dentro dos limites de envio",
+        lifetime: "{count} no total",
+        monthly: "{count} por mês",
+        aiCredits: "Capas de IA extras",
+        aiAndStorage: "Capas de IA e armazenamento extras",
+        rows: {
+            albums: "Álbuns",
+            videos: "Vídeos",
+            file: "Tamanho máximo por arquivo",
+            storage: "Armazenamento incluso",
+            covers: "Capas de álbum com IA",
+            extras: "Extras pagos"
+        }
+    },
+    help: {
+        intro: "Tire dúvidas sobre sua conta, como enviar vídeos ou como usar os aplicativos VHS Family.",
+        chatTitle: "Chat de suporte do VHS Family",
+        openChat: "Abrir chat em uma nova aba"
     },
     downloads: {
         title: "Baixe os aplicativos",
-        eyebrow: "Downloads do VHS Family",
         intro: "Envie e assista aos vídeos da família pelo celular ou digitalize suas fitas VHS com o aplicativo para Windows.",
         unavailable: "Ainda não disponível",
         ios: {
-            channel: "Beta no TestFlight",
             description: "Para iPhone e iPad com iOS ou iPadOS 26 ou posterior. É necessário ter o aplicativo TestFlight da Apple.",
             action: "Participar do beta no iOS"
         },
         android: {
-            channel: "Download direto · APK",
             description: "Para Android 13 ou posterior. Talvez você precise permitir que o navegador instale este aplicativo.",
             action: "Baixar APK para Android"
         },
         windows: {
-            channel: "Download direto · Instalador",
             description: "VHS Family Ripper para Windows 11. Capture fitas com um dispositivo USB de captura de vídeo.",
             action: "Baixar para Windows"
         }
@@ -66,30 +125,22 @@ const ptBR: Messages = {
         backHome: "Voltar ao início"
     },
     landing: {
-        title: "Um cantinho para as memórias da sua família",
-        eyebrow: "Para os momentos que fazem uma família",
-        heroLead: "A vida passa rápido.",
-        heroAccent: "Guarde o que é bom.",
-        heroSub: "Os parabéns. As férias na praia. As tardes de domingo. Dê um lar aos vídeos da sua família e reviva esses momentos juntos, quantas vezes quiser.",
-        keepsake: "Tem dias que merecem ficar.",
-        privateNote: "Suas memórias. Só para sua família.",
-        freeNote: "Grátis para começar. Sem cartão de crédito.",
+        title: "Filmes de família de volta à TV.",
+        heroSub: "Reúna seus vídeos de fita e de celular em uma biblioteca privada. Convide a família e assista a tudo de novo.",
+        start: "Comece grátis",
+        seeFeatures: "Explore os recursos",
         features: {
             memories: {
-                title: "Todas as memórias em um só lugar",
-                text: "Envie do seu celular ou computador, ou importe direto do Google Fotos. Tudo organizado em álbuns."
-            },
-            cinematic: {
-                title: "Uma capa para cada capítulo",
-                text: "Cada álbum ganha uma capa pintada por IA, inspirada nas memórias que guarda. Uma lembrança feita só para vocês."
+                title: "Da fita ao celular",
+                text: "Digitalize fitas VHS no Windows, envie vídeos do celular ou importe do Google Fotos."
             },
             watch: {
-                title: "Assista do seu jeito",
-                text: "Adicione um visual vintage, preto e branco ou VHS enquanto assiste. Continue de onde parou em qualquer dispositivo."
+                title: "Monte um filme no celular",
+                text: "Transforme fotos e clipes em um filme curto no iOS ou Android e salve em um álbum."
             },
             families: {
-                title: "Feito para famílias",
-                text: "Convide pais, filhos e avós para um espaço familiar compartilhado. Grátis para até 3 álbuns e 20 vídeos."
+                title: "Só para a família",
+                text: "Convide seus familiares para enviar e assistir a vídeos na mesma biblioteca privada."
             }
         }
     },
@@ -104,9 +155,7 @@ const ptBR: Messages = {
     },
     browse: {
         title: "Início",
-        yourFamilySpace: "Sua família, em boa companhia",
         continueWatching: "Continue assistindo",
-        newestMemory: "Memória mais recente",
         resumeFrom: "Continuar de {time}",
         openAlbum: "Abrir álbum",
         albums: "Álbuns",
@@ -235,7 +284,6 @@ const ptBR: Messages = {
     },
     family: {
         title: "Família",
-        yourFamily: "Sua família",
         rename: "Renomear",
         since: "desde {date}",
         planBadge: "plano {plan}",
@@ -308,7 +356,6 @@ const ptBR: Messages = {
         invalidTitle: "Este convite não é válido",
         invalidText: "O link pode ter expirado ou já foi usado. Peça um novo ao seu familiar.",
         goHome: "Ir ao início",
-        youreInvited: "Você foi convidado",
         join: "Entrar na {family}",
         invitedYou: "{name} convidou você para compartilhar vídeos de família com {count} {members}.",
         validUntil: "Convite válido até {date}.",

@@ -21,6 +21,9 @@ const en = {
         albums: {one: "album", other: "albums"}
     },
     nav: {
+        features: "Features",
+        pricing: "Pricing",
+        help: "Help",
         home: "Home",
         albums: "Albums",
         upload: "Upload",
@@ -32,26 +35,82 @@ const en = {
         menu: "Menu",
         premium: "Premium"
     },
-    footer: {
-        tagline: "The little moments. Kept close."
+    features: {
+        intro: "See what you can do in the browser and in the iOS and Android apps.",
+        comparison: "Features by platform",
+        feature: "Feature",
+        web: "Web",
+        available: "Available",
+        unavailable: "Not available",
+        deviceNote: "Movie creation and trip reminders depend on device capabilities and permissions.",
+        ripperTitle: "Digitize VHS tapes on Windows",
+        ripperText: "VHS Family Ripper captures from a USB video device. Preview and split each tape into clips, then upload them to an album in the background.",
+        groups: {
+            library: "Library",
+            watch: "Watching",
+            create: "Creating",
+            account: "Family and account"
+        },
+        rows: {
+            albums: "Browse and create albums",
+            upload: "Upload videos",
+            queue: "Background uploads with retry",
+            google: "Import from Google Photos",
+            manage: "Edit or delete albums and videos",
+            play: "Stream family videos",
+            resume: "Resume from saved progress",
+            record: "Save viewing progress",
+            filters: "VHS and other playback filters",
+            download: "Download original videos",
+            covers: "Generate AI album covers",
+            movies: "Create movies on device",
+            trips: "Holiday reminders and trip albums",
+            invite: "Invite and manage family members",
+            billing: "Manage subscription and AI credits",
+            languages: "English and Brazilian Portuguese"
+        }
+    },
+    pricing: {
+        intro: "Both plans give your family a private place to upload, organize and watch your videos.",
+        freePrice: "No subscription or credit card required.",
+        premiumPrice: "Recurring subscription. See the current price and billing interval at Creem checkout.",
+        openLibrary: "Open your library",
+        signInToSubscribe: "Sign in to subscribe",
+        openingCheckout: "Opening checkout…",
+        loadingPlan: "Loading your plan…",
+        unlimited: "Unlimited",
+        withinLimits: "Within upload limits",
+        lifetime: "{count} total",
+        monthly: "{count} per month",
+        aiCredits: "Extra AI covers",
+        aiAndStorage: "Extra AI covers and storage",
+        rows: {
+            albums: "Albums",
+            videos: "Videos",
+            file: "Maximum file size",
+            storage: "Included storage",
+            covers: "AI album covers",
+            extras: "Paid extras"
+        }
+    },
+    help: {
+        intro: "Ask about your account, uploading videos, or using the VHS Family apps.",
+        chatTitle: "VHS Family support chat",
+        openChat: "Open chat in a new tab"
     },
     downloads: {
         title: "Get the apps",
-        eyebrow: "VHS Family downloads",
         intro: "Upload and watch family videos from your phone, or digitize your VHS tapes with the Windows app.",
         unavailable: "Not yet available",
         ios: {
-            channel: "TestFlight beta",
             description: "For iPhone and iPad with iOS or iPadOS 26 or later. Apple’s TestFlight app is required.",
             action: "Join the iOS beta"
         },
         android: {
-            channel: "Direct download · APK",
             description: "For Android 13 or later. You may need to allow your browser to install this app.",
             action: "Download Android APK"
         },
         windows: {
-            channel: "Direct download · Installer",
             description: "VHS Family Ripper for Windows 11. Capture tapes from a USB video capture device.",
             action: "Download for Windows"
         }
@@ -64,30 +123,22 @@ const en = {
         backHome: "Back home"
     },
     landing: {
-        title: "A little home for your family's memories",
-        eyebrow: "For the moments that make a family",
-        heroLead: "Life moves fast.",
-        heroAccent: "Keep the good bits.",
-        heroSub: "The birthday wishes. The seaside summers. The ordinary Sunday afternoons. Give your family videos a home, and enjoy them together, again and again.",
-        keepsake: "Some days are worth keeping.",
-        privateNote: "Your memories. Just your family.",
-        freeNote: "Free to start. No credit card needed.",
+        title: "Home movies, back on the TV.",
+        heroSub: "Bring your tapes and phone videos together in one private library. Invite the family and watch them again.",
+        start: "Get started free",
+        seeFeatures: "See what you can do",
         features: {
             memories: {
-                title: "Every memory in one place",
-                text: "Upload from your phone or computer, or import straight from Google Photos. Everything is organised into albums."
-            },
-            cinematic: {
-                title: "A cover for every chapter",
-                text: "Each album gets an AI-painted cover inspired by the memories inside. A little keepsake, made just for you."
+                title: "From tape to phone",
+                text: "Digitize VHS on Windows, upload from your phone, or import videos from Google Photos."
             },
             watch: {
-                title: "Watch it your way",
-                text: "Add a vintage, black & white or VHS look while you watch. Pick up where you left off on any device."
+                title: "Make a movie on your phone",
+                text: "Turn photos and clips into a short movie on iOS or Android, then save it to an album."
             },
             families: {
-                title: "Made for families",
-                text: "Invite parents, kids and grandparents into one shared family space. Free for up to 3 albums and 20 videos."
+                title: "Just your family",
+                text: "Invite family members to add and watch videos in the same private library."
             }
         }
     },
@@ -102,9 +153,7 @@ const en = {
     },
     browse: {
         title: "Home",
-        yourFamilySpace: "Your family, in good company",
         continueWatching: "Continue watching",
-        newestMemory: "Newest memory",
         resumeFrom: "Resume from {time}",
         openAlbum: "Open album",
         albums: "Albums",
@@ -233,7 +282,6 @@ const en = {
     },
     family: {
         title: "Family",
-        yourFamily: "Your family",
         rename: "Rename",
         since: "since {date}",
         planBadge: "{plan} plan",
@@ -306,7 +354,6 @@ const en = {
         invalidTitle: "This invite isn't valid",
         invalidText: "The link may have expired or was already used. Ask your family member for a new one.",
         goHome: "Go home",
-        youreInvited: "You're invited",
         join: "Join {family}",
         invitedYou: "{name} invited you to share family videos with {count} {members}.",
         validUntil: "Invite valid until {date}.",
