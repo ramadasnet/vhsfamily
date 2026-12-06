@@ -1,7 +1,11 @@
-import {describe, expect, test} from "bun:test"
-import {adminServiceAuthorized, isAdminEmail} from "../../server/utils/admin"
+import {describe, expect, mock, spyOn, test} from "bun:test"
+import {adminApiEnabled, adminServiceAuthorized, isAdminEmail} from "../../server/utils/admin"
 import {adminBackendPath} from "../../admin/server/utils/backend"
 import {sanitizeAdminRedirect, sanitizeLoginRedirect} from "../../shared/utils/login-redirect"
+
+// The Nitro runtime entry needs build-time virtual modules; startup validation only needs the config passed in.
+mock.module("nitropack/runtime", () => ({useRuntimeConfig: () => ({})}))
+const {validatePublicConfig} = await import("../../server/utils/public-config")
 
 describe("admin service boundary", () => {
     const token = "1234567890".repeat(4)
@@ -23,6 +27,64 @@ describe("admin service boundary", () => {
         expect(adminBackendPath("users/%2e%2e", "GET")).toBeNull()
     })
 })
+describe("admin settings stay independent from public startup", () => {
+    const token = "1234567890".repeat(4)
+    const publicConfig = {
+        session: {password: "p".repeat(32)},
+        appleBundleId: "",
+        googleAudience: "",
+        oauth: {
+            google: {clientId: "client", clientSecret: "secret"},
+            apple: {clientId: "", teamId: "", keyId: "", privateKey: "", redirectURL: ""},
+            microsoft: {clientId: "", clientSecret: ""}
+        }
+    }
+    const startup = (adminEmails: string, adminServiceToken: string) => {
+        const warn = spyOn(console, "warn").mockImplementation(() => {})
+        try {
+            validatePublicConfig({...publicConfig, adminEmails, adminServiceToken})
+            return warn.mock.calls.map((call) => String(call[0]))
+        } finally {
+            warn.mockRestore()
+        }
+    }
+
+    test("half-configured admin starts the public app, disables admin and warns without values", () => {
+        for (const [adminEmails, adminServiceToken] of [
+            ["admin@example.com", ""],
+            ["", token],
+            [" , ", token],
+            ["admin@example.com", "short-secret-token"]
+        ]) {
+            const warnings = startup(adminEmails, adminServiceToken)
+            expect(warnings).toHaveLength(1)
+            expect(warnings[0]).toContain("Admin API disabled")
+            expect(warnings[0]).toContain("VHS_admin_emails")
+            expect(warnings[0]).not.toContain("admin@example.com")
+            expect(warnings[0]).not.toContain("short-secret-token")
+            expect(warnings[0]).not.toContain(token)
+            expect(adminApiEnabled({adminEmails, adminServiceToken})).toBe(false)
+            expect(adminServiceAuthorized(adminServiceToken, `Bearer ${adminServiceToken}`)).toBe(adminServiceToken.length >= 32)
+        }
+        expect(adminServiceAuthorized("short-secret-token", "Bearer short-secret-token")).toBe(false)
+    })
+
+    test("missing admin settings start quietly with admin disabled", () => {
+        expect(startup("", "")).toEqual([])
+        expect(adminApiEnabled({adminEmails: "", adminServiceToken: ""})).toBe(false)
+    })
+
+    test("valid admin settings start quietly with admin enabled", () => {
+        expect(startup("admin@example.com", token)).toEqual([])
+        expect(adminApiEnabled({adminEmails: "admin@example.com", adminServiceToken: token})).toBe(true)
+        expect(adminServiceAuthorized(token, `Bearer ${token}`)).toBe(true)
+    })
+
+    test("public settings still fail startup", () => {
+        expect(() => validatePublicConfig({...publicConfig, session: {password: "short"}, adminEmails: "", adminServiceToken: ""})).toThrow("VHS_session_password")
+    })
+})
+
 describe("isAdminEmail", () => {
     test("matches complete emails after trimming and ignoring case", () => {
         expect(isAdminEmail(" Admin@Example.com ", "other@example.com, ADMIN@example.COM, ")).toBe(true)
