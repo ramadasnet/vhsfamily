@@ -7,6 +7,8 @@
         <NuxtLink to="/pricing" class="inline-flex min-h-11 items-center hover:text-brand">{{ $t('nav.pricing') }}</NuxtLink>
         <NuxtLink to="/help" class="inline-flex min-h-11 items-center hover:text-brand">{{ $t('nav.help') }}</NuxtLink>
         <NuxtLink to="/downloads" class="inline-flex min-h-11 items-center hover:text-brand">{{ $t('downloads.title') }}</NuxtLink>
+        <NuxtLink to="/terms" class="inline-flex min-h-11 items-center hover:text-brand">{{ $t('legal.terms') }}</NuxtLink>
+        <NuxtLink to="/privacy" class="inline-flex min-h-11 items-center hover:text-brand">{{ $t('legal.privacy') }}</NuxtLink>
       </nav>
     </div>
   </footer>

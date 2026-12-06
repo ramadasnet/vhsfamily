@@ -36,6 +36,10 @@ const error = computed(() => {
       <p class="mt-6 border-t border-ink/15 pt-5 text-xs leading-relaxed text-muted">
         {{ $t('login.inviteHint') }}
       </p>
+      <div class="flex flex-wrap gap-x-4 text-xs font-semibold text-muted">
+        <NuxtLink to="/terms" class="inline-flex min-h-11 items-center underline hover:text-brand">{{ $t('legal.terms') }}</NuxtLink>
+        <NuxtLink to="/privacy" class="inline-flex min-h-11 items-center underline hover:text-brand">{{ $t('legal.privacy') }}</NuxtLink>
+      </div>
     </div>
   </div>
 </template>
