@@ -95,12 +95,12 @@ jobs:
               run: bun install --frozen-lockfile
             - name: Build Worker
               env:
-                  CLOUDFLARE_ACCOUNT_ID: ${{ secrets.VHS_CLOUDFLARE_ACCOUNT_ID }}
-                  CLOUDFLARE_D1_DATABASE_ID: ${{ secrets.VHS_D1_DATABASE_ID }}
+                  CLOUDFLARE_ACCOUNT_ID: ${{ secrets.VHS_CLOUDFLARE_ACCOUNT_ID || secrets.CLOUDFLARE_ACCOUNT_ID }}
+                  CLOUDFLARE_D1_DATABASE_ID: ${{ secrets.VHS_D1_DATABASE_ID || secrets.CLOUDFLARE_D1_DATABASE_ID }}
                   CLOUDFLARE_R2_BUCKET: ${{ vars.CLOUDFLARE_R2_BUCKET }}
               run: |
-                  : "${CLOUDFLARE_ACCOUNT_ID:?Set VHS_CLOUDFLARE_ACCOUNT_ID}"
-                  : "${CLOUDFLARE_D1_DATABASE_ID:?Set VHS_D1_DATABASE_ID}"
+                  : "${CLOUDFLARE_ACCOUNT_ID:?Set VHS_CLOUDFLARE_ACCOUNT_ID or CLOUDFLARE_ACCOUNT_ID}"
+                  : "${CLOUDFLARE_D1_DATABASE_ID:?Set VHS_D1_DATABASE_ID or CLOUDFLARE_D1_DATABASE_ID}"
                   bun run build:worker
             - name: Deploy public Worker
               env:
