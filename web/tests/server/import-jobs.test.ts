@@ -50,6 +50,7 @@ const stubbedGlobals: Record<string, unknown> = {
     newId: () => crypto.randomUUID(),
     createError: (input: {statusCode: number; statusMessage: string}) => Object.assign(new Error(input.statusMessage), input),
     getImportProvider: () => provider,
+    publicRuntimeConfig: () => ({geocoding: {locationiq: {key: ""}, geoapify: {key: ""}}}),
     optionalWorkerBinding: () => undefined,
     canAddVideo,
     getPlanLimits,
@@ -317,4 +318,27 @@ test("an item another import is still copying is retried later, and an abandoned
     } finally {
         log.mockRestore()
     }
+})
+
+test("a selected fallback city applies only to imported items without GPS", async () => {
+    const familyId = "fallback-city"
+    await seedFamily(familyId)
+    const job = await createImportJob({
+        familyId,
+        userId: `${familyId}-user`,
+        albumId: `${familyId}-album`,
+        providerId: "google_photos",
+        sessionId: "fallback-city-picker",
+        items: [photo, video],
+        fallbackCity: {latitude: -8.05, longitude: -34.9, name: "Recife, Brasil", provider: "geoapify"}
+    })
+    await processImportItems([])
+
+    const rows = await db.select().from(tables.videos).where(eq(tables.videos.familyId, familyId))
+    expect(rows.find(row => row.mediaType === "photo")).toMatchObject({
+        latitude: -8.05, longitude: -34.9, locationName: "Recife, Brasil", locationProvider: "geoapify"
+    })
+    expect(rows.find(row => row.mediaType === "video")).toMatchObject({
+        latitude: 0, longitude: -43.2, locationName: null, locationProvider: null
+    })
 })

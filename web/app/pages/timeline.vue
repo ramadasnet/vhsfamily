@@ -81,7 +81,7 @@ const months = computed(() => {
                         <time :datetime="new Date(timestamp).toISOString()">{{ date(timestamp, { day: 'numeric', month: 'short', timeZone: 'UTC' }) }}</time>
                       </div>
                     </div>
-                    <MediaLocationLink v-if="media.location" :location="media.location" class="shrink-0" />
+                    <MediaLocationLink v-if="media.location" :location="media.location" class="sm:max-w-[55%]" />
                   </div>
                 </template>
               </li>

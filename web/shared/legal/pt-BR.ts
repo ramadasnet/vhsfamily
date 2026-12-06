@@ -75,6 +75,7 @@ export default {
                 paragraphs: [
                     "Os membros da sua família podem acessar a biblioteca compartilhada. A Cloudflare fornece hospedagem e banco de dados (Workers e D1) e armazena vídeos, miniaturas e capas no R2. Google, Apple ou Microsoft fornece o login quando você escolhe um desses provedores.",
                     "O Google Fotos usa uma conexão separada. Se você autorizar, usamos o seletor do Google Fotos para acessar os itens que você selecionar e copiar os vídeos importados para a biblioteca da sua família. Revogar essa permissão na sua conta Google impede novos acessos, mas não exclui as cópias já importadas.",
+                    "Quando a busca de cidades está ativada, enviamos coordenadas GPS arredondadas ou o termo de busca que você digita à LocationIQ ou à Geoapify para identificar a cidade. Essas solicitações não incluem suas fotos ou vídeos.",
                     "Ao abrir o checkout da Creem, enviamos o e-mail da sua conta ou o identificador de cliente existente na Creem, além dos identificadores internos de conta e família. A Creem processa pagamentos, gerencia o portal de cobrança e trata informações de pagamento segundo sua própria política de privacidade. Se você usar o chat da página de Ajuda, a RAGPulse recebe as mensagens enviadas."
                 ]
             },

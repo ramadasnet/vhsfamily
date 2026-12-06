@@ -1,5 +1,6 @@
 import { sql } from 'drizzle-orm'
 import { index, integer, primaryKey, real, sqliteTable, text, uniqueIndex } from 'drizzle-orm/sqlite-core'
+import type { CityLocation } from '~~/shared/types'
 
 /**
  * VHS Family data model (Cloudflare D1 / SQLite).
@@ -169,6 +170,9 @@ export const videos = sqliteTable(
     recordedAt: integer({ mode: 'timestamp_ms' }),
     latitude: real(),
     longitude: real(),
+    locationName: text(),
+    locationProvider: text({ enum: ['locationiq', 'geoapify'] }),
+    locationCheckedAt: integer({ mode: 'timestamp_ms' }),
     /** In-flight multipart upload id (cleared once complete). */
     uploadId: text(),
     uploadedById: text()
@@ -237,6 +241,12 @@ export const aiJobs = sqliteTable(
  * request, with one `import_items` row per picked media item. Workers process
  * the items from a queue, so the import keeps going after the browser closes.
  */
+export const geocodingState = sqliteTable('geocoding_state', {
+  key: text().primaryKey(),
+  name: text(),
+  expiresAt: integer({ mode: 'timestamp_ms' }).notNull(),
+}, t => [index('geocoding_state_expires_idx').on(t.expiresAt)])
+
 export const importJobs = sqliteTable(
   'import_jobs',
   {
@@ -250,6 +260,7 @@ export const importJobs = sqliteTable(
     provider: text().notNull(),
     /** Provider picking session, used to refresh expiring media URLs. */
     sessionId: text().notNull(),
+    fallbackCity: text({ mode: 'json' }).$type<CityLocation>(),
     albumId: text()
       .notNull()
       .references(() => albums.id, { onDelete: 'cascade' }),

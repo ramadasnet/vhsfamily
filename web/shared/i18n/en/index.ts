@@ -50,7 +50,14 @@ const en = {
     },
     location: {
         label: "Location",
-        openMap: "View {coordinates} on OpenStreetMap (opens in a new tab)"
+        openMap: "View {place} on OpenStreetMap (opens in a new tab)",
+        fallbackHeading: "Fallback city (optional)",
+        fallbackHint: "Only photos and videos without GPS will use this city.",
+        searchCity: "Search for a city",
+        searching: "Searching for cities…",
+        searchError: "City search is temporarily unavailable. Try again or continue without a city.",
+        noCities: "No matching cities.",
+        clearCity: "Remove"
     },
     features: {
         intro: "See what you can do in the browser and in the iOS and Android apps.",

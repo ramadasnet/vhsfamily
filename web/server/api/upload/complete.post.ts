@@ -3,6 +3,7 @@ import { z } from 'zod'
 
 const schema = z.object({
   videoId: z.string().min(1),
+  fallbackCity: z.string().min(1).max(4096).optional(),
   parts: z.array(z.object({ partNumber: z.number().int().min(1), etag: z.string().min(1) })).min(1),
 })
 
@@ -19,6 +20,7 @@ export default defineEventHandler(async (event) => {
   if (video.status !== 'uploading' || !video.uploadId) {
     throw createError({ statusCode: 409, statusMessage: 'This upload is no longer active' })
   }
+  const fallbackCity = await readFallbackCity(body.fallbackCity, family.id)
 
   const mpu = await blob.resumeMultipartUpload(video.objectKey, video.uploadId)
   type Measured = { size?: number | null; contentType?: string | null }
@@ -58,13 +60,14 @@ export default defineEventHandler(async (event) => {
       uploadId: null,
       sizeBytes: metadata.size,
       mimeType,
-      latitude: location.latitude ?? null,
-      longitude: location.longitude ?? null,
+      ...mediaLocationValues(location, fallbackCity),
       recordedAt: video.source === 'upload' ? location.recordedAt ?? video.recordedAt : video.recordedAt ?? location.recordedAt,
       updatedAt: now(),
     })
     .where(eq(tables.videos.id, video.id))
   await touchAlbum(video.albumId)
+  if (location.latitude != null && location.longitude != null)
+    event.waitUntil(backfillMediaCities(family.id, user.locale, { id: video.id }).catch(() => {}))
 
   return getVideo(family.id, user.id, video.id)
 })

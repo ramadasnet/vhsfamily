@@ -1,6 +1,7 @@
 import { and, count, desc, eq, gte, gt, inArray, isNull, lt, ne, notExists, or, sql } from 'drizzle-orm'
 import type { ImportItem, ImportJob } from '../../db/schema'
-import type { ImportItemStatus, ImportJobDTO } from '~~/shared/types'
+import type { CityLocation, ImportItemStatus, ImportJobDTO } from '~~/shared/types'
+import { backfillMediaCities, cityLookupEnabled, mediaLocationValues } from '../geocoding'
 import type { ImportableItem } from './types'
 
 /**
@@ -35,6 +36,7 @@ export async function createImportJob(opts: {
   providerId: string
   sessionId: string
   albumId: string
+  fallbackCity?: CityLocation | null
   items: ImportableItem[]
   /** When the items (and their expiring media URLs) were listed; defaults to now. */
   listedAt?: Date
@@ -51,6 +53,7 @@ export async function createImportJob(opts: {
       provider: opts.providerId,
       sessionId: opts.sessionId,
       albumId: opts.albumId,
+      fallbackCity: opts.fallbackCity,
     })
     .returning()
   const rows = opts.items.map(item => ({
@@ -388,8 +391,7 @@ async function importItem(job: ImportJob, row: ImportItem, deadline?: number): P
         sizeBytes: size,
         mimeType,
         thumbnailKey,
-        latitude: location.latitude ?? null,
-        longitude: location.longitude ?? null,
+        ...mediaLocationValues(location, job.fallbackCity),
         recordedAt: item.createdAt ?? location.recordedAt,
         updatedAt: now(),
       })
@@ -398,6 +400,12 @@ async function importItem(job: ImportJob, row: ImportItem, deadline?: number): P
     await db.delete(videos).where(eq(videos.id, videoId))
     await deleteBlobs([objectKey, thumbnailKey])
     throw err
+  }
+  if (cityLookupEnabled()) {
+    await (async () => {
+      const [user] = await db.select({ locale: tables.users.locale }).from(tables.users).where(eq(tables.users.id, job.userId)).limit(1)
+      await backfillMediaCities(job.familyId, user?.locale ?? null, { id: videoId })
+    })().catch(() => {})
   }
   return { videoId, skipped: false }
 }

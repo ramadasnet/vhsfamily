@@ -1,4 +1,6 @@
 <script setup lang="ts">
+import type {CitySuggestion} from "~~/shared/types"
+
 const {t, date: dtf} = useI18n()
 useSeoMeta({title: () => t("upload.title")})
 
@@ -7,6 +9,7 @@ const {items, isUploading, addFiles, remove, clearFinished, uploadAll, cancel} =
 const {videosLeft, limits, isPremium, refresh: refreshMe} = useMe()
 
 const target = ref<{albumId?: string; newAlbum?: {name: string; description?: string}}>(route.query.album ? {albumId: String(route.query.album)} : {})
+const fallbackCity = ref<CitySuggestion | null>(null)
 const dragging = ref(false)
 const fileInput = ref<HTMLInputElement | null>(null)
 const globalError = ref<string | null>(null)
@@ -32,7 +35,7 @@ async function start() {
     globalError.value = null
     finished.value = null
     try {
-        const {albumId, uploaded} = await uploadAll(target.value)
+        const {albumId, uploaded} = await uploadAll(target.value, fallbackCity.value?.token)
         await refreshMe()
         if (albumId && uploaded.length) {
             finished.value = {albumId, count: uploaded.length}
@@ -145,6 +148,7 @@ function clearDone() {
                     <h2 class="mb-3 text-sm font-bold uppercase tracking-wider text-muted">{{ $t("upload.albumHeading") }}</h2>
                     <AlbumPicker v-model="target" />
                 </div>
+                <ImportCityPicker v-model="fallbackCity" :disabled="isUploading" />
 
                 <button type="button" class="w-full rounded-sm bg-brand text-white py-3 text-base font-bold transition hover:bg-brand-dark disabled:cursor-not-allowed disabled:opacity-40" :disabled="!canStart" @click="start">
                     <template v-if="isUploading">{{ $t("upload.uploadingShort") }}</template>

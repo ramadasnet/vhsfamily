@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import type {GooglePhotosPickedItem, GooglePhotosSessionDTO, ImportJobDTO} from "~~/shared/types"
+import type {CitySuggestion, GooglePhotosPickedItem, GooglePhotosSessionDTO, ImportJobDTO} from "~~/shared/types"
 
 interface ProviderInfo {
     id: string
@@ -30,6 +30,7 @@ const session = ref<GooglePhotosSessionDTO | null>(null)
 const items = ref<PickedItem[]>([])
 const selected = ref<Set<string>>(new Set())
 const target = ref<{albumId?: string; newAlbum?: {name: string; description?: string}}>({})
+const fallbackCity = ref<CitySuggestion | null>(null)
 const error = ref<string | null>(route.query.error === "denied" ? t("import.denied", {provider: provider.value?.label ?? ""}) : null)
 const busy = ref(false)
 
@@ -117,13 +118,14 @@ async function startImport() {
     try {
         const job = await $fetch<ImportJobDTO>(`/api/imports/${providerId.value}/jobs`, {
             method: "POST",
-            body: {sessionId: session.value.id, refs: list.map((i) => i.ref), albumId: target.value.albumId, newAlbum: target.value.albumId ? undefined : target.value.newAlbum}
+            body: {sessionId: session.value.id, refs: list.map((i) => i.ref), albumId: target.value.albumId, newAlbum: target.value.albumId ? undefined : target.value.newAlbum, fallbackCity: fallbackCity.value?.token}
         })
         jobs.value = [job, ...jobs.value.filter((j) => j.id !== job.id)]
         // The session now belongs to the job (the server refreshes media URLs through it).
         session.value = null
         items.value = []
         selected.value = new Set()
+        fallbackCity.value = null
         step.value = "pick"
     } catch (e) {
         error.value = errorMessage(e)
@@ -274,6 +276,7 @@ onBeforeUnmount(() => {
                     <h2 class="mb-3 text-sm font-bold uppercase tracking-wider text-muted">{{ $t("import.importInto") }}</h2>
                     <AlbumPicker v-model="target" />
                 </div>
+                <ImportCityPicker v-model="fallbackCity" :disabled="busy" />
                 <div v-if="overLimit" class="rounded-sm border border-amber-400/40 bg-amber-400/10 p-3 text-sm text-amber-800">
                     {{ $t("import.overLimit", {left: videosLeft}) }}
                     <NuxtLink to="/billing" class="font-semibold underline">{{ $t("common.goPremium") }}</NuxtLink>

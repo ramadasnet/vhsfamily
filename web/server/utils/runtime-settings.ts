@@ -83,7 +83,7 @@ export function aiSettings({ai, openrouter}: ReturnType<typeof getSettings>) {
 }
 
 export function runtimeSettings(settings = getSettings()) {
-    const {admin, apple, creem, google, oauth, session} = settings
+    const {admin, apple, creem, geocoding, google, oauth, session} = settings
     return {
         nitro: {envPrefix: bridgePrefix},
         adminEmails: admin.emails,
@@ -122,6 +122,7 @@ export function runtimeSettings(settings = getSettings()) {
             }
         },
         googlePhotos: {clientId: google.photos.client.id, clientSecret: google.photos.client.secret},
+        geocoding,
         ai: aiSettings(settings),
         creem: {
             apiKey: creem.api.key,

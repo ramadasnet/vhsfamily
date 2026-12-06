@@ -1,8 +1,8 @@
 import type { Album, Family, FamilyInvite, User, Video, WatchProgress } from '../db/schema'
 import type { AlbumDTO, FamilyDTO, FamilyInviteDTO, FamilyMemberDTO, MediaLocation, VideoDTO } from '~~/shared/types'
 
-export function toMediaLocation(latitude: number | null, longitude: number | null): MediaLocation | null {
-  return latitude !== null && longitude !== null ? { latitude, longitude } : null
+export function toMediaLocation(latitude: number | null, longitude: number | null, name: string | null, provider: MediaLocation['provider']): MediaLocation | null {
+  return latitude !== null && longitude !== null ? { latitude, longitude, name, provider } : null
 }
 
 export function toFamilyDTO(f: Family): FamilyDTO {
@@ -69,7 +69,7 @@ export function toVideoDTO(
     mediaType: v.mediaType,
     source: v.source,
     recordedAt: v.recordedAt?.getTime() ?? null,
-    location: toMediaLocation(v.latitude, v.longitude),
+    location: toMediaLocation(v.latitude, v.longitude, v.locationName, v.locationProvider),
     uploadedByName: extra.uploadedByName,
     createdAt: v.createdAt.getTime(),
     progress: extra.progress

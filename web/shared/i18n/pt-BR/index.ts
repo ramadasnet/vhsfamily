@@ -52,7 +52,14 @@ const ptBR: Messages = {
     },
     location: {
         label: "Localização",
-        openMap: "Ver {coordinates} no OpenStreetMap (abre em uma nova aba)"
+        openMap: "Ver {place} no OpenStreetMap (abre em uma nova aba)",
+        fallbackHeading: "Cidade alternativa (opcional)",
+        fallbackHint: "Somente fotos e vídeos sem GPS usarão esta cidade.",
+        searchCity: "Buscar uma cidade",
+        searching: "Buscando cidades…",
+        searchError: "A busca está temporariamente indisponível. Tente novamente ou continue sem escolher uma cidade.",
+        noCities: "Nenhuma cidade encontrada.",
+        clearCity: "Remover"
     },
     features: {
         intro: "Veja o que você pode fazer no navegador e nos aplicativos para iOS e Android.",

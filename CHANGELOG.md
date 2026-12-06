@@ -1,5 +1,10 @@
 # Changelog
 
+## 26.497.12330
+
+- NEW! Choose an optional city for uploaded and imported media without GPS. Existing GPS takes priority.
+- Show city names on the Timeline and media details with LocationIQ and Geoapify, while keeping OpenStreetMap links.
+
 ## 26.497.12310
 
 - NEW! A Timeline groups family albums by month and shows map links for photos and videos with GPS.

@@ -126,9 +126,24 @@ export interface VideoDTO {
     }
 }
 
+export type GeocodingProvider = 'locationiq' | 'geoapify'
+
 export interface MediaLocation {
     latitude: number
     longitude: number
+    name: string | null
+    provider: GeocodingProvider | null
+}
+
+export interface CityLocation extends MediaLocation {
+    name: string
+    provider: GeocodingProvider
+}
+
+export interface CitySuggestion {
+    name: string
+    provider: GeocodingProvider
+    token: string
 }
 
 export interface TimelineEntry {
