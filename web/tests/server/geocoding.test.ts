@@ -15,7 +15,7 @@ test('location results use city-level names and exclude streets from suggestions
   ])).toEqual([{ name: 'Quito, Ecuador', latitude: -0.2, longitude: -78.5, provider: 'locationiq' }])
 })
 
-test('rate-limited LocationIQ falls back to Geoapify and rounded GPS reuses a result', async () => {
+test('LocationIQ redirects and rate limits fall back to Geoapify and rounded GPS reuses a result', async () => {
   const sqlite = new Database(':memory:')
   sqlite.exec('PRAGMA foreign_keys = ON')
   const db = drizzle(sqlite, { schema: tables, casing: 'snake_case' })
@@ -25,9 +25,11 @@ test('rate-limited LocationIQ falls back to Geoapify and rounded GPS reuses a re
   const settings = { geocoding: { locationiq: { key: 'test-primary' }, geoapify: { key: 'test-fallback' } } }
   Object.assign(globals, { db, tables, publicRuntimeConfig: () => settings })
   const requests: URL[] = []
-  const fetchMock = spyOn(globalThis, 'fetch').mockImplementation(async (input) => {
+  const fetchMock = spyOn(globalThis, 'fetch').mockImplementation(async (input, options) => {
+    if (options?.redirect !== 'manual') throw new TypeError('Expected a Worker-compatible request that does not follow redirects')
     const url = new URL(String(input))
     requests.push(url)
+    if (url.hostname === 'api.locationiq.com') return Response.redirect('https://example.com/', 302)
     if (url.hostname.endsWith('.locationiq.com')) return new Response(null, { status: 429 })
     return Response.json({ results: [{ result_type: 'city', city: 'Recife', country: 'Brasil', lat: -8.05, lon: -34.9 }] })
   })

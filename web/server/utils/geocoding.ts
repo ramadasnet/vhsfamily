@@ -76,7 +76,7 @@ async function providerRequest(provider: GeocodingProvider, url: URL) {
     .returning({ key: state.key })
   if (!permit) return undefined
   try {
-    const response = await fetch(url, { signal: AbortSignal.timeout(3500), redirect: 'error' })
+    const response = await fetch(url, { signal: AbortSignal.timeout(3500), redirect: 'manual' })
     if (response.status === 429) {
       const delay = Math.max(60, Number(response.headers.get('retry-after')) || 0)
       await db.update(state).set({ expiresAt: new Date(Date.now() + delay * 1000) }).where(eq(state.key, key))
