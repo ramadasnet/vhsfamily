@@ -30,7 +30,7 @@ export interface PlanLimits {
 export interface PlanUsage {
     albums: number
     videos: number
-    /** Total size in bytes of non-failed videos. */
+    /** Total size in bytes of non-failed videos and photos. */
     storageBytes: number
     /** AI creations used (lifetime on Free, current UTC month on Premium). */
     aiCreations: number
