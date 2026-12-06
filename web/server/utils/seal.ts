@@ -14,7 +14,8 @@ function password(): string {
 }
 
 export async function sealData(data: unknown, ttlMs = 60 * 60 * 1000): Promise<string> {
-  return seal(data, password(), { ...defaults, ttl: ttlMs })
+  // iron-webcrypto 2 only seals plain JSON values (no Date etc.); unsealing returns JSON anyway.
+  return seal(JSON.parse(JSON.stringify(data)), password(), { ...defaults, ttl: ttlMs })
 }
 
 export async function unsealData<T>(token: string): Promise<T> {
