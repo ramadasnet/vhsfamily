@@ -225,10 +225,10 @@ export const googlePhotosProvider: MediaImportProvider = {
   async fetchMedia(userId, item): Promise<MediaFetchResult> {
     if (!item.mediaUrl) throw createError({ statusCode: 422, statusMessage: 'Item has no downloadable media' })
     const token = await getAccessToken(userId)
-    const res = await fetch(item.mediaUrl, { headers: { Authorization: `Bearer ${token}` } })
-    if (!res.ok || !res.body) {
-      const body = await res.json().catch(() => null) as GoogleErrorBody | null
-      throw googlePhotosError('video download', res.ok ? 502 : res.status, body)
+    const res = await fetch(item.mediaUrl, { headers: { Authorization: `Bearer ${token}` } }).catch(() => null)
+    if (!res || !res.ok || !res.body) {
+      const body = (await res?.json().catch(() => null)) as GoogleErrorBody | null
+      throw googlePhotosError('video download', !res ? 0 : res.ok ? 502 : res.status, body)
     }
     const len = res.headers.get('content-length')
     return {

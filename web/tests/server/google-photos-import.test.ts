@@ -69,3 +69,27 @@ test("an expired Google grant asks the user to reconnect", async () => {
         log.mockRestore()
     }
 })
+
+test("a network error while downloading a video becomes a readable 502 and logs the failure", async () => {
+    const log = spyOn(console, "error").mockImplementation(() => {})
+    const fetchSpy = spyOn(globalThis, "fetch").mockRejectedValueOnce(new TypeError("network error"))
+    try {
+        await expect(
+            googlePhotosProvider.fetchMedia("user", {
+                id: "AF1QipN-video",
+                filename: "video.mp4",
+                mimeType: "video/mp4",
+                createdAt: null,
+                durationMs: null,
+                width: null,
+                height: null,
+                thumbnailUrl: null,
+                mediaUrl: "https://lh3.googleusercontent.com/ppa/abc=dv"
+            })
+        ).rejects.toMatchObject({statusCode: 502, statusMessage: "Google Photos request failed (network error)"})
+        expect(String(log.mock.calls[0]?.[0])).toContain("video download failed: 0")
+    } finally {
+        fetchSpy.mockRestore()
+        log.mockRestore()
+    }
+})
