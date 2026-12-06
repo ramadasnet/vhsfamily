@@ -2,6 +2,9 @@
 definePageMeta({ auth: false })
 
 const chatUrl = 'https://chat.ragpulse.dev/chat/khDIqvskSL0p7Awl'
+// RAGPulse only allows framing from these hosts (its CSP frame-ancestors); elsewhere we show just the direct link.
+const embedHosts = new Set(['vhsfamily.com', 'www.vhsfamily.com'])
+const canEmbed = embedHosts.has(useRequestURL().hostname)
 const { t } = useI18n()
 useSeoMeta({ title: () => t('nav.help'), description: () => t('help.intro') })
 </script>
@@ -14,6 +17,7 @@ useSeoMeta({ title: () => t('nav.help'), description: () => t('help.intro') })
       {{ $t('help.openChat') }} <span aria-hidden="true">↗</span>
     </a>
     <iframe
+      v-if="canEmbed"
       :src="chatUrl"
       :title="$t('help.chatTitle')"
       allow="clipboard-write"
