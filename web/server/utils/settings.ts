@@ -29,8 +29,10 @@ export async function readInfisicalSettings({required, ...options}: Settings["in
     const loaded: InfisicalSettings | null = await setmeup
         .newInstance()
         .loadFromInfisical(options)
-        .catch(() => {
-            throw new Error("Could not load settings from Infisical; check the VHS_infisical_* configuration and machine identity access")
+        .catch((error: unknown) => {
+            // Keep the reason (for example a login status) for the logs; SetMeUp messages never include credentials.
+            const reason = error instanceof Error ? error.message.slice(0, 300) : String(error)
+            throw new Error(`Could not load settings from Infisical (${reason}); check the VHS_infisical_* configuration and machine identity access`, {cause: error})
         })
     const settings = Object.fromEntries(Object.entries(loaded ?? {}).filter(([key]) => Object.hasOwn(defaults, key)))
     extend(loaded?.VHS, settings, true)
