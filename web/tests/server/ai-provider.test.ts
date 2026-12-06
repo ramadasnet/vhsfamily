@@ -34,7 +34,16 @@ afterEach(() => {
 
 const {completeText, generateImage, aiImageEnabled, aiTextEnabled} = await import("../../server/utils/ai/provider")
 
-const resolve = (vhs: Record<string, unknown>) => aiSettings(loadSettings(true, false, false, {VHS: vhs}))
+// Ambient VHS_* variables would override the fixture, so hide them while resolving.
+const resolve = (vhs: Record<string, unknown>) => {
+    const ambient = Object.entries(process.env).filter(([key]) => key.startsWith("VHS_"))
+    for (const [key] of ambient) delete process.env[key]
+    try {
+        return aiSettings(loadSettings(true, false, false, {VHS: vhs}))
+    } finally {
+        for (const [key, value] of ambient) process.env[key] = value
+    }
+}
 
 test("legacy OpenRouter settings keep working without any ai_* setting", () => {
     const {text, image} = resolve({openrouter: {api: {key: "or-key"}}})
