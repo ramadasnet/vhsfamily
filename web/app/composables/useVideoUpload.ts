@@ -88,7 +88,13 @@ export async function extractPhotoMetadata(file: File): Promise<VideoMetadata> {
     const canvas = document.createElement('canvas')
     canvas.width = Math.round(bitmap.width * scale)
     canvas.height = Math.round(bitmap.height * scale)
-    canvas.getContext('2d')?.drawImage(bitmap, 0, 0, canvas.width, canvas.height)
+    const ctx = canvas.getContext('2d')
+    if (ctx) {
+      // JPEG has no alpha: flatten transparent pixels onto white instead of black.
+      ctx.fillStyle = '#fff'
+      ctx.fillRect(0, 0, canvas.width, canvas.height)
+      ctx.drawImage(bitmap, 0, 0, canvas.width, canvas.height)
+    }
     const poster = await new Promise<Blob | null>(resolve => canvas.toBlob(resolve, 'image/jpeg', 0.85))
     const meta = { durationSec: null, width: bitmap.width, height: bitmap.height, poster, posterUrl: poster ? URL.createObjectURL(poster) : null }
     bitmap.close()
