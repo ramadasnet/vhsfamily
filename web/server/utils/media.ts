@@ -208,26 +208,27 @@ export const UPLOAD_PART_SIZE = 10 * 1024 * 1024
 /**
  * Pipes a ReadableStream of unknown length into blob storage using a
  * multipart upload, keeping memory bounded to one part at a time.
+ * R2 requires every part but the last to have the same size, so the stream's
+ * chunks (whatever size the network delivers) are re-cut into exact parts.
  * Returns the total number of bytes written.
  */
 export async function putStreamMultipart(
   key: string,
   stream: ReadableStream<Uint8Array>,
   contentType: string,
+  partSize = IMPORT_PART_SIZE,
 ): Promise<number> {
   const mpu = await blob.createMultipartUpload(key, { contentType })
   const parts: BlobUploadedPart[] = []
-  let partNumber = 1
   let total = 0
-  let buffered: Uint8Array[] = []
-  let bufferedBytes = 0
+  let part = new Uint8Array(partSize)
+  let filled = 0
 
   const flush = async () => {
-    if (bufferedBytes === 0) return
-    const chunk = concat(buffered, bufferedBytes)
-    buffered = []
-    bufferedBytes = 0
-    parts.push(await mpu.uploadPart(partNumber++, chunk))
+    if (filled === 0) return
+    parts.push(await mpu.uploadPart(parts.length + 1, filled === partSize ? part : part.subarray(0, filled)))
+    part = new Uint8Array(partSize)
+    filled = 0
   }
 
   const reader = stream.getReader()
@@ -236,10 +237,15 @@ export async function putStreamMultipart(
       const { done, value } = await reader.read()
       if (done) break
       if (!value?.byteLength) continue
-      buffered.push(value)
-      bufferedBytes += value.byteLength
       total += value.byteLength
-      if (bufferedBytes >= IMPORT_PART_SIZE) await flush()
+      let offset = 0
+      while (offset < value.byteLength) {
+        const n = Math.min(partSize - filled, value.byteLength - offset)
+        part.set(value.subarray(offset, offset + n), filled)
+        filled += n
+        offset += n
+        if (filled === partSize) await flush()
+      }
     }
     await flush()
     if (parts.length === 0) {
@@ -249,20 +255,10 @@ export async function putStreamMultipart(
     await mpu.complete(parts)
     return total
   } catch (err) {
+    await reader.cancel().catch(() => {})
     await mpu.abort().catch(() => {})
     throw err
   }
-}
-
-function concat(chunks: Uint8Array[], size: number): Uint8Array {
-  if (chunks.length === 1) return chunks[0]!
-  const out = new Uint8Array(size)
-  let offset = 0
-  for (const c of chunks) {
-    out.set(c, offset)
-    offset += c.byteLength
-  }
-  return out
 }
 
 export async function deleteBlobs(keys: Array<string | null | undefined>) {

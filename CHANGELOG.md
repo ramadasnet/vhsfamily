@@ -1,5 +1,9 @@
 # Changelog
 
+## 26.497.12203
+
+- Fixed Google Photos video imports failing with "All non-trailing parts must have the same length".
+
 ## 26.497.12139
 
 - Fixed a crash when listing selected Google Photos videos for import.
