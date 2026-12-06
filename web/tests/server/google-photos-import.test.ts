@@ -1,4 +1,4 @@
-import {expect, spyOn, test} from "bun:test"
+import {afterAll, beforeAll, expect, spyOn, test} from "bun:test"
 import * as tables from "../../server/db/schema"
 
 // Nitro auto-imports these globals in the server bundle; stub them for the modules under test.
@@ -6,15 +6,33 @@ const globals = globalThis as Record<string, unknown>
 const account = {id: "acc", accessToken: "access-token", refreshToken: "refresh-token", accessTokenExpiresAt: new Date(Date.now() + 3_600_000)}
 const chain = {select: () => chain, from: () => chain, where: () => chain, limit: async () => [account]}
 let pickerResponse: unknown = {}
-globals.tables = tables
-globals.db = chain
-globals.now = () => new Date()
-globals.createError = (input: {statusCode: number; statusMessage: string}) => Object.assign(new Error(input.statusMessage), input)
-globals.publicRuntimeConfig = () => ({session: {password: "p".repeat(32)}, googlePhotos: {}, oauth: {google: {}}})
-globals.$fetch = async () => {
-    if (pickerResponse instanceof Error) throw pickerResponse
-    return pickerResponse
+const stubbedGlobals: Record<string, unknown> = {
+    tables,
+    db: chain,
+    now: () => new Date(),
+    createError: (input: {statusCode: number; statusMessage: string}) => Object.assign(new Error(input.statusMessage), input),
+    publicRuntimeConfig: () => ({session: {password: "p".repeat(32)}, googlePhotos: {}, oauth: {google: {}}}),
+    $fetch: async () => {
+        if (pickerResponse instanceof Error) throw pickerResponse
+        return pickerResponse
+    }
 }
+const previousGlobals = new Map<string, {existed: boolean; value: unknown}>()
+
+beforeAll(() => {
+    for (const [key, value] of Object.entries(stubbedGlobals)) {
+        previousGlobals.set(key, {existed: Object.hasOwn(globals, key), value: globals[key]})
+        globals[key] = value
+    }
+})
+
+afterAll(() => {
+    for (const [key, prev] of previousGlobals) {
+        if (prev.existed) globals[key] = prev.value
+        else delete globals[key]
+    }
+    previousGlobals.clear()
+})
 
 const {googlePhotosProvider} = await import("../../server/utils/imports/google-photos")
 const {sealData, unsealData} = await import("../../server/utils/seal")
