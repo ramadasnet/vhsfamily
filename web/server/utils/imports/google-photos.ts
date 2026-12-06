@@ -120,9 +120,6 @@ async function getAccessToken(userId: string): Promise<string> {
       client_id: clientId,
       client_secret: clientSecret,
     }).toString(),
-  }).catch(() => {
-    // Any refresh failure (already logged) means the stored grant is unusable: ask the user to reconnect.
-    throw createError({ statusCode: 412, statusMessage: 'Google Photos access expired, please reconnect', data: { code: 'not_connected' } })
   })
 
   if (!refreshed?.access_token) {
