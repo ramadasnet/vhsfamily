@@ -19,7 +19,7 @@ Paths like `server/utils/…` below are relative to `web/`. `bun run lint` calls
 ## Admin area
 
 - `web/admin/` builds a separate Nuxt server (`bun run build:admin`) for Dokploy; the public app does not serve its pages or browser API.
-- The admin uses its own Google OAuth client and session cookie. Its server calls the backend's `/api/internal/admin/*`; `requireAdmin` checks the service token, linked Google subject, and verified email against `VHS_admin_emails`. Only the public backend connects to D1 and R2.
+- The admin uses its own Google OAuth client and session cookie. Its server calls the backend's `/api/internal/admin/*`; `requireAdmin` checks the service token, linked Google subject, and verified email against `VHS_admin_emails`. Admin settings never block public startup: an incomplete pair only logs a warning and makes the admin API return 503. Only the public backend connects to D1 and R2.
 
 ## Native app contract
 

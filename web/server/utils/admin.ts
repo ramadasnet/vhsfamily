@@ -6,10 +6,17 @@ export function isAdminEmail(email: string | null | undefined, list: string): bo
     return !!email?.trim() && list.split(",").some((item) => item.trim().toLowerCase() === email.trim().toLowerCase())
 }
 
+export function adminApiEnabled(config: {adminEmails: string; adminServiceToken: string}) {
+    return config.adminEmails.split(",").some((email) => email.trim()) && config.adminServiceToken.length >= 32
+}
+
 /** Only the VPS service may assert a Google identity; resolve it to the app's current user and family. */
 export async function requireAdmin(event: H3Event) {
     setResponseHeader(event, "Cache-Control", "private, no-store")
     const {adminServiceToken, adminEmails} = useRuntimeConfig(event)
+    if (!adminApiEnabled({adminEmails, adminServiceToken})) {
+        throw createError({statusCode: 503, statusMessage: "Admin API is not configured"})
+    }
     const authorization = getRequestHeader(event, "authorization") ?? ""
     const subject = getRequestHeader(event, "x-vhs-admin-subject")
     const email = getRequestHeader(event, "x-vhs-admin-email")
