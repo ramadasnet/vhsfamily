@@ -1,6 +1,31 @@
 import type { H3Event } from 'h3'
 import type { BlobUploadedPart } from '@nuxthub/core/blob'
 import {blob, readR2Object} from "./blob"
+import { extractMediaMetadata } from './media-metadata'
+
+/** Read bounded ranges from the stored original without downloading the video. */
+export function readStoredMediaMetadata(key: string, size: number, mimeType: string) {
+  return extractMediaMetadata(async (offset, length) => {
+    if (readR2Object) {
+      const response = await readR2Object(key, 'GET', `bytes=${offset}-${offset + length - 1}`)
+      if (response.status !== 206 || Number(response.headers.get('content-length')) !== length) {
+        await response.body?.cancel()
+        throw new Error('Metadata range unavailable')
+      }
+      return new Uint8Array(await response.arrayBuffer())
+    }
+    const { dir } = blob.driver.options as { dir: string }
+    const [{ join }, { open }] = await Promise.all([import('node:path'), import('node:fs/promises')])
+    const file = await open(join(dir, key), 'r')
+    try {
+      const bytes = new Uint8Array(length)
+      const { bytesRead } = await file.read(bytes, 0, length, offset)
+      return bytes.subarray(0, bytesRead)
+    } finally {
+      await file.close()
+    }
+  }, size, mimeType)
+}
 
 /**
  * Object key conventions in the R2 bucket. Everything is namespaced by family

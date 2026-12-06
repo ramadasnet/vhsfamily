@@ -115,6 +115,7 @@ export interface VideoDTO {
     mediaType: MediaType
     source: VideoSource | string
     recordedAt: number | null
+    location: MediaLocation | null
     uploadedByName: string
     createdAt: number
     /** Present when the current user has watch progress on this video. */
@@ -123,6 +124,18 @@ export interface VideoDTO {
         durationSec: number
         completed: boolean
     }
+}
+
+export interface MediaLocation {
+    latitude: number
+    longitude: number
+}
+
+export interface TimelineEntry {
+    albumId: string
+    albumName: string
+    timestamp: number
+    media: Pick<VideoDTO, "id" | "title" | "mediaType" | "thumbnailUrl" | "location"> | null
 }
 
 export interface MeResponse {

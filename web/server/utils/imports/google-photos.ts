@@ -163,7 +163,7 @@ function toItem(m: PickedMediaItem): ImportableItem {
     height: meta?.height ?? null,
     // `-no` removes the play-button overlay from video thumbnails.
     thumbnailUrl: `${m.mediaFile.baseUrl}=w1280-h720-no`,
-    // `=dv` downloads a high quality transcoded video, `=d` the photo with its metadata.
+    // `=dv` downloads a transcoded video; `=d` downloads the photo without its EXIF location.
     mediaUrl: `${m.mediaFile.baseUrl}=${mediaType === 'video' ? 'dv' : 'd'}`,
   }
 }

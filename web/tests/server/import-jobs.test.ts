@@ -67,6 +67,8 @@ const stubbedGlobals: Record<string, unknown> = {
         photoThumbnail: (f: string, id: string) => `families/${f}/photos/${id}/thumbnail.jpg`
     },
     putStreamMultipart: async (key: string, stream: ReadableStream<Uint8Array>) => (stored[key] = (await new Response(stream).arrayBuffer()).byteLength),
+    readStoredMediaMetadata: async (_key: string, _size: number, mimeType: string) =>
+        mimeType === "video/mp4" ? {latitude: 0, longitude: -43.2, recordedAt: new Date(0)} : {},
     blob: {put: async (key: string) => void (stored[key] = 3)},
     deleteBlobs: async (keys: Array<string | null>) => void deletedBlobs.push(...keys.filter((k): k is string => !!k)),
     touchAlbum: async () => {},
@@ -138,6 +140,8 @@ test("an import job copies videos and photos in the background, retrying transie
         expect(stillPhoto.objectKey).toBe(`families/fam/photos/${stillPhoto.id}/source.jpg`)
         expect(stillPhoto.thumbnailKey).toBe(`families/fam/photos/${stillPhoto.id}/thumbnail.jpg`)
         expect(stillPhoto.sizeBytes).toBe(4)
+        expect(stillPhoto.latitude).toBeNull()
+        expect(media.find((m) => m.mediaType === "video")).toMatchObject({latitude: 0, longitude: -43.2, recordedAt: video.createdAt})
 
         expect((await jobRow(job.id)).finishedAt).toBeInstanceOf(Date)
         expect(deletedSessions).toContain("session")

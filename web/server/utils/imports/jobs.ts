@@ -369,6 +369,7 @@ async function importItem(job: ImportJob, row: ImportItem, deadline?: number): P
       timedOut: () => createError({ statusCode: 503, statusMessage: 'The import took too long and will be retried' }),
     })
     const size = await putStreamMultipart(objectKey, stream, mimeType)
+    const location = await readStoredMediaMetadata(objectKey, size, mimeType)
 
     const poster = await provider.fetchThumbnail(job.userId, item).catch(() => null)
     if (poster) {
@@ -382,7 +383,16 @@ async function importItem(job: ImportJob, row: ImportItem, deadline?: number): P
 
     await db
       .update(videos)
-      .set({ status: 'ready', sizeBytes: size, mimeType, thumbnailKey, updatedAt: now() })
+      .set({
+        status: 'ready',
+        sizeBytes: size,
+        mimeType,
+        thumbnailKey,
+        latitude: location.latitude ?? null,
+        longitude: location.longitude ?? null,
+        recordedAt: item.createdAt ?? location.recordedAt,
+        updatedAt: now(),
+      })
       .where(eq(videos.id, videoId))
   } catch (err) {
     await db.delete(videos).where(eq(videos.id, videoId))

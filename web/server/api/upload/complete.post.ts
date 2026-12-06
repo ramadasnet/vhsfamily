@@ -49,13 +49,18 @@ export default defineEventHandler(async (event) => {
     throw createError({ statusCode: 502, statusMessage: 'Could not determine finalized upload size, please retry' })
   }
 
+  const mimeType = metadata.contentType || video.mimeType
+  const location = await readStoredMediaMetadata(video.objectKey, metadata.size, mimeType)
   await db
     .update(tables.videos)
     .set({
       status: 'ready',
       uploadId: null,
       sizeBytes: metadata.size,
-      mimeType: metadata.contentType || video.mimeType,
+      mimeType,
+      latitude: location.latitude ?? null,
+      longitude: location.longitude ?? null,
+      recordedAt: video.source === 'upload' ? location.recordedAt ?? video.recordedAt : video.recordedAt ?? location.recordedAt,
       updatedAt: now(),
     })
     .where(eq(tables.videos.id, video.id))

@@ -1,5 +1,5 @@
 import { sql } from 'drizzle-orm'
-import { index, integer, primaryKey, sqliteTable, text, uniqueIndex } from 'drizzle-orm/sqlite-core'
+import { index, integer, primaryKey, real, sqliteTable, text, uniqueIndex } from 'drizzle-orm/sqlite-core'
 
 /**
  * VHS Family data model (Cloudflare D1 / SQLite).
@@ -167,6 +167,8 @@ export const videos = sqliteTable(
     sourceItemId: text(),
     /** When the footage was recorded (from provider metadata or file date). */
     recordedAt: integer({ mode: 'timestamp_ms' }),
+    latitude: real(),
+    longitude: real(),
     /** In-flight multipart upload id (cleared once complete). */
     uploadId: text(),
     uploadedById: text()

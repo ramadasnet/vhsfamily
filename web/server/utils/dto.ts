@@ -1,5 +1,9 @@
 import type { Album, Family, FamilyInvite, User, Video, WatchProgress } from '../db/schema'
-import type { AlbumDTO, FamilyDTO, FamilyInviteDTO, FamilyMemberDTO, VideoDTO } from '~~/shared/types'
+import type { AlbumDTO, FamilyDTO, FamilyInviteDTO, FamilyMemberDTO, MediaLocation, VideoDTO } from '~~/shared/types'
+
+export function toMediaLocation(latitude: number | null, longitude: number | null): MediaLocation | null {
+  return latitude !== null && longitude !== null ? { latitude, longitude } : null
+}
 
 export function toFamilyDTO(f: Family): FamilyDTO {
   const promoEndsAt = f.plan === 'free' && premiumPromoActive() ? PREMIUM_PROMO_ENDS_AT : null
@@ -65,6 +69,7 @@ export function toVideoDTO(
     mediaType: v.mediaType,
     source: v.source,
     recordedAt: v.recordedAt?.getTime() ?? null,
+    location: toMediaLocation(v.latitude, v.longitude),
     uploadedByName: extra.uploadedByName,
     createdAt: v.createdAt.getTime(),
     progress: extra.progress
