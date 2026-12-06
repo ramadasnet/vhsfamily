@@ -5,7 +5,7 @@ const route = useRoute()
 const id = route.params.id as string
 
 const { data, refresh, error: loadError } = await useFetch<{ album: AlbumDTO, videos: VideoDTO[], photos: VideoDTO[] }>(`/api/albums/${id}`)
-const { t } = useI18n()
+const { t, date } = useI18n()
 if (loadError.value) {
   throw createError({ statusCode: 404, statusMessage: 'Album not found', fatal: true })
 }
@@ -13,6 +13,8 @@ if (loadError.value) {
 const album = computed(() => data.value!.album)
 const videos = computed(() => data.value!.videos)
 const photos = computed(() => data.value!.photos ?? [])
+// Placeholder cover until an AI cover exists: video posters first, then photos.
+const mosaic = computed(() => [...videos.value, ...photos.value].slice(0, 4))
 useSeoMeta({ title: () => album.value?.name ?? t('album.fallbackTitle') })
 
 const { refresh: refreshMe } = useMe()
@@ -76,9 +78,25 @@ async function saveEdit() {
   }
 }
 
+// --- photo viewer -------------------------------------------------------------
+const viewing = ref<number | null>(null)
+const viewed = computed(() => (viewing.value === null ? null : photos.value[viewing.value] ?? null))
+function showPhoto(step: number) {
+  if (viewing.value === null || !photos.value.length) return
+  viewing.value = (viewing.value + step + photos.value.length) % photos.value.length
+}
+function onViewerKey(e: KeyboardEvent) {
+  if (viewing.value === null) return
+  if (e.key === 'ArrowRight') showPhoto(1)
+  else if (e.key === 'ArrowLeft') showPhoto(-1)
+}
+onMounted(() => window.addEventListener('keydown', onViewerKey))
+onBeforeUnmount(() => window.removeEventListener('keydown', onViewerKey))
+
 async function removePhoto(photo: VideoDTO) {
   if (!confirm(t('album.deletePhoto', { title: photo.title }))) return
   await $fetch(`/api/videos/${photo.id}`, { method: 'DELETE' })
+  viewing.value = null
   await refresh()
 }
 
@@ -105,8 +123,8 @@ onMounted(() => {
       <div class="mx-auto w-full max-w-sm -rotate-1 border border-ink/15 bg-surface-2 p-2 pb-5 shadow-sm">
         <div class="aspect-[4/3] overflow-hidden bg-surface-3">
           <img v-if="album.coverUrl" :src="album.coverUrl" :alt="album.name" class="h-full w-full object-cover">
-          <div v-else-if="videos.length" class="grid h-full gap-1" :class="videos.length > 1 ? 'grid-cols-2' : 'grid-cols-1'">
-            <div v-for="(v, index) in videos.slice(0, 4)" :key="v.id" class="overflow-hidden" :class="videos.length === 3 && index === 0 ? 'row-span-2' : ''">
+          <div v-else-if="mosaic.length" class="grid h-full gap-1" :class="mosaic.length > 1 ? 'grid-cols-2' : 'grid-cols-1'">
+            <div v-for="(v, index) in mosaic" :key="v.id" class="overflow-hidden" :class="mosaic.length === 3 && index === 0 ? 'row-span-2' : ''">
               <img v-if="v.thumbnailUrl" :src="v.thumbnailUrl" alt="" class="h-full w-full object-cover">
             </div>
           </div>
@@ -121,6 +139,7 @@ onMounted(() => {
         <h1 class="max-w-3xl break-words text-4xl leading-tight md:text-5xl">{{ album.name }}</h1>
         <p class="mt-2 text-sm text-muted">
           {{ $t('browse.videosCount', { count: videos.length }) }}
+          <template v-if="photos.length"> · {{ $t('browse.photosCount', { count: photos.length }) }}</template>
           <template v-if="totalDuration"> · {{ formatDuration(totalDuration) }}</template>
           <template v-if="years"> · {{ years }}</template>
         </p>
@@ -175,17 +194,9 @@ onMounted(() => {
     <section v-if="photos.length" class="px-4 pt-10 md:px-12">
       <h2 class="mb-3 text-xl font-bold">{{ $t('album.photosTitle') }}</h2>
       <ul class="grid grid-cols-3 gap-2 sm:grid-cols-4 md:grid-cols-6">
-        <li v-for="p in photos" :key="p.id" class="group relative aspect-square overflow-hidden rounded-sm bg-surface-3">
-          <a :href="p.streamUrl" target="_blank" rel="noopener" :title="p.title">
+        <li v-for="p in photos" :key="p.id" class="aspect-square overflow-hidden rounded-sm bg-surface-3">
+          <button type="button" class="block h-full w-full" :title="p.title" @click="viewing = photos.indexOf(p)">
             <img :src="p.thumbnailUrl ?? p.streamUrl" :alt="p.title" loading="lazy" class="h-full w-full object-cover">
-          </a>
-          <button
-            type="button"
-            class="absolute right-1 top-1 rounded-full bg-black/60 p-1 text-white opacity-0 transition group-hover:opacity-100 focus:opacity-100"
-            :aria-label="$t('common.delete')"
-            @click="removePhoto(p)"
-          >
-            <svg class="h-3.5 w-3.5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5"><path d="M6 6l12 12M18 6L6 18" /></svg>
           </button>
         </li>
       </ul>
@@ -207,6 +218,29 @@ onMounted(() => {
       </div>
       <p v-if="storyMessage" class="mt-3 text-sm text-amber-800">{{ storyMessage }}</p>
     </section>
+
+    <UiModal :open="!!viewed" :title="viewed?.title" size="lg" @close="viewing = null">
+      <figure v-if="viewed">
+        <div class="relative flex items-center justify-center bg-black">
+          <img :src="viewed.streamUrl" :alt="viewed.title" class="max-h-[65dvh] w-auto max-w-full object-contain">
+          <template v-if="photos.length > 1">
+            <button type="button" class="absolute left-2 top-1/2 -translate-y-1/2 rounded-full bg-black/60 p-2 text-white hover:bg-black/80" :aria-label="$t('album.previousPhoto')" @click="showPhoto(-1)">
+              <svg class="h-5 w-5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5"><path d="M15 6l-6 6 6 6" /></svg>
+            </button>
+            <button type="button" class="absolute right-2 top-1/2 -translate-y-1/2 rounded-full bg-black/60 p-2 text-white hover:bg-black/80" :aria-label="$t('album.nextPhoto')" @click="showPhoto(1)">
+              <svg class="h-5 w-5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5"><path d="M9 6l6 6-6 6" /></svg>
+            </button>
+          </template>
+        </div>
+        <figcaption class="flex flex-wrap items-center justify-between gap-2 px-6 py-3 text-sm text-muted">
+          <span>{{ date(viewed.recordedAt ?? viewed.createdAt) }} · {{ (viewing ?? 0) + 1 }}/{{ photos.length }}</span>
+          <span class="flex gap-3">
+            <a :href="viewed.streamUrl" target="_blank" rel="noopener" class="font-semibold text-ink underline">{{ $t('album.openOriginal') }}</a>
+            <button type="button" class="font-semibold text-red-800" @click="removePhoto(viewed)">{{ $t('common.delete') }}</button>
+          </span>
+        </figcaption>
+      </figure>
+    </UiModal>
 
     <UiModal :open="editing" :title="$t('album.editTitle')" size="sm" @close="editing = false">
       <form class="space-y-3" @submit.prevent="saveEdit">

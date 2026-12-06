@@ -148,6 +148,10 @@ function finishedCount(job: ImportJobDTO) {
 function jobTotal(job: ImportJobDTO) {
     return job.items.length
 }
+/** The server requests the cover when an import ends; only mention it while that is recent. */
+function coverPending(job: ImportJobDTO) {
+    return !!job.finishedAt && job.counts.done > 0 && Date.now() - job.finishedAt < 10 * 60_000
+}
 
 function reset() {
     clearTimeout(pollTimer)
@@ -284,7 +288,7 @@ onBeforeUnmount(() => {
             <h2 class="mb-3 text-sm font-bold uppercase tracking-wider text-muted">{{ $t("import.jobsTitle") }}</h2>
             <ul class="space-y-3">
                 <li v-for="job in jobs" :key="job.id" class="rounded-md border border-ink/15 bg-surface-2 p-4">
-                    <div class="flex items-center gap-3">
+                    <div class="flex flex-wrap items-center gap-3">
                         <span v-if="!job.finishedAt" class="h-6 w-6 shrink-0 animate-spin rounded-full border-[3px] border-ink/20 border-t-brand" />
                         <svg v-else class="h-6 w-6 shrink-0" :class="job.counts.failed ? 'text-amber-800' : 'text-emerald-800'" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
                             <circle cx="12" cy="12" r="9" />
@@ -292,7 +296,7 @@ onBeforeUnmount(() => {
                             <path v-else d="M8 12l3 3 5-6" />
                         </svg>
                         <div class="min-w-0 flex-1">
-                            <p class="truncate font-semibold">{{ $t("import.jobTitle", {album: job.albumName}) }}</p>
+                            <p class="break-words font-semibold">{{ $t("import.jobTitle", {album: job.albumName}) }}</p>
                             <p class="text-xs text-muted">
                                 {{ date(job.createdAt) }} ·
                                 <template v-if="!job.finishedAt">{{ $t("import.jobProgress", {done: finishedCount(job), total: jobTotal(job)}) }}</template>
@@ -306,10 +310,10 @@ onBeforeUnmount(() => {
                     <div class="mt-3 h-1.5 w-full overflow-hidden rounded bg-ink/5">
                         <div class="h-full bg-brand transition-all" :style="{width: `${jobTotal(job) ? Math.round((finishedCount(job) / jobTotal(job)) * 100) : 0}%`}" />
                     </div>
-                    <p v-if="job.finishedAt && job.counts.done" class="mt-2 text-xs text-muted">{{ $t("import.coverNote") }}</p>
+                    <p v-if="coverPending(job)" class="mt-2 text-xs text-muted">{{ $t("import.coverNote") }}</p>
                     <ul v-if="job.counts.failed || !job.finishedAt" class="mt-3 max-h-48 space-y-1 overflow-y-auto text-xs">
-                        <li v-for="item in job.items.filter((i) => i.status === 'failed' || i.status === 'running')" :key="item.id" class="flex gap-2">
-                            <span class="truncate font-semibold">{{ item.filename }}</span>
+                        <li v-for="item in job.items.filter((i) => i.status === 'failed' || i.status === 'running')" :key="item.id" class="flex flex-wrap gap-x-2">
+                            <span class="break-all font-semibold">{{ item.filename }}</span>
                             <span :class="item.status === 'failed' ? 'text-red-800' : 'text-muted'">{{ $t(`import.status.${item.status}`) }}<template v-if="item.error">: {{ item.error }}</template></span>
                         </li>
                     </ul>

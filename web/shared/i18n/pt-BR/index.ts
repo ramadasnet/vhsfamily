@@ -183,7 +183,8 @@ const ptBR: Messages = {
         importPhotos: "Importar do Google Fotos",
         inviteFamily: "Convidar família",
         paintingCover: "Pintando capa…",
-        videosCount: {one: "{count} vídeo", other: "{count} vídeos"}
+        videosCount: {one: "{count} vídeo", other: "{count} vídeos"},
+        photosCount: {one: "{count} foto", other: "{count} fotos"}
     },
     albums: {
         title: "Álbuns",
@@ -209,6 +210,9 @@ const ptBR: Messages = {
         addVideos: "+ Adicionar vídeos ou fotos",
         photosTitle: "Fotos",
         deletePhoto: "Excluir a foto {title}? Isso não pode ser desfeito.",
+        previousPhoto: "Foto anterior",
+        nextPhoto: "Próxima foto",
+        openOriginal: "Abrir original",
         addVideoFirst: "Adicione um vídeo primeiro",
         generating: "Pintando capa…",
         regenerateCover: "Regerar capa com IA",

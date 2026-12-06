@@ -181,7 +181,8 @@ const en = {
         importPhotos: "Import from Google Photos",
         inviteFamily: "Invite family",
         paintingCover: "Painting cover…",
-        videosCount: {one: "{count} video", other: "{count} videos"}
+        videosCount: {one: "{count} video", other: "{count} videos"},
+        photosCount: {one: "{count} photo", other: "{count} photos"}
     },
     albums: {
         title: "Albums",
@@ -207,6 +208,9 @@ const en = {
         addVideos: "+ Add videos or photos",
         photosTitle: "Photos",
         deletePhoto: "Delete the photo {title}? This cannot be undone.",
+        previousPhoto: "Previous photo",
+        nextPhoto: "Next photo",
+        openOriginal: "Open original",
         addVideoFirst: "Add a video first",
         generating: "Painting cover…",
         regenerateCover: "Regenerate AI cover",
