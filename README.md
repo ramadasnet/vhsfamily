@@ -112,7 +112,7 @@ bunx --no-install wrangler d1 create vhsfamily
 bunx --no-install wrangler r2 bucket create vhsfamily-media
 ```
 
-`wrangler.toml` configures the custom domain, `DB` and `BLOB` bindings, and the billing trigger (every five minutes from 02:00 UTC through the end of the day, with one successful run per UTC day). The build writes the runnable config to `.output-worker/server/wrangler.json`, replacing the placeholder database ID from the environment. Resolve conflicting DNS records or routes before attaching the custom domain.
+`wrangler.toml` configures the custom domain, `DB` and `BLOB` bindings, Workers Logs (observability), and the billing trigger (every five minutes from 02:00 UTC through the end of the day, with one successful run per UTC day). The build writes the runnable config to `.output-worker/server/wrangler.json`, replacing the placeholder database ID from the environment. Resolve conflicting DNS records or routes before attaching the custom domain.
 
 Create a public Infisical Universal Auth identity with read access to the public folder. Set `VHS_session_password` (at least 32 characters), at least one complete web OAuth provider, and [optional app settings](#configuring-providers) there. Register callbacks for enabled providers (e.g. `https://vhsfamily.com/auth/google`, `/auth/microsoft`, or `/auth/apple`); for billing, register `https://vhsfamily.com/api/webhooks/creem`. The Worker needs no D1 REST token or R2 S3 credentials.
 
