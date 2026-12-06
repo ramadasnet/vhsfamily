@@ -15,6 +15,7 @@ const { t } = useI18n()
 const links = computed(() => [
   { to: '/browse', label: t('nav.home') },
   { to: '/albums', label: t('nav.albums') },
+  { to: '/timeline', label: t('nav.timeline') },
   { to: '/upload', label: t('nav.upload') },
   { to: '/import/google-photos', label: t('nav.import') },
 ])
@@ -37,7 +38,7 @@ const initials = computed(() => (user.value?.name || '?').split(/\s+/).map(p => 
         <AppLogo />
       </NuxtLink>
 
-      <nav class="hidden items-center gap-5 text-sm md:flex">
+      <nav class="hidden items-center gap-5 text-sm lg:flex">
         <NuxtLink
           v-for="l in links"
           :key="l.to"
@@ -106,13 +107,13 @@ const initials = computed(() => (user.value?.name || '?').split(/\s+/).map(p => 
           </Transition>
         </div>
 
-        <button type="button" class="flex h-11 w-11 items-center justify-center md:hidden" :aria-label="$t('nav.menu')" :aria-expanded="mobileOpen" aria-controls="mobile-navigation" @click="mobileOpen = !mobileOpen">
+        <button type="button" class="flex h-11 w-11 items-center justify-center lg:hidden" :aria-label="$t('nav.menu')" :aria-expanded="mobileOpen" aria-controls="mobile-navigation" @click="mobileOpen = !mobileOpen">
           <svg class="h-6 w-6" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M4 7h16M4 12h16M4 17h16" /></svg>
         </button>
       </div>
     </div>
 
-    <nav v-if="mobileOpen" id="mobile-navigation" class="flex flex-col border-t border-ink/15 px-4 py-2 md:hidden">
+    <nav v-if="mobileOpen" id="mobile-navigation" class="flex flex-col border-t border-ink/15 px-4 py-2 lg:hidden">
       <NuxtLink
         v-for="l in links"
         :key="l.to"

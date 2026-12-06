@@ -26,6 +26,7 @@ const en = {
         help: "Help",
         home: "Home",
         albums: "Albums",
+        timeline: "Timeline",
         upload: "Upload",
         import: "Import",
         manageFamily: "Manage family",
@@ -34,6 +35,22 @@ const en = {
         signIn: "Sign in",
         menu: "Menu",
         premium: "Premium"
+    },
+    timeline: {
+        archive: "Family archive",
+        description: "Revisit your albums by month and see where your photos and videos were taken.",
+        loading: "Loading your timeline…",
+        error: "We couldn't load your timeline.",
+        retry: "Try again",
+        empty: "No albums yet",
+        emptyHint: "Upload a photo or video to start your timeline.",
+        emptyAlbum: "No photos or videos in this album yet.",
+        photo: "Photo",
+        video: "Video"
+    },
+    location: {
+        label: "Location",
+        openMap: "View {coordinates} on OpenStreetMap (opens in a new tab)"
     },
     features: {
         intro: "See what you can do in the browser and in the iOS and Android apps.",

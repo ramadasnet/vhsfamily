@@ -1,5 +1,10 @@
 # Changelog
 
+## 26.497.12310
+
+- NEW! A Timeline groups family albums by month and shows map links for photos and videos with GPS.
+- Read available GPS metadata from uploaded and imported files and show it in their details.
+
 ## 26.497.12246
 
 - NEW! AI text helpers and covers can use OpenAI-compatible providers (OpenAI, Together, Groq, Mistral, DeepSeek, Ollama, vLLM, Cloudflare AI Gateway and others) through the new `ai_*` settings; providers without an image-generation endpoint require a separate image provider. OpenRouter stays the default and existing `openrouter_*` settings keep working.

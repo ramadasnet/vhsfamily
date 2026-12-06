@@ -28,6 +28,7 @@ const ptBR: Messages = {
         help: "Ajuda",
         home: "Início",
         albums: "Álbuns",
+        timeline: "Linha do tempo",
         upload: "Enviar",
         import: "Importar",
         manageFamily: "Gerenciar família",
@@ -36,6 +37,22 @@ const ptBR: Messages = {
         signIn: "Entrar",
         menu: "Menu",
         premium: "Premium"
+    },
+    timeline: {
+        archive: "Arquivo da família",
+        description: "Reveja seus álbuns por mês e veja onde suas fotos e vídeos foram feitos.",
+        loading: "Carregando sua linha do tempo…",
+        error: "Não foi possível carregar sua linha do tempo.",
+        retry: "Tentar novamente",
+        empty: "Nenhum álbum ainda",
+        emptyHint: "Envie uma foto ou um vídeo para começar sua linha do tempo.",
+        emptyAlbum: "Este álbum ainda não tem fotos ou vídeos.",
+        photo: "Foto",
+        video: "Vídeo"
+    },
+    location: {
+        label: "Localização",
+        openMap: "Ver {coordinates} no OpenStreetMap (abre em uma nova aba)"
     },
     features: {
         intro: "Veja o que você pode fazer no navegador e nos aplicativos para iOS e Android.",

@@ -150,6 +150,7 @@ onBeforeUnmount(() => {
       </template>
       <dl class="grid grid-cols-2 gap-x-6 gap-y-3 text-sm">
         <div><dt class="text-muted">{{ $t('watch.recorded') }}</dt><dd>{{ date(video.recordedAt ?? video.createdAt, { dateStyle: 'long' }) }}</dd></div>
+        <div v-if="video.location"><dt class="text-muted">{{ $t('location.label') }}</dt><dd><MediaLocationLink :location="video.location" /></dd></div>
         <div><dt class="text-muted">{{ $t('watch.duration') }}</dt><dd>{{ formatDuration(video.durationSec) || '—' }}</dd></div>
         <div><dt class="text-muted">{{ $t('watch.resolution') }}</dt><dd>{{ video.width && video.height ? `${video.width}×${video.height}` : '—' }}</dd></div>
         <div><dt class="text-muted">{{ $t('watch.size') }}</dt><dd>{{ formatBytes(video.sizeBytes) }}</dd></div>
