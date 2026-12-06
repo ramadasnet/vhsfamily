@@ -121,7 +121,8 @@ Every push to `master`, including a PR merge, triggers `.github/workflows/deploy
 | [GitHub Actions secret](https://github.com/ramadasnet/vhsfamily/settings/secrets/actions) | What to set |
 | --- | --- |
 | `CLOUDFLARE_API_TOKEN` | Account: **Workers Scripts: Edit**, **D1: Edit**, and **Workers R2 Storage: Read**; zone: **Workers Routes: Edit** for `vhsfamily.com`. Use **Workers R2 Storage: Edit** if also creating the bucket with this token. |
-| `VHS_CLOUDFLARE_ACCOUNT_ID`, `VHS_D1_DATABASE_ID` | Cloudflare account ID and production D1 UUID. |
+| `VHS_CLOUDFLARE_ACCOUNT_ID` or `CLOUDFLARE_ACCOUNT_ID` | Cloudflare account ID. If both are set, the `VHS_` secret wins. |
+| `VHS_D1_DATABASE_ID` or `CLOUDFLARE_D1_DATABASE_ID` | Production D1 UUID. If both are set, the `VHS_` secret wins. |
 | `VHS_INFISICAL_CLIENT_ID`, `VHS_INFISICAL_CLIENT_SECRET`, `VHS_INFISICAL_PROJECT_ID` | Public Infisical bootstrap, installed as the matching case-sensitive `VHS_infisical_*` Worker secrets. |
 
 Optional Actions variables: `CLOUDFLARE_R2_BUCKET` (default `vhsfamily-media`), `VHS_INFISICAL_ENVIRONMENT` (default `prod`), `VHS_INFISICAL_SECRET_PATH` (default `/`), and `VHS_INFISICAL_SITE_URL` (default `https://app.infisical.com`). The workflow writes the Infisical values or their defaults as Worker secrets on every deploy.
