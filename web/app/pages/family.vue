@@ -103,7 +103,6 @@ const roleNames = computed(() => ({owner: t("family.roles.owner"), member: t("fa
         <!-- Header -->
         <div class="flex flex-wrap items-start justify-between gap-4">
             <div>
-                <p class="text-[11px] font-bold uppercase tracking-widest text-muted">{{ $t("family.yourFamily") }}</p>
                 <div class="flex items-center gap-3">
                     <h1 class="text-3xl font-black md:text-4xl">{{ family.name }}</h1>
                     <button v-if="isOwner" type="button" class="rounded-sm bg-ink/5 px-2.5 py-1 text-xs font-semibold hover:bg-ink/5" @click="startRename">{{ $t("family.rename") }}</button>

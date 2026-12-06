@@ -98,6 +98,7 @@ const initials = computed(() => (user.value?.name || '?').split(/\s+/).map(p => 
               </div>
               <NuxtLink to="/family" class="block px-4 py-2 text-ink hover:bg-ink/5 hover:text-ink" role="menuitem">{{ $t('nav.manageFamily') }}</NuxtLink>
               <NuxtLink to="/billing" class="block px-4 py-2 text-ink hover:bg-ink/5 hover:text-ink" role="menuitem">{{ $t('nav.planBilling') }}</NuxtLink>
+              <NuxtLink to="/help" class="block px-4 py-2 text-ink hover:bg-ink/5 hover:text-ink" role="menuitem">{{ $t('nav.help') }}</NuxtLink>
               <button type="button" class="block w-full px-4 py-2 text-left text-ink hover:bg-ink/5 hover:text-ink" role="menuitem" @click="logout">
                 {{ $t('nav.signOut') }}
               </button>
