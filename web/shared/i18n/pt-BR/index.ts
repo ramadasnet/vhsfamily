@@ -95,6 +95,19 @@ const ptBR: Messages = {
             extras: "Extras pagos"
         }
     },
+    legal: {
+        terms: "Termos de Uso",
+        privacy: "Política de Privacidade",
+        operator: "Responsável pelo serviço",
+        controller: "Controlador de dados",
+        companyName: "Razão social",
+        cnpj: "CNPJ",
+        address: "Endereço da sede",
+        contact: "E-mail de contato",
+        pending: "A informar",
+        loadFailed: "Não foi possível carregar este documento.",
+        retry: "Tentar novamente"
+    },
     help: {
         intro: "Tire dúvidas sobre sua conta, como enviar vídeos ou como usar os aplicativos VHS Family.",
         chatTitle: "Chat de suporte do VHS Family"

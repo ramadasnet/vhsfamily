@@ -93,6 +93,19 @@ const en = {
             extras: "Paid extras"
         }
     },
+    legal: {
+        terms: "Terms of Service",
+        privacy: "Privacy Policy",
+        operator: "Service operator",
+        controller: "Data controller",
+        companyName: "Legal company name",
+        cnpj: "CNPJ",
+        address: "Registered address",
+        contact: "Contact email",
+        pending: "To be provided",
+        loadFailed: "This document could not be loaded.",
+        retry: "Try again"
+    },
     help: {
         intro: "Ask about your account, uploading videos, or using the VHS Family apps.",
         chatTitle: "VHS Family support chat"
