@@ -2,17 +2,19 @@ import { and, count, desc, eq, inArray, sql } from 'drizzle-orm'
 import type { AlbumDTO, VideoDTO } from '~~/shared/types'
 
 /**
- * Loads ready videos for a family (optionally filtered by album) enriched with
+ * Loads ready videos (or photos, with `mediaType`) for a family (optionally filtered by album) enriched with
  * album name, uploader name and the current user's watch progress.
  */
 export async function listVideos(
   familyId: string,
   userId: string,
-  opts: { albumId?: string, ids?: string[], limit?: number, includeUploading?: boolean } = {},
+  opts: { albumId?: string, ids?: string[], limit?: number, includeUploading?: boolean, mediaType?: 'video' | 'photo' } = {},
 ): Promise<VideoDTO[]> {
   const conditions = [eq(tables.videos.familyId, familyId)]
   if (!opts.includeUploading) conditions.push(eq(tables.videos.status, 'ready'))
   if (opts.albumId) conditions.push(eq(tables.videos.albumId, opts.albumId))
+  // Lookups by id return either kind; lists default to videos.
+  if (!opts.ids || opts.mediaType) conditions.push(eq(tables.videos.mediaType, opts.mediaType ?? 'video'))
   if (opts.ids) {
     if (opts.ids.length === 0) return []
     conditions.push(inArray(tables.videos.id, opts.ids))
@@ -50,7 +52,7 @@ async function albumVideoCounts(familyId: string): Promise<Map<string, number>> 
   const rows = await db
     .select({ albumId: tables.videos.albumId, n: count() })
     .from(tables.videos)
-    .where(and(eq(tables.videos.familyId, familyId), eq(tables.videos.status, 'ready')))
+    .where(and(eq(tables.videos.familyId, familyId), eq(tables.videos.status, 'ready'), eq(tables.videos.mediaType, 'video')))
     .groupBy(tables.videos.albumId)
   return new Map(rows.map(r => [r.albumId, Number(r.n)]))
 }

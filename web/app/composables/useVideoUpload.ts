@@ -78,6 +78,30 @@ export async function extractVideoMetadata(file: File): Promise<VideoMetadata> {
   }
 }
 
+/** Reads a photo's dimensions and draws a JPEG thumbnail (the browser may not decode e.g. HEIC). */
+export async function extractPhotoMetadata(file: File): Promise<VideoMetadata> {
+  const empty: VideoMetadata = { durationSec: null, width: null, height: null, poster: null, posterUrl: null }
+  if (!import.meta.client) return empty
+  try {
+    const bitmap = await createImageBitmap(file)
+    const scale = Math.min(1, 1280 / Math.max(bitmap.width, bitmap.height))
+    const canvas = document.createElement('canvas')
+    canvas.width = Math.round(bitmap.width * scale)
+    canvas.height = Math.round(bitmap.height * scale)
+    canvas.getContext('2d')?.drawImage(bitmap, 0, 0, canvas.width, canvas.height)
+    const poster = await new Promise<Blob | null>(resolve => canvas.toBlob(resolve, 'image/jpeg', 0.85))
+    const meta = { durationSec: null, width: bitmap.width, height: bitmap.height, poster, posterUrl: poster ? URL.createObjectURL(poster) : null }
+    bitmap.close()
+    return meta
+  } catch {
+    return empty
+  }
+}
+
+export function isPhotoFile(file: File) {
+  return file.type.startsWith('image/') || /\.(jpe?g|png|webp|gif|heic|heif|avif)$/i.test(file.name)
+}
+
 function waitFor(el: HTMLMediaElement, eventName: string, timeoutMs: number) {
   return new Promise<void>((resolve, reject) => {
     const timer = setTimeout(() => {
@@ -109,7 +133,9 @@ export function useVideoUpload() {
 
   async function addFiles(files: FileList | File[]) {
     for (const file of Array.from(files)) {
-      if (!file.type.startsWith('video/') && !/\.(mp4|mov|m4v|webm|mkv|avi|mpeg|3gp)$/i.test(file.name)) continue
+      const photo = isPhotoFile(file)
+      if (!photo && !file.type.startsWith('video/') && !/\.(mp4|mov|m4v|webm|mkv|avi|mpeg|3gp)$/i.test(file.name)) continue
+      if (file.type === 'image/svg+xml') continue
       const item: UploadItem = reactive({
         id: crypto.randomUUID(),
         file,
@@ -123,7 +149,7 @@ export function useVideoUpload() {
         result: null,
       })
       items.value.push(item)
-      extractVideoMetadata(file).then((meta) => {
+      ;(photo ? extractPhotoMetadata(file) : extractVideoMetadata(file)).then((meta) => {
         item.meta = meta
       })
     }
@@ -292,6 +318,14 @@ function guessMime(name: string): string {
     avi: 'video/x-msvideo',
     mpeg: 'video/mpeg',
     '3gp': 'video/3gpp',
+    jpg: 'image/jpeg',
+    jpeg: 'image/jpeg',
+    png: 'image/png',
+    webp: 'image/webp',
+    gif: 'image/gif',
+    heic: 'image/heic',
+    heif: 'image/heif',
+    avif: 'image/avif',
   }
   return (ext && map[ext]) || 'video/mp4'
 }

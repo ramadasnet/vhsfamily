@@ -7,6 +7,8 @@ import type {MessageKey} from "../i18n"
 export type Plan = "free" | "premium"
 export type FamilyRole = "owner" | "member"
 export type VideoStatus = "uploading" | "ready" | "failed"
+/** Photos are stored and listed like videos, flagged by `mediaType`. */
+export type MediaType = "video" | "photo"
 export type VideoSource = "upload" | "google_photos" | "apple_photos" | "vhs_ripper"
 export type CoverStatus = "none" | "generating" | "ready" | "failed"
 export type AuthProvider = "google" | "apple" | "microsoft"
@@ -110,6 +112,7 @@ export interface VideoDTO {
     width: number | null
     height: number | null
     status: VideoStatus
+    mediaType: MediaType
     source: VideoSource | string
     recordedAt: number | null
     uploadedByName: string
@@ -167,6 +170,7 @@ export interface GooglePhotosSessionDTO {
 
 export interface GooglePhotosPickedItem {
     id: string
+    mediaType: MediaType
     /** Opaque sealed reference to the provider item; pass it back to import. */
     ref: string
     filename: string
@@ -176,6 +180,20 @@ export interface GooglePhotosPickedItem {
     thumbnailUrl: string | null
     width: number | null
     height: number | null
+}
+
+export type ImportItemStatus = "queued" | "running" | "done" | "skipped" | "failed"
+
+/** A background import and its per-item progress, as stored on the server. */
+export interface ImportJobDTO {
+    id: string
+    provider: string
+    albumId: string
+    albumName: string
+    createdAt: number
+    finishedAt: number | null
+    counts: Record<ImportItemStatus, number>
+    items: Array<{id: string; filename: string; mediaType: MediaType; status: ImportItemStatus; error: string | null}>
 }
 
 /** Video filters applied in the player (purely client-side CSS). */

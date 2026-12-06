@@ -4,7 +4,7 @@ import type { AlbumDTO, VideoDTO } from '~~/shared/types'
 const route = useRoute()
 const id = route.params.id as string
 
-const { data, refresh, error: loadError } = await useFetch<{ album: AlbumDTO, videos: VideoDTO[] }>(`/api/albums/${id}`)
+const { data, refresh, error: loadError } = await useFetch<{ album: AlbumDTO, videos: VideoDTO[], photos: VideoDTO[] }>(`/api/albums/${id}`)
 const { t } = useI18n()
 if (loadError.value) {
   throw createError({ statusCode: 404, statusMessage: 'Album not found', fatal: true })
@@ -12,6 +12,7 @@ if (loadError.value) {
 
 const album = computed(() => data.value!.album)
 const videos = computed(() => data.value!.videos)
+const photos = computed(() => data.value!.photos ?? [])
 useSeoMeta({ title: () => album.value?.name ?? t('album.fallbackTitle') })
 
 const { refresh: refreshMe } = useMe()
@@ -73,6 +74,12 @@ async function saveEdit() {
   } finally {
     saving.value = false
   }
+}
+
+async function removePhoto(photo: VideoDTO) {
+  if (!confirm(t('album.deletePhoto', { title: photo.title }))) return
+  await $fetch(`/api/videos/${photo.id}`, { method: 'DELETE' })
+  await refresh()
 }
 
 const confirmingDelete = ref(false)
@@ -158,10 +165,30 @@ onMounted(() => {
       <div v-if="videos.length" class="grid gap-x-3 gap-y-6 sm:grid-cols-2 md:grid-cols-3 xl:grid-cols-4">
         <VideoCard v-for="v in videos" :key="v.id" :video="v" class="!w-full" />
       </div>
-      <div v-else class="rounded-md border border-dashed border-ink/15 p-12 text-center text-muted">
+      <div v-else-if="!photos.length" class="rounded-md border border-dashed border-ink/15 p-12 text-center text-muted">
         {{ $t('album.empty') }}
         <NuxtLink :to="{ path: '/upload', query: { album: album.id } }" class="text-ink underline">{{ $t('album.uploadFirst') }}</NuxtLink>
       </div>
+    </section>
+
+    <!-- Photos -->
+    <section v-if="photos.length" class="px-4 pt-10 md:px-12">
+      <h2 class="mb-3 text-xl font-bold">{{ $t('album.photosTitle') }}</h2>
+      <ul class="grid grid-cols-3 gap-2 sm:grid-cols-4 md:grid-cols-6">
+        <li v-for="p in photos" :key="p.id" class="group relative aspect-square overflow-hidden rounded-sm bg-surface-3">
+          <a :href="p.streamUrl" target="_blank" rel="noopener" :title="p.title">
+            <img :src="p.thumbnailUrl ?? p.streamUrl" :alt="p.title" loading="lazy" class="h-full w-full object-cover">
+          </a>
+          <button
+            type="button"
+            class="absolute right-1 top-1 rounded-full bg-black/60 p-1 text-white opacity-0 transition group-hover:opacity-100 focus:opacity-100"
+            :aria-label="$t('common.delete')"
+            @click="removePhoto(p)"
+          >
+            <svg class="h-3.5 w-3.5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5"><path d="M6 6l12 12M18 6L6 18" /></svg>
+          </button>
+        </li>
+      </ul>
     </section>
 
     <!-- Coming soon: AI story -->

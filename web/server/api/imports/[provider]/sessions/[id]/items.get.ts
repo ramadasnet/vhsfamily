@@ -2,9 +2,9 @@ import { and, eq, inArray } from 'drizzle-orm'
 import type { GooglePhotosPickedItem } from '~~/shared/types'
 
 /**
- * Lists the videos the user picked, flagging the ones already imported.
+ * Lists the videos and photos the user picked, flagging the ones already imported.
  * Each item carries a sealed `ref` (the provider item incl. its temporary
- * media URLs) that the client passes back to `/thumbnail` and `/import`.
+ * media URLs) that the client passes back to `/thumbnail` and `/jobs`.
  */
 export default defineEventHandler(async (event): Promise<Array<GooglePhotosPickedItem & { alreadyImported: boolean }>> => {
   const { user, family } = await requireUser(event)
@@ -22,6 +22,7 @@ export default defineEventHandler(async (event): Promise<Array<GooglePhotosPicke
       and(
         eq(tables.videos.familyId, family.id),
         eq(tables.videos.source, providerId),
+        eq(tables.videos.status, 'ready'),
         inArray(tables.videos.sourceItemId, items.map(i => i.id)),
       ),
     )
@@ -32,6 +33,7 @@ export default defineEventHandler(async (event): Promise<Array<GooglePhotosPicke
       const ref = await sealData({ providerId, item: i })
       return {
         id: i.id,
+        mediaType: i.mediaType,
         ref,
         filename: i.filename,
         mimeType: i.mimeType,

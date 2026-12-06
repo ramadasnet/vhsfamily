@@ -1,10 +1,14 @@
-import type {D1Database, R2Bucket} from "@cloudflare/workers-types"
+import type {D1Database, Queue, R2Bucket} from "@cloudflare/workers-types"
 
-type Bindings = {DB: D1Database; BLOB: R2Bucket}
+type Bindings = {DB: D1Database; BLOB: R2Bucket; IMPORTS?: Queue<{itemId: string}>}
 
-export function workerBinding<Key extends keyof Bindings>(key: Key): Bindings[Key] {
-    const env = (globalThis as typeof globalThis & {__env__?: Bindings}).__env__
-    const binding = env?.[key]
+export function workerBinding<Key extends keyof Bindings>(key: Key): NonNullable<Bindings[Key]> {
+    const binding = optionalWorkerBinding(key)
     if (!binding) throw new Error(`Missing Worker binding: ${key}`)
     return binding
+}
+
+/** A binding that may be absent (e.g. the import queue outside production, or any binding under Bun). */
+export function optionalWorkerBinding<Key extends keyof Bindings>(key: Key): Bindings[Key] | undefined {
+    return (globalThis as typeof globalThis & {__env__?: Bindings}).__env__?.[key]
 }

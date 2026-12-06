@@ -50,12 +50,15 @@ const pickedVideo = {
     }
 }
 
-test("picked Google Photos videos can be sealed into an import ref and read back", async () => {
+test("picked Google Photos videos and photos can be sealed into an import ref and read back", async () => {
     pickerResponse = {mediaItems: [pickedVideo, {...pickedVideo, id: "photo", type: "PHOTO"}]}
     const items = await googlePhotosProvider.listSelectedItems("user", "session")
-    expect(items).toHaveLength(1)
+    expect(items).toHaveLength(2)
     expect(items[0]!.createdAt).toBeInstanceOf(Date)
+    expect(items[0]!.mediaType).toBe("video")
     expect(items[0]!.mediaUrl).toBe("https://lh3.googleusercontent.com/ppa/abc=dv")
+    expect(items[1]!.mediaType).toBe("photo")
+    expect(items[1]!.mediaUrl).toBe("https://lh3.googleusercontent.com/ppa/abc=d")
 
     const ref = await sealData({providerId: "google_photos", item: items[0]})
     const payload = await unsealData<{providerId: string; item: {id: string; createdAt: string}}>(ref)
@@ -95,6 +98,7 @@ test("a network error while downloading a video becomes a readable 502 and logs 
         await expect(
             googlePhotosProvider.fetchMedia("user", {
                 id: "AF1QipN-video",
+                mediaType: "video",
                 filename: "video.mp4",
                 mimeType: "video/mp4",
                 createdAt: null,

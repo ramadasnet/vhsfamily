@@ -1,6 +1,6 @@
 import { eq } from 'drizzle-orm'
 
-/** Deletes an album together with all its videos (database rows + stored files). */
+/** Deletes an album together with all its videos and photos (database rows + stored files). */
 export default defineEventHandler(async (event) => {
   const { family } = await requireUser(event)
   const id = getRouterParam(event, 'id')!
@@ -11,6 +11,7 @@ export default defineEventHandler(async (event) => {
   // Explicit deletes (don't rely on FK cascades being enabled on every SQLite driver).
   await db.delete(tables.videos).where(eq(tables.videos.albumId, id))
   await db.delete(tables.aiJobs).where(eq(tables.aiJobs.albumId, id))
+  await db.delete(tables.importJobs).where(eq(tables.importJobs.albumId, id))
   await db.delete(tables.albums).where(eq(tables.albums.id, id))
 
   await deleteBlobs([album.coverKey, ...videos.flatMap(v => [v.objectKey, v.thumbnailKey])])

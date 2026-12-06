@@ -148,7 +148,9 @@ export const videos = sqliteTable(
       .references(() => albums.id, { onDelete: 'cascade' }),
     title: text().notNull(),
     description: text(),
-    /** R2 key of the video file. */
+    /** 'video' | 'photo': photos share this table so albums, storage and deletion treat them alike. */
+    mediaType: text({ enum: ['video', 'photo'] }).notNull().default('video'),
+    /** R2 key of the video (or photo) file. */
     objectKey: text().notNull(),
     /** R2 key of the poster / thumbnail image. */
     thumbnailKey: text(),
@@ -227,6 +229,62 @@ export const aiJobs = sqliteTable(
   t => [index('ai_jobs_album_idx').on(t.albumId)],
 )
 
+/**
+ * A background import from an external provider (Google Photos): one row per
+ * request, with one `import_items` row per picked media item. Workers process
+ * the items from a queue, so the import keeps going after the browser closes.
+ */
+export const importJobs = sqliteTable(
+  'import_jobs',
+  {
+    id: text().primaryKey(),
+    familyId: text()
+      .notNull()
+      .references(() => families.id, { onDelete: 'cascade' }),
+    userId: text()
+      .notNull()
+      .references(() => users.id, { onDelete: 'cascade' }),
+    provider: text().notNull(),
+    /** Provider picking session, used to refresh expiring media URLs. */
+    sessionId: text().notNull(),
+    albumId: text()
+      .notNull()
+      .references(() => albums.id, { onDelete: 'cascade' }),
+    /** Set once every item finished; the provider session is then released. */
+    finishedAt: integer({ mode: 'timestamp_ms' }),
+    createdAt: timestamp(),
+    updatedAt: timestamp(),
+  },
+  t => [index('import_jobs_family_idx').on(t.familyId)],
+)
+
+export const importItems = sqliteTable(
+  'import_items',
+  {
+    id: text().primaryKey(),
+    jobId: text()
+      .notNull()
+      .references(() => importJobs.id, { onDelete: 'cascade' }),
+    /** Provider item id. */
+    sourceItemId: text().notNull(),
+    mediaType: text({ enum: ['video', 'photo'] }).notNull(),
+    filename: text().notNull(),
+    /** JSON `ImportableItem` (includes the provider's temporary media URLs). */
+    item: text().notNull(),
+    /** When `item` was listed; provider media URLs expire after about an hour. */
+    listedAt: integer({ mode: 'timestamp_ms' }).notNull(),
+    status: text({ enum: ['queued', 'running', 'done', 'skipped', 'failed'] }).notNull().default('queued'),
+    attempts: integer().notNull().default(0),
+    /** A running item whose lease passed is considered abandoned and is resumed. */
+    leaseUntil: integer({ mode: 'timestamp_ms' }),
+    error: text(),
+    videoId: text(),
+    createdAt: timestamp(),
+    updatedAt: timestamp(),
+  },
+  t => [index('import_items_job_idx').on(t.jobId), index('import_items_status_idx').on(t.status, t.updatedAt)],
+)
+
 /** Desktop-app login codes already exchanged for a bearer token (single-use). */
 export const redeemedAppCodes = sqliteTable('redeemed_app_codes', {
   /** The sealed code itself — encrypted/signed, safe to store. */
@@ -244,3 +302,5 @@ export type Album = typeof albums.$inferSelect
 export type Video = typeof videos.$inferSelect
 export type WatchProgress = typeof watchProgress.$inferSelect
 export type AiJob = typeof aiJobs.$inferSelect
+export type ImportJob = typeof importJobs.$inferSelect
+export type ImportItem = typeof importItems.$inferSelect

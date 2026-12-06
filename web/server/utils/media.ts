@@ -11,6 +11,9 @@ export const mediaKeys = {
   videoSource: (familyId: string, videoId: string, ext: string) =>
     `families/${familyId}/videos/${videoId}/source.${ext.replace(/^\./, '') || 'mp4'}`,
   videoPoster: (familyId: string, videoId: string) => `families/${familyId}/videos/${videoId}/poster.jpg`,
+  photoSource: (familyId: string, photoId: string, ext: string) =>
+    `families/${familyId}/photos/${photoId}/source.${ext.replace(/^\./, '') || 'jpg'}`,
+  photoThumbnail: (familyId: string, photoId: string) => `families/${familyId}/photos/${photoId}/thumbnail.jpg`,
   albumCover: (familyId: string, albumId: string) => `families/${familyId}/albums/${albumId}/cover.png`,
   albumStory: (familyId: string, albumId: string) => `families/${familyId}/albums/${albumId}/story.mp4`,
 }
@@ -32,10 +35,17 @@ export function extensionForMime(mime: string, fallbackName = ''): string {
     'video/mpeg': 'mpeg',
     'video/3gpp': '3gp',
     'video/x-msvideo': 'avi',
+    'image/jpeg': 'jpg',
+    'image/png': 'png',
+    'image/webp': 'webp',
+    'image/gif': 'gif',
+    'image/heic': 'heic',
+    'image/heif': 'heif',
+    'image/avif': 'avif',
   }
   if (map[mime]) return map[mime]
   const m = fallbackName.match(/\.([a-z0-9]+)$/i)
-  return m ? m[1]!.toLowerCase() : 'mp4'
+  return m ? m[1]!.toLowerCase() : mime.startsWith('image/') ? 'jpg' : 'mp4'
 }
 
 export const ALLOWED_VIDEO_TYPES = new Set([
@@ -51,6 +61,11 @@ export const ALLOWED_VIDEO_TYPES = new Set([
 
 export function isAllowedVideoType(mime: string): boolean {
   return ALLOWED_VIDEO_TYPES.has(mime) || mime.startsWith('video/')
+}
+
+/** Photos are stored alongside videos (`videos.media_type = 'photo'`). */
+export function isAllowedPhotoType(mime: string): boolean {
+  return mime.startsWith('image/') && mime !== 'image/svg+xml'
 }
 
 // ---------------------------------------------------------------------------
@@ -91,6 +106,8 @@ function parseRange(header: string | undefined, size: number): ParsedRange | nul
 export async function streamMedia(event: H3Event, key: string) {
   const rangeHeader = getRequestHeader(event, 'range')
   setResponseHeader(event, 'Accept-Ranges', 'bytes')
+  // Stored content types come from uploaders; never let the browser sniff them into HTML.
+  setResponseHeader(event, 'X-Content-Type-Options', 'nosniff')
   setResponseHeader(event, 'Cache-Control', 'private, max-age=3600')
 
   if (readR2Object) {
@@ -192,6 +209,10 @@ export function guessContentType(key: string): string {
     jpeg: 'image/jpeg',
     png: 'image/png',
     webp: 'image/webp',
+    gif: 'image/gif',
+    heic: 'image/heic',
+    heif: 'image/heif',
+    avif: 'image/avif',
   }
   return (ext && map[ext]) || 'application/octet-stream'
 }

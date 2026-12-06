@@ -1,5 +1,5 @@
 import type {H3Event} from "h3"
-import {and, count, eq, gt, isNull, ne, sum} from "drizzle-orm"
+import {and, count, eq, gt, isNull, ne, sql, sum} from "drizzle-orm"
 import type {Family, User} from "../db/schema"
 import type {AuthProvider, Plan, PlanUsage, SessionUser} from "~~/shared/types"
 
@@ -275,19 +275,19 @@ export function rememberPendingInvite(event: H3Event, token: string) {
     })
 }
 
-/** Plan usage: album/video counts, stored bytes and AI creations used. */
+/** Plan usage: album/video counts, stored bytes (videos and photos) and AI creations used. */
 export async function familyUsage(familyId: string, plan: Plan): Promise<PlanUsage> {
     const [[albumRow], [videoRow], aiCreations] = await Promise.all([
         db.select({n: count()}).from(tables.albums).where(eq(tables.albums.familyId, familyId)),
         db
-            .select({n: count(), bytes: sum(tables.videos.sizeBytes)})
+            .select({n: sql<number>`coalesce(sum(case when ${tables.videos.mediaType} = 'video' then 1 else 0 end), 0)`, bytes: sum(tables.videos.sizeBytes)})
             .from(tables.videos)
             .where(and(eq(tables.videos.familyId, familyId), ne(tables.videos.status, "failed"))),
         countAiCreations({id: familyId, plan})
     ])
     return {
         albums: albumRow?.n ?? 0,
-        videos: videoRow?.n ?? 0,
+        videos: Number(videoRow?.n ?? 0),
         storageBytes: Number(videoRow?.bytes ?? 0),
         aiCreations
     }
