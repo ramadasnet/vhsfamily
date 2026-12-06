@@ -22,7 +22,7 @@ export interface GeneratedImage {
 
 type CallResult<T> = {ok: true; data: T} | {ok: false; status: number; reason: string}
 
-/** OpenAI image sizes closest to each aspect ratio (gpt-image sizes; DALL-E 3 accepts the same 1:1 and close wide/tall ones). */
+/** OpenAI image sizes closest to each aspect ratio (gpt-image sizes). */
 const openAiSizes: Record<NonNullable<GenerateImageOptions["aspectRatio"]>, string> = {
     "1:1": "1024x1024",
     "16:9": "1536x1024",
@@ -31,6 +31,14 @@ const openAiSizes: Record<NonNullable<GenerateImageOptions["aspectRatio"]>, stri
     "9:16": "1024x1536",
     "3:4": "1024x1536",
     "2:3": "1024x1536"
+}
+
+/** DALL-E models only accept their own sizes: DALL-E 3 has 1024x1024, 1792x1024 and 1024x1792; DALL-E 2 only squares. */
+function openAiSize(model: string, aspectRatio: NonNullable<GenerateImageOptions["aspectRatio"]>) {
+    const size = openAiSizes[aspectRatio]
+    if (model.startsWith("dall-e-2") || size === "1024x1024") return "1024x1024"
+    if (model.startsWith("dall-e-3")) return size === "1536x1024" ? "1792x1024" : "1024x1792"
+    return size
 }
 
 export function aiTextEnabled(cfg = publicRuntimeConfig().ai.text) {
@@ -58,7 +66,7 @@ export function imageRequest(endpoint: AiEndpoint, opts: GenerateImageOptions, w
     const body: Record<string, unknown> =
         endpoint.imageApi === "openrouter"
             ? {model, prompt: opts.prompt, aspect_ratio: opts.aspectRatio ?? "16:9", output_format: "png"}
-            : {model, prompt: opts.prompt, n: 1, size: openAiSizes[opts.aspectRatio ?? "16:9"]}
+            : {model, prompt: opts.prompt, n: 1, size: openAiSize(model, opts.aspectRatio ?? "16:9")}
     if (endpoint.imageApi === "openrouter" && withReferences && opts.references?.length) {
         body.input_references = opts.references.map((url) => ({type: "image_url", image_url: {url}}))
     }
