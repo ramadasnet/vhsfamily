@@ -56,7 +56,58 @@ SetMeUp loads production defaults from `web/settings.json` and dev-only override
 - **Redirect URIs** – Register `<site>/auth/google`, `<site>/auth/google-photos`, `<site>/auth/apple` and `<site>/auth/microsoft`, where `<site>` is `VHS_public_site_url`. Apple uses that URL by default. Google and Microsoft use the host of the incoming request unless `VHS_oauth_<provider>_redirect_url` is set. Do not set the Google one, because it would also redirect the Google Photos consent to `/auth/google`.
 - **Native Sign in with Google** – `POST /api/auth/google` accepts `{ idToken }` from Android Credential Manager and returns the same bearer-token response. The token is verified against Google's public keys; its audience must be one of `VHS_google_audience` (comma-separated Web client IDs, default `VHS_oauth_google_client_id`). It links to the same `google` account as the web login.
 - **Google Photos import** – enable the _Google Photos Picker API_ in the same Google Cloud project; optionally set separate `VHS_google_photos_*` credentials.
-- **AI covers** – `VHS_openrouter_api_key`, plus optional `VHS_openrouter_image_model` / `VHS_openrouter_text_model`.
+- **AI covers** – any OpenAI-compatible provider; see [AI providers](#ai-providers).
+
+### AI providers
+
+AI features are enabled when the provider has a base URL, an API key and a model: album covers need the image model, text helpers need the text model. OpenRouter is the default, so existing `VHS_openrouter_api_key`, `VHS_openrouter_image_model` and `VHS_openrouter_text_model` settings keep working unchanged. The `VHS_ai_*` settings win over them; an OpenRouter provider still falls back to the `openrouter_*` key and models.
+
+| Setting | Purpose |
+| --- | --- |
+| `VHS_ai_provider` | `openrouter` (default), `openai`, `together`, `groq`, `mistral`, `deepseek`, `ollama` or `custom`. A preset sets the base URL. |
+| `VHS_ai_base_url` | Any OpenAI-compatible base URL including the version, e.g. `https://api.openai.com/v1`. Overrides the preset; with no provider it means `custom`. |
+| `VHS_ai_api_key` | Sent as `Authorization: Bearer <key>`. Keyless local servers still need a placeholder such as `ollama`. |
+| `VHS_ai_text_model` / `VHS_ai_image_model` | Model IDs as the provider names them. |
+| `VHS_ai_headers` | Optional extra headers as a JSON object, e.g. `{"cf-aig-authorization":"Bearer <token>"}`. |
+| `VHS_ai_image_provider`, `VHS_ai_image_base_url`, `VHS_ai_image_api_key`, `VHS_ai_image_headers` | Optional separate image provider. Without them images use the text provider. The key and headers are reused when the base URL matches; an OpenRouter image provider falls back to the `openrouter_*` key. |
+
+Covers are created through one of two image APIs, chosen from the image provider:
+
+- **OpenRouter** (`openrouter` provider or an `openrouter.ai` URL): `POST /images` with the aspect ratio and up to four video frames as reference images. Only these requests send OpenRouter's `HTTP-Referer` and `X-Title` headers.
+- **Everyone else**: the OpenAI `POST /images/generations` with the prompt and a `1536x1024` size; reference frames are not sent. Results may be base64 or a URL. Groq, Mistral, DeepSeek and Ollama have no image endpoint, so pair them with an image provider that does (OpenAI, Together, OpenRouter or a vLLM/LiteLLM server). Providers that only return images from chat completions are not supported. A gateway URL in front of OpenRouter needs the provider name `openrouter` to keep the OpenRouter image API.
+
+Provider errors are logged as `[ai] <provider> <action> failed: <status> <reason>` without keys; users see a generic message.
+
+```sh
+# OpenAI for text and images
+VHS_ai_provider=openai
+VHS_ai_api_key=sk-...
+VHS_ai_text_model=gpt-4o-mini
+VHS_ai_image_model=gpt-image-1
+
+# Groq for text, the existing OpenRouter settings for covers
+VHS_ai_provider=groq
+VHS_ai_api_key=gsk_...
+VHS_ai_text_model=llama-3.3-70b-versatile
+VHS_ai_image_provider=openrouter
+
+# Local Ollama for text, Together FLUX for covers
+VHS_ai_provider=ollama
+VHS_ai_base_url=http://ollama:11434/v1
+VHS_ai_api_key=ollama
+VHS_ai_text_model=llama3.2
+VHS_ai_image_provider=together
+VHS_ai_image_api_key=...
+VHS_ai_image_model=black-forest-labs/FLUX.1-schnell
+
+# OpenRouter through Cloudflare AI Gateway
+VHS_ai_provider=openrouter
+VHS_ai_base_url=https://gateway.ai.cloudflare.com/v1/<account>/<gateway>/openrouter
+VHS_ai_api_key=sk-or-...
+VHS_ai_headers={"cf-aig-authorization":"Bearer <gateway token>"}
+```
+
+In Infisical drop the `VHS_` prefix if you like (`ai_api_key`).
 
 ### Sign in with Apple
 
