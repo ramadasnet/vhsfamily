@@ -43,7 +43,7 @@ test('reads indexed QuickTime metadata and rejects out-of-range GPS', async () =
 
 test('falls back to the movie header creation date in either timestamp width', async () => {
   for (const [header, expected] of [
-    [atom('mvhd', int(0), int(3_800_000_000)), new Date('2024-05-31T03:33:20Z')],
+    [atom('mvhd', int(0), int(3_800_000_000)), new Date('2024-05-31T11:33:20Z')],
     [atom('mvhd', int(1 << 24), int(1), int(0)), new Date('2040-02-06T06:28:16Z')],
   ] as const) {
     const file = atom('moov', header)
