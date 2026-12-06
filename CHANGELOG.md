@@ -1,8 +1,8 @@
 # Changelog
 
-## 26.497.12213
+## 26.497.12230
 
-- NEW! Photos can be uploaded and imported from Google Photos; they appear in a Photos section of each album.
+- NEW! Photos can be uploaded and imported from Google Photos; they appear in a Photos section of each album and open in a viewer.
 - NEW! Google Photos imports run in the background and keep going after you leave the page or close the browser; the import page shows their progress and can retry failed items.
 
 ## 26.497.12203
