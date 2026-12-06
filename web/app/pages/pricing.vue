@@ -6,14 +6,13 @@ definePageMeta({ auth: false })
 
 const { t, date } = useI18n()
 const { loggedIn } = useUserSession()
-const { family, isOwner, pending, refresh } = useMe()
+const { family, isOwner, isPremium, pending, refresh } = useMe()
 const { planBusy, planMessage, changePlan } = usePlanCheckout()
 
 useSeoMeta({ title: () => t('nav.pricing'), description: () => t('pricing.intro') })
 
 const promo = useState('pricing-promo', () => premiumPromoActive())
 const promoDate = computed(() => date(PREMIUM_PROMO_ENDS_AT - 1, { dateStyle: 'long', timeZone: 'UTC' }))
-const alreadyPremium = computed(() => family.value?.plan === 'premium' && !family.value.promoEndsAt)
 const { free, premium } = PLAN_LIMITS
 const rows = computed(() => [
   { id: 'albums', free: free.maxAlbums, premium: t('pricing.unlimited') },
@@ -47,7 +46,7 @@ const rows = computed(() => [
         <NuxtLink v-if="!loggedIn" :to="{ path: '/login', query: { redirect: '/pricing' } }" class="button-primary mt-auto">
           {{ $t('pricing.signInToSubscribe') }}
         </NuxtLink>
-        <NuxtLink v-else-if="alreadyPremium" to="/billing" class="button-secondary mt-auto">{{ $t('nav.planBilling') }}</NuxtLink>
+        <NuxtLink v-else-if="isPremium" to="/billing" class="button-secondary mt-auto">{{ $t('nav.planBilling') }}</NuxtLink>
         <button v-else-if="isOwner" type="button" class="button-primary mt-auto disabled:opacity-50" :disabled="planBusy" @click="changePlan('premium', refresh)">
           {{ $t(planBusy ? 'pricing.openingCheckout' : 'common.goPremium') }}
         </button>
