@@ -76,3 +76,14 @@ test('reads EXIF GPS direction and coordinates from a JPEG', async () => {
   expect(await extractMediaMetadata(async (offset, length) => file.subarray(offset, offset + length), file.length, 'image/jpeg'))
     .toEqual({ latitude: -33.9, longitude: 18.5 })
 })
+
+test('applies the original EXIF timezone offset to the capture date', async () => {
+  const file = Buffer.from(
+    'ffd8ffe1005c4578696600004d4d002a00000008000187690004000000010000001a00000000' +
+    '000290030002000000140000003890110002000000070000004c00000000323032313a30363a' +
+    '31342032333a30343a3030002b30353a30300000ffd9',
+    'hex',
+  )
+  expect(await extractMediaMetadata(async (offset, length) => file.subarray(offset, offset + length), file.length, 'image/jpeg'))
+    .toEqual({ recordedAt: new Date('2021-06-14T18:04:00Z') })
+})

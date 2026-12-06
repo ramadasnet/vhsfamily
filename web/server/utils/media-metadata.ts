@@ -22,6 +22,15 @@ function isoLocation(value: string): Metadata {
   return match ? coordinates(Number(match[1]), Number(match[2])) : {}
 }
 
+function photoDate(value: unknown, offset: unknown): Date | undefined {
+  if (typeof value !== 'string') return
+  const match = /^(\d{4})[:-](\d{2})[:-](\d{2}) (\d{2}:\d{2}:\d{2})(?: UTC)?$/.exec(value.trim())
+  if (!match) return
+  const zone = typeof offset === 'string' && /^[+-](?:[01]\d|2[0-3]):[0-5]\d$/.test(offset) ? offset : 'Z'
+  const date = new Date(`${match[1]}-${match[2]}-${match[3]}T${match[4]}${zone}`)
+  if (Number.isFinite(date.getTime())) return date
+}
+
 function uint32(bytes: Uint8Array, offset = 0) {
   return new DataView(bytes.buffer, bytes.byteOffset, bytes.byteLength).getUint32(offset)
 }
@@ -148,11 +157,10 @@ export async function extractMediaMetadata(read: ReadRange, size: number, mimeTy
       const data = await read(0, Math.min(photoLimit, size))
       // The HEIF/AVIF parser can fail to advance on an invalid box; use only the supported safe readers.
       if (data.length < 2 || !photoSignatures.has(data[0]! * 256 + data[1]!)) return {}
-      const tags = await parse(data, { gps: true, exif: { pick: ['DateTimeOriginal', 'OffsetTimeOriginal'] } })
+      const tags = await parse(data, { gps: true, exif: { pick: ['DateTimeOriginal', 'OffsetTimeOriginal'], reviveValues: false } })
       const result = coordinates(tags?.latitude, tags?.longitude)
-      if (tags?.DateTimeOriginal instanceof Date && Number.isFinite(tags.DateTimeOriginal.getTime())) {
-        result.recordedAt = tags.DateTimeOriginal
-      }
+      const recordedAt = photoDate(tags?.DateTimeOriginal, tags?.OffsetTimeOriginal)
+      if (recordedAt) result.recordedAt = recordedAt
       return result
     }
     if (videoTypes.has(mimeType)) return await videoMetadata(read, size)
