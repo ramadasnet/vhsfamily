@@ -26,7 +26,7 @@ test('reads legacy QuickTime coordinates after a large media payload without rea
 })
 
 test('reads indexed QuickTime metadata and rejects out-of-range GPS', async () => {
-  const file = atom('moov', atom('meta', int(0),
+  const file = atom('moov', atom('mvhd', int(0), int(3_800_000_000)), atom('meta', int(0),
     atom('keys', int(0), int(2),
       atom('mdta', text('com.apple.quicktime.location.ISO6709')),
       atom('mdta', text('com.apple.quicktime.creationdate')),
@@ -39,6 +39,17 @@ test('reads indexed QuickTime metadata and rejects out-of-range GPS', async () =
   const read = async (offset: number, length: number) => file.subarray(offset, offset + length)
   expect(await extractMediaMetadata(read, file.length, 'video/mp4')).toEqual({ recordedAt: new Date('2023-08-12T13:00:00Z') })
   expect(await extractMediaMetadata(read, 7, 'video/mp4')).toEqual({})
+})
+
+test('falls back to the movie header creation date in either timestamp width', async () => {
+  for (const [header, expected] of [
+    [atom('mvhd', int(0), int(3_800_000_000)), new Date('2024-05-31T03:33:20Z')],
+    [atom('mvhd', int(1 << 24), int(1), int(0)), new Date('2040-02-06T06:28:16Z')],
+  ] as const) {
+    const file = atom('moov', header)
+    expect(await extractMediaMetadata(async (offset, length) => file.subarray(offset, offset + length), file.length, 'video/mp4'))
+      .toEqual({ recordedAt: expected })
+  }
 })
 
 test('reads EXIF GPS direction and coordinates from a JPEG', async () => {

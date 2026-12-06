@@ -9,6 +9,7 @@ const photoSignatures = new Set([0xffd8, 0x4949, 0x4d4d, 0x8950]) // JPEG, TIFF,
 const videoChunk = 64 * 1024
 const videoReads = 16
 const videoTypes = new Set(['video/mp4', 'video/quicktime', 'video/x-m4v', 'video/3gpp'])
+const quickTimeEpoch = Date.UTC(1904, 0, 1)
 
 function coordinates(latitude: unknown, longitude: unknown): Metadata {
   return typeof latitude === 'number' && typeof longitude === 'number' && Math.abs(latitude) <= 90 && Math.abs(longitude) <= 180
@@ -76,11 +77,18 @@ async function videoMetadata(read: ReadRange, size: number): Promise<Metadata> {
   }
 
   const result: Metadata = {}
+  let movieCreatedAt: Date | undefined
   async function walk(start: number, end: number, level = 0) {
     if (level > 3) return
     for await (const atom of atoms(start, end)) {
       if (atom.type === atomType('moov') || atom.type === atomType('udta')) {
         await walk(atom.start, atom.end, level + 1)
+      } else if (atom.type === atomType('mvhd') && atom.end - atom.start >= 8) {
+        const header = await bytes(atom.start, Math.min(12, atom.end - atom.start))
+        const seconds = header[0] === 0 ? uint32(header, 4)
+          : header[0] === 1 && header.length === 12 ? uint32(header, 4) * 2 ** 32 + uint32(header, 8) : 0
+        const date = new Date(quickTimeEpoch + seconds * 1000)
+        if (seconds > 0 && Number.isFinite(date.getTime())) movieCreatedAt = date
       } else if (atom.type === atomType('©xyz') && atom.end - atom.start > 4 && atom.end - atom.start <= 256) {
         const value = await bytes(atom.start, atom.end - atom.start)
         Object.assign(result, isoLocation(decoder.decode(value.subarray(4)).replace(/\0+$/, '')))
@@ -118,6 +126,7 @@ async function videoMetadata(read: ReadRange, size: number): Promise<Metadata> {
     }
   }
   await walk(0, size)
+  if (!result.recordedAt && movieCreatedAt) result.recordedAt = movieCreatedAt
   return result
 }
 
