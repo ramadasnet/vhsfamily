@@ -93,11 +93,24 @@ function onViewerKey(e: KeyboardEvent) {
 onMounted(() => window.addEventListener('keydown', onViewerKey))
 onBeforeUnmount(() => window.removeEventListener('keydown', onViewerKey))
 
+const photoError = ref<string | null>(null)
+watch(viewing, () => (photoError.value = null))
 async function removePhoto(photo: VideoDTO) {
   if (!confirm(t('album.deletePhoto', { title: photo.title }))) return
-  await $fetch(`/api/videos/${photo.id}`, { method: 'DELETE' })
-  viewing.value = null
+  photoError.value = null
+  try {
+    await $fetch(`/api/videos/${photo.id}`, { method: 'DELETE' })
+    viewing.value = null
+  } catch (e) {
+    photoError.value = errorMessage(e)
+  }
   await refresh()
+}
+
+// Photos without a thumbnail fall back to the original, which the browser may not decode (e.g. HEIC).
+const brokenPhotos = ref(new Set<string>())
+function markBroken(id: string) {
+  brokenPhotos.value = new Set(brokenPhotos.value).add(id)
 }
 
 const confirmingDelete = ref(false)
@@ -196,7 +209,12 @@ onMounted(() => {
       <ul class="grid grid-cols-3 gap-2 sm:grid-cols-4 md:grid-cols-6">
         <li v-for="p in photos" :key="p.id" class="aspect-square overflow-hidden rounded-sm bg-surface-3">
           <button type="button" class="block h-full w-full" :title="p.title" @click="viewing = photos.indexOf(p)">
-            <img :src="p.thumbnailUrl ?? p.streamUrl" :alt="p.title" loading="lazy" class="h-full w-full object-cover">
+            <span v-if="brokenPhotos.has(p.id) && !p.thumbnailUrl" class="flex h-full w-full flex-col items-center justify-center gap-1 p-2 text-center text-muted">
+              <svg class="h-6 w-6" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="3" y="5" width="18" height="14" rx="2" /><circle cx="9" cy="10" r="1.5" /><path d="M21 16l-5-5-9 8" /></svg>
+              <span class="w-full truncate text-[11px] font-semibold">{{ p.title }}</span>
+              <span class="text-[10px]">{{ $t('album.noPreview') }}</span>
+            </span>
+            <img v-else :src="p.thumbnailUrl ?? p.streamUrl" :alt="p.title" loading="lazy" class="h-full w-full object-cover" @error="markBroken(p.id)">
           </button>
         </li>
       </ul>
@@ -222,7 +240,15 @@ onMounted(() => {
     <UiModal :open="!!viewed" :title="viewed?.title" size="lg" @close="viewing = null">
       <figure v-if="viewed">
         <div class="relative flex items-center justify-center bg-black">
-          <img :src="viewed.streamUrl" :alt="viewed.title" class="max-h-[65dvh] w-auto max-w-full object-contain">
+          <!-- An original the browser can't decode (e.g. HEIC) is shown through its thumbnail, if any. -->
+          <img
+            v-if="!brokenPhotos.has(viewed.id) || viewed.thumbnailUrl"
+            :src="brokenPhotos.has(viewed.id) ? viewed.thumbnailUrl! : viewed.streamUrl"
+            :alt="viewed.title"
+            class="max-h-[65dvh] w-auto max-w-full object-contain"
+            @error="markBroken(viewed.id)"
+          >
+          <p v-else class="px-6 py-24 text-sm text-white/70">{{ $t('album.noPreview') }}</p>
           <template v-if="photos.length > 1">
             <button type="button" class="absolute left-2 top-1/2 -translate-y-1/2 rounded-full bg-black/60 p-2 text-white hover:bg-black/80" :aria-label="$t('album.previousPhoto')" @click="showPhoto(-1)">
               <svg class="h-5 w-5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5"><path d="M15 6l-6 6 6 6" /></svg>
@@ -239,6 +265,7 @@ onMounted(() => {
             <button type="button" class="font-semibold text-red-800" @click="removePhoto(viewed)">{{ $t('common.delete') }}</button>
           </span>
         </figcaption>
+        <p v-if="photoError" class="mx-6 mb-3 rounded-sm border border-red-400/40 bg-red-500/10 px-3 py-2 text-sm text-red-800">{{ photoError }}</p>
       </figure>
     </UiModal>
 

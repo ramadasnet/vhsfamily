@@ -146,7 +146,7 @@ function finishedCount(job: ImportJobDTO) {
     return job.counts.done + job.counts.skipped + job.counts.failed
 }
 function jobTotal(job: ImportJobDTO) {
-    return job.items.length
+    return job.total
 }
 /** The server requests the cover when an import ends; only mention it while that is recent. */
 function coverPending(job: ImportJobDTO) {
@@ -173,6 +173,8 @@ watch(activeJobs, (active, was) => {
     else if (was) void refreshMe()
 }, {immediate: import.meta.client})
 onMounted(() => {
+    // Imports may have finished while the page was closed: plan usage (videos left) must be current.
+    void refreshMe()
     if (activeJobs.value && !jobsTimer) jobsTimer = setInterval(() => void refreshJobs(), 4000)
 })
 
@@ -312,7 +314,7 @@ onBeforeUnmount(() => {
                     </div>
                     <p v-if="coverPending(job)" class="mt-2 text-xs text-muted">{{ $t("import.coverNote") }}</p>
                     <ul v-if="job.counts.failed || !job.finishedAt" class="mt-3 max-h-48 space-y-1 overflow-y-auto text-xs">
-                        <li v-for="item in job.items.filter((i) => i.status === 'failed' || i.status === 'running')" :key="item.id" class="flex flex-wrap gap-x-2">
+                        <li v-for="item in job.items" :key="item.id" class="flex flex-wrap gap-x-2">
                             <span class="break-all font-semibold">{{ item.filename }}</span>
                             <span :class="item.status === 'failed' ? 'text-red-800' : 'text-muted'">{{ $t(`import.status.${item.status}`) }}<template v-if="item.error">: {{ item.error }}</template></span>
                         </li>

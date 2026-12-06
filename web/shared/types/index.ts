@@ -192,7 +192,10 @@ export interface ImportJobDTO {
     albumName: string
     createdAt: number
     finishedAt: number | null
+    /** Number of items in the import. */
+    total: number
     counts: Record<ImportItemStatus, number>
+    /** Only the running and failed items (the rest are summed up in `counts`). */
     items: Array<{id: string; filename: string; mediaType: MediaType; status: ImportItemStatus; error: string | null}>
 }
 

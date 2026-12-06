@@ -178,7 +178,8 @@ export const videos = sqliteTable(
   t => [
     index('videos_family_idx').on(t.familyId),
     index('videos_album_idx').on(t.albumId),
-    index('videos_source_item_idx').on(t.familyId, t.source, t.sourceItemId),
+    // One copy of each provider item per family: concurrent imports can't duplicate it (NULLs, i.e. uploads, never clash).
+    uniqueIndex('videos_source_item_uidx').on(t.familyId, t.source, t.sourceItemId),
   ],
 )
 

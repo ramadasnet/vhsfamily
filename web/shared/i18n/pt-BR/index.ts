@@ -210,6 +210,7 @@ const ptBR: Messages = {
         addVideos: "+ Adicionar vídeos ou fotos",
         photosTitle: "Fotos",
         deletePhoto: "Excluir a foto {title}? Isso não pode ser desfeito.",
+        noPreview: "Sem pré-visualização",
         previousPhoto: "Foto anterior",
         nextPhoto: "Próxima foto",
         openOriginal: "Abrir original",
@@ -257,6 +258,7 @@ const ptBR: Messages = {
         preferImporting: "Prefere importar?",
         importLink: "Importar do Google Fotos",
         invalidResponse: "Resposta inválida do servidor",
+        photoNoPreview: "Este formato de foto não pode ser exibido no seu navegador. Converta-a para JPEG antes.",
         failed: "Falha no envio ({status})",
         networkError: "Erro de rede durante o envio"
     },

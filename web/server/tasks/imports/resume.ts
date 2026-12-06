@@ -5,8 +5,10 @@ export default defineTask<{resumed: number}>({
         description: "Resume interrupted background imports"
     },
     async run() {
-        if (import.meta.preset === "cloudflare-module") await initWorkerConfig()
-        // Without a queue, a Worker cron processes items itself; stay inside its 15-minute limit.
-        return {result: {resumed: await resumeImports(Date.now() + 10 * 60_000)}}
+        const worker = import.meta.preset === "cloudflare-module"
+        if (worker) await initWorkerConfig()
+        // Without a queue, a Worker cron processes items itself and must stay inside its 15-minute limit:
+        // an item still running at the deadline is stopped and retried later. Bun only stops starting new items.
+        return {result: {resumed: await resumeImports(Date.now() + (worker ? 13 : 10) * 60_000, worker)}}
     }
 })

@@ -9,8 +9,15 @@ export default defineNitroPlugin((nitro) => {
     if (import.meta.preset === "cloudflare-module") {
         nitro.hooks.hook("cloudflare:queue", async ({batch}) => {
             await initWorkerConfig()
+            // A consumer has 15 minutes per batch; an item still running at the deadline is stopped and retried.
+            const deadline = Date.now() + QUEUE_ITEM_BUDGET_MS
             for (const message of batch.messages as readonly Message<ImportQueueMessage>[]) {
-                const outcome = await processImportItem(message.body.itemId).catch((error: unknown) => {
+                if (Date.now() > deadline) {
+                    message.retry()
+                    continue
+                }
+                // A crash after the claim hands the item back (`queued`), so the retried message can claim it again.
+                const outcome = await processImportItem(message.body.itemId, {deadline}).catch((error: unknown) => {
                     console.error(`[imports] item ${message.body.itemId} crashed`, error)
                     return "retry" as const
                 })

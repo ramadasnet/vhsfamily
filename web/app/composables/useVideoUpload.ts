@@ -136,6 +136,8 @@ export function useVideoUpload() {
   const items = ref<UploadItem[]>([])
   const isUploading = computed(() => items.value.some(i => i.status === 'uploading'))
   const aborted = new Set<string>()
+  /** Metadata extraction per item; photos wait for it before uploading. */
+  const metaReady = new Map<string, Promise<VideoMetadata>>()
 
   async function addFiles(files: FileList | File[]) {
     for (const file of Array.from(files)) {
@@ -155,9 +157,16 @@ export function useVideoUpload() {
         result: null,
       })
       items.value.push(item)
-      ;(photo ? extractPhotoMetadata(file) : extractVideoMetadata(file)).then((meta) => {
+      const ready = (photo ? extractPhotoMetadata(file) : extractVideoMetadata(file)).then((meta) => {
         item.meta = meta
+        // Albums show photos through this JPEG thumbnail: without one (e.g. HEIC outside Safari) the photo can't be shown.
+        if (photo && !meta.poster) {
+          item.status = 'error'
+          item.error = useNuxtApp().$t('upload.photoNoPreview')
+        }
+        return meta
       })
+      metaReady.set(item.id, ready)
     }
   }
 
@@ -165,6 +174,7 @@ export function useVideoUpload() {
     const item = items.value.find(i => i.id === id)
     if (item?.meta?.posterUrl) URL.revokeObjectURL(item.meta.posterUrl)
     items.value = items.value.filter(i => i.id !== id)
+    metaReady.delete(id)
   }
 
   function clearFinished() {
@@ -190,6 +200,14 @@ export function useVideoUpload() {
   }
 
   async function uploadOne(item: UploadItem, target: UploadTarget): Promise<VideoDTO | null> {
+    if (isPhotoFile(item.file)) {
+      const meta = await metaReady.get(item.id)
+      if (!meta?.poster) {
+        item.status = 'error'
+        item.error = useNuxtApp().$t('upload.photoNoPreview')
+        return null
+      }
+    }
     item.status = 'uploading'
     item.progress = 0
     item.error = null

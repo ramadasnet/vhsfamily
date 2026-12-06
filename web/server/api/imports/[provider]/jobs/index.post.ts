@@ -28,10 +28,14 @@ export default defineEventHandler(async (event): Promise<ImportJobDTO> => {
   const body = await readValidatedBody(event, schema.parse)
 
   const items: ImportableItem[] = []
+  // The media URLs in the refs were minted when the items were listed: their expiry counts from the oldest listing.
+  let listedAt = Number.POSITIVE_INFINITY
   for (const ref of body.refs) {
-    const payload = await unsealData<{ providerId: string, item: ImportableItem }>(ref)
+    const payload = await unsealData<{ providerId: string, item: ImportableItem, listedAt?: number }>(ref)
     if (payload.providerId !== providerId || !payload.item?.id) throw createError({ statusCode: 400, statusMessage: 'Invalid item' })
     items.push(payload.item)
+    // Refs without a listing time are treated as expired, so their URLs are refreshed first.
+    listedAt = Math.min(listedAt, typeof payload.listedAt === 'number' ? payload.listedAt : 0)
   }
 
   // Items already being imported by another unfinished job of this family are left to that job.
@@ -90,6 +94,7 @@ export default defineEventHandler(async (event): Promise<ImportJobDTO> => {
     sessionId: body.sessionId,
     albumId,
     items: fresh,
+    listedAt: new Date(listedAt),
     waitUntil: p => event.waitUntil(p),
   })
   setResponseStatus(event, 201)

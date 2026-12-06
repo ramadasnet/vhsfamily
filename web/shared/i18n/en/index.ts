@@ -208,6 +208,7 @@ const en = {
         addVideos: "+ Add videos or photos",
         photosTitle: "Photos",
         deletePhoto: "Delete the photo {title}? This cannot be undone.",
+        noPreview: "No preview",
         previousPhoto: "Previous photo",
         nextPhoto: "Next photo",
         openOriginal: "Open original",
@@ -255,6 +256,7 @@ const en = {
         preferImporting: "Prefer importing?",
         importLink: "Import from Google Photos",
         invalidResponse: "Invalid server response",
+        photoNoPreview: "This photo format can't be shown in your browser. Convert it to JPEG first.",
         failed: "Upload failed ({status})",
         networkError: "Network error during upload"
     },

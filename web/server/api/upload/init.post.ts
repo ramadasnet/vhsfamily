@@ -30,9 +30,11 @@ const schema = z
 export default defineEventHandler(async (event): Promise<UploadInitResponse & { albumId: string }> => {
   const { user, family } = await requireUser(event)
   const body = await readValidatedBody(event, schema.parse)
+  // Stored and later served as the object's Content-Type: keep only the checked essence.
+  const mimeType = normalizeMime(body.mimeType)
 
-  const photo = isAllowedPhotoType(body.mimeType)
-  if (!photo && !isAllowedVideoType(body.mimeType)) {
+  const photo = isAllowedPhotoType(mimeType)
+  if (!photo && !isAllowedVideoType(mimeType)) {
     throw createError({ statusCode: 415, statusMessage: 'Only videos and photos can be uploaded' })
   }
 
@@ -69,9 +71,9 @@ export default defineEventHandler(async (event): Promise<UploadInitResponse & { 
 
   // Open the multipart upload first so a storage failure never leaves an orphan album/video row.
   const videoId = newId()
-  const ext = extensionForMime(body.mimeType, body.filename)
+  const ext = extensionForMime(mimeType, body.filename)
   const objectKey = photo ? mediaKeys.photoSource(family.id, videoId, ext) : mediaKeys.videoSource(family.id, videoId, ext)
-  const mpu = await blob.createMultipartUpload(objectKey, { contentType: body.mimeType })
+  const mpu = await blob.createMultipartUpload(objectKey, { contentType: mimeType })
 
   if (!albumId) {
     albumId = newId()
@@ -92,7 +94,7 @@ export default defineEventHandler(async (event): Promise<UploadInitResponse & { 
     title: body.title,
     description: body.description || null,
     objectKey,
-    mimeType: body.mimeType,
+    mimeType,
     sizeBytes: body.sizeBytes,
     durationSec: body.durationSec ? Math.round(body.durationSec) : null,
     width: body.width ?? null,

@@ -43,9 +43,10 @@ export function extensionForMime(mime: string, fallbackName = ''): string {
     'image/heif': 'heif',
     'image/avif': 'avif',
   }
-  if (map[mime]) return map[mime]
+  const type = normalizeMime(mime)
+  if (map[type]) return map[type]
   const m = fallbackName.match(/\.([a-z0-9]+)$/i)
-  return m ? m[1]!.toLowerCase() : mime.startsWith('image/') ? 'jpg' : 'mp4'
+  return m ? m[1]!.toLowerCase() : type.startsWith('image/') ? 'jpg' : 'mp4'
 }
 
 export const ALLOWED_VIDEO_TYPES = new Set([
@@ -59,13 +60,23 @@ export const ALLOWED_VIDEO_TYPES = new Set([
   'video/x-msvideo',
 ])
 
-export function isAllowedVideoType(mime: string): boolean {
-  return ALLOWED_VIDEO_TYPES.has(mime) || mime.startsWith('video/')
+/**
+ * The MIME type essence: no parameters, lower case (`Image/SVG+XML; charset=utf-8` → `image/svg+xml`).
+ * Check and store this form so parameters or casing can't slip a type past the checks.
+ */
+export function normalizeMime(mime: string): string {
+  return (mime.split(';')[0] ?? '').trim().toLowerCase()
 }
 
-/** Photos are stored alongside videos (`videos.media_type = 'photo'`). */
+export function isAllowedVideoType(mime: string): boolean {
+  const type = normalizeMime(mime)
+  return ALLOWED_VIDEO_TYPES.has(type) || type.startsWith('video/')
+}
+
+/** Photos are stored alongside videos (`videos.media_type = 'photo'`). SVG can carry scripts, so it is never accepted. */
 export function isAllowedPhotoType(mime: string): boolean {
-  return mime.startsWith('image/') && mime !== 'image/svg+xml'
+  const type = normalizeMime(mime)
+  return type.startsWith('image/') && !type.startsWith('image/svg')
 }
 
 // ---------------------------------------------------------------------------
