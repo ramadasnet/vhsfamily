@@ -3,7 +3,7 @@
     "version": "26.497.11539",
     "private": true,
     "type": "module",
-    "packageManager": "bun@1.4.0",
+    "packageManager": "bun@1.4.5",
     "scripts": {
         "dev": "NODE_ENV=development bun --preload ./server/preload.ts ./scripts/dev.mjs",
         "dev:local": "NODE_ENV=development bun --preload ./server/preload.ts ./node_modules/.bin/nuxt dev",
