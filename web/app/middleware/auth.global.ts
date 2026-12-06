@@ -1,7 +1,7 @@
 /**
  * Global auth guard. Pages opt out with `definePageMeta({ auth: false })`
- * (landing, login, invite preview). Logged-in visitors of `/` and `/login`
- * are sent straight to the browse screen.
+ * (landing, login, invite preview). Logged-in visitors of `/login`
+ * go to the requested page or browse by default.
  */
 export default defineNuxtRouteMiddleware((to) => {
     if (!to.matched.length) return
@@ -18,7 +18,7 @@ export default defineNuxtRouteMiddleware((to) => {
     }
 
     if (isPublic) {
-        if (loggedIn.value && (to.path === "/" || to.path === "/login")) {
+        if (loggedIn.value && to.path === "/login") {
             const redirect = to.query.redirect
             return navigateTo(typeof redirect === "string" && redirect.startsWith("/") && !redirect.startsWith("//") && !/[\\\u0000-\u0020]/.test(redirect) ? redirect : "/browse")
         }

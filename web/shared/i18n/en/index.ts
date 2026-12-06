@@ -95,8 +95,7 @@ const en = {
     },
     help: {
         intro: "Ask about your account, uploading videos, or using the VHS Family apps.",
-        chatTitle: "VHS Family support chat",
-        openChat: "Open chat in a new tab"
+        chatTitle: "VHS Family support chat"
     },
     downloads: {
         title: "Get the apps",

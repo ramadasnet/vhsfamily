@@ -33,7 +33,7 @@ const initials = computed(() => (user.value?.name || '?').split(/\s+/).map(p => 
     @keydown.esc="menuOpen = false; mobileOpen = false"
   >
     <div class="flex h-20 items-center gap-2 px-4 md:gap-8 md:px-12">
-      <NuxtLink to="/browse" class="shrink-0">
+      <NuxtLink to="/" class="shrink-0">
         <AppLogo />
       </NuxtLink>
 

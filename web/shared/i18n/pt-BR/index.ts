@@ -97,8 +97,7 @@ const ptBR: Messages = {
     },
     help: {
         intro: "Tire dúvidas sobre sua conta, como enviar vídeos ou como usar os aplicativos VHS Family.",
-        chatTitle: "Chat de suporte do VHS Family",
-        openChat: "Abrir chat em uma nova aba"
+        chatTitle: "Chat de suporte do VHS Family"
     },
     downloads: {
         title: "Baixe os aplicativos",
