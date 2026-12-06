@@ -5,6 +5,7 @@ type Metadata = { latitude?: number, longitude?: number, recordedAt?: Date }
 
 const decoder = new TextDecoder()
 const photoLimit = 1024 * 1024
+const photoSignatures = new Set([0xffd8, 0x4949, 0x4d4d, 0x8950]) // JPEG, TIFF, PNG
 const videoChunk = 64 * 1024
 const videoReads = 16
 const videoTypes = new Set(['video/mp4', 'video/quicktime', 'video/x-m4v', 'video/3gpp'])
@@ -124,7 +125,10 @@ async function videoMetadata(read: ReadRange, size: number): Promise<Metadata> {
 export async function extractMediaMetadata(read: ReadRange, size: number, mimeType: string): Promise<Metadata> {
   try {
     if (mimeType.startsWith('image/')) {
-      const tags = await parse(await read(0, Math.min(photoLimit, size)), { gps: true, exif: { pick: ['DateTimeOriginal', 'OffsetTimeOriginal'] } })
+      const data = await read(0, Math.min(photoLimit, size))
+      // The HEIF/AVIF parser can fail to advance on an invalid box; use only the supported safe readers.
+      if (data.length < 2 || !photoSignatures.has(data[0]! * 256 + data[1]!)) return {}
+      const tags = await parse(data, { gps: true, exif: { pick: ['DateTimeOriginal', 'OffsetTimeOriginal'] } })
       const result = coordinates(tags?.latitude, tags?.longitude)
       if (tags?.DateTimeOriginal instanceof Date && Number.isFinite(tags.DateTimeOriginal.getTime())) {
         result.recordedAt = tags.DateTimeOriginal
