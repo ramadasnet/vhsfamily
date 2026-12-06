@@ -144,7 +144,11 @@ async function videoMetadata(read: ReadRange, size: number): Promise<Metadata> {
       }
     }
   }
-  await walk(0, size)
+  try {
+    await walk(0, size)
+  } catch {
+    // Keep the location and date found before a malformed or truncated atom.
+  }
   if (!result.recordedAt && movieCreatedAt) result.recordedAt = movieCreatedAt
   if (result.latitude === undefined && lociLocation) Object.assign(result, lociLocation)
   return result
