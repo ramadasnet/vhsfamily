@@ -148,7 +148,10 @@ test("Worker startup retries a failed Infisical load and caches the successful s
         },
         stderr: "pipe"
     })
-    expect(await new Response(startup.stderr).text()).toBe("")
+    // The failed attempt logs its reason once, without any bootstrap values.
+    const stderr = await new Response(startup.stderr).text()
+    expect(stderr).toBe("[vhs] Worker startup failed: Could not load settings from Infisical (Infisical login failed: 401 ); check the VHS_infisical_* configuration and machine identity access\n")
+    expect(stderr).not.toContain("test-bootstrap-secret")
     expect(await startup.exited).toBe(0)
     expect(logins).toBe(2)
     expect(reads).toBe(1)
