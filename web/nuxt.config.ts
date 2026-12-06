@@ -70,6 +70,11 @@ const webConfig = defineNuxtConfig({
         head: {
             title: "VHS Family",
             htmlAttrs: {lang: "en"},
+            link: [
+                {rel: "icon", type: "image/png", sizes: "32x32", href: "/favicon-32.png"},
+                {rel: "icon", type: "image/svg+xml", sizes: "any", href: "/favicon.svg"},
+                {rel: "apple-touch-icon", sizes: "180x180", href: "/apple-touch-icon.png"}
+            ],
             meta: [
                 {name: "viewport", content: "width=device-width, initial-scale=1"},
                 {name: "description", content: "A little home for your family's memories. Save, share and revisit your family videos together."},
