@@ -78,6 +78,7 @@ async function videoMetadata(read: ReadRange, size: number): Promise<Metadata> {
 
   const result: Metadata = {}
   let movieCreatedAt: Date | undefined
+  let lociLocation: Metadata | undefined
   async function walk(start: number, end: number, level = 0) {
     if (level > 3) return
     for await (const atom of atoms(start, end)) {
@@ -92,6 +93,15 @@ async function videoMetadata(read: ReadRange, size: number): Promise<Metadata> {
       } else if (atom.type === atomType('©xyz') && atom.end - atom.start > 4 && atom.end - atom.start <= 256) {
         const value = await bytes(atom.start, atom.end - atom.start)
         Object.assign(result, isoLocation(decoder.decode(value.subarray(4)).replace(/\0+$/, '')))
+      } else if (atom.type === atomType('loci') && atom.end - atom.start >= 20 && atom.end - atom.start <= 4096) {
+        const value = await bytes(atom.start, atom.end - atom.start)
+        const nameEnd = value.indexOf(0, 6) // Skip version/flags and language.
+        const start = nameEnd + 2 // Skip the name terminator and location role.
+        if (value[0] === 0 && nameEnd !== -1 && start + 12 <= value.length) {
+          const view = new DataView(value.buffer, value.byteOffset, value.byteLength)
+          const location = coordinates(view.getInt32(start + 4) / 65536, view.getInt32(start) / 65536)
+          if (location.latitude !== undefined) lociLocation = location
+        }
       } else if (atom.type === atomType('meta')) {
         // ISO MP4 meta is a full box; older QuickTime versions omit the four-byte version/flags.
         const first = atom.end - atom.start >= 4 ? uint32(await bytes(atom.start, 4)) : 0
@@ -127,6 +137,7 @@ async function videoMetadata(read: ReadRange, size: number): Promise<Metadata> {
   }
   await walk(0, size)
   if (!result.recordedAt && movieCreatedAt) result.recordedAt = movieCreatedAt
+  if (result.latitude === undefined && lociLocation) Object.assign(result, lociLocation)
   return result
 }
 

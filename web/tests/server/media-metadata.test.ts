@@ -52,6 +52,15 @@ test('falls back to the movie header creation date in either timestamp width', a
   }
 })
 
+test('reads signed 16.16 longitude and latitude from a 3GPP location box', async () => {
+  const file = atom('moov', atom('udta', atom('loci',
+    Buffer.alloc(6), text('Cape Town\0'), Buffer.alloc(1),
+    int(18.5 * 65536), int((-33.875 * 65536) >>> 0), int(0), text('earth\0\0'),
+  )))
+  expect(await extractMediaMetadata(async (offset, length) => file.subarray(offset, offset + length), file.length, 'video/3gpp'))
+    .toEqual({ latitude: -33.875, longitude: 18.5 })
+})
+
 test('reads EXIF GPS direction and coordinates from a JPEG', async () => {
   // Little-endian TIFF with a GPS IFD containing latitude/longitude refs and rational DMS values.
   const tiff = Buffer.from(
