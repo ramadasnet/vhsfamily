@@ -13,7 +13,8 @@ const globalError = ref<string | null>(null)
 const finished = ref<{albumId: string; count: number} | null>(null)
 
 const pendingCount = computed(() => items.value.filter((i) => i.status === "pending" || i.status === "error").length)
-const overLimit = computed(() => !isPremium.value && videosLeft.value !== null && pendingCount.value > videosLeft.value)
+const pendingVideos = computed(() => items.value.filter((i) => (i.status === "pending" || i.status === "error") && !isPhotoFile(i.file)).length)
+const overLimit = computed(() => !isPremium.value && videosLeft.value !== null && pendingVideos.value > videosLeft.value)
 const targetValid = computed(() => !!target.value.albumId || !!target.value.newAlbum?.name)
 const canStart = computed(() => pendingCount.value > 0 && targetValid.value && !isUploading.value && !overLimit.value)
 
@@ -74,14 +75,14 @@ function clearDone() {
                     @drop.prevent="onDrop"
                     @click="fileInput?.click()"
                 >
-                    <input ref="fileInput" type="file" accept="video/*,.mkv,.avi" multiple class="hidden" @change="onPick" />
+                    <input ref="fileInput" type="file" accept="video/*,.mkv,.avi,image/*,.heic,.heif" multiple class="hidden" @change="onPick" />
                     <svg class="mb-3 h-10 w-10 text-muted" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><path d="M12 16V4m0 0l-4 4m4-4l4 4M4 16v3a1 1 0 001 1h14a1 1 0 001-1v-3" /></svg>
                     <p class="font-semibold">{{ $t("upload.drop") }}</p>
                     <p class="mt-1 text-xs text-muted">{{ $t("upload.formats", {size: formatBytes(limits?.maxVideoBytes)}) }}</p>
                 </div>
 
                 <div v-if="overLimit" class="mt-4 rounded-sm border border-amber-400/40 bg-amber-400/10 p-3 text-sm text-amber-800">
-                    {{ $t("upload.overLimit", {count: pendingCount, left: videosLeft}) }}
+                    {{ $t("upload.overLimit", {count: pendingVideos, left: videosLeft}) }}
                     <NuxtLink to="/billing" class="font-semibold underline">{{ $t("common.goPremium") }}</NuxtLink>
                 </div>
 

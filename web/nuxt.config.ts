@@ -87,13 +87,15 @@ const webConfig = defineNuxtConfig({
         preset: worker ? "cloudflare-module" : "bun",
         experimental: {tasks: true},
         ...(worker ? {
+            // Awaits queue batches (background imports) instead of handing them to waitUntil.
+            entry: fileURLToPath(new URL("./server/worker-entry.ts", import.meta.url)),
             output: {dir: ".output-worker"},
             cloudflare: {deployConfig: true, nodeCompat: true},
             alias: {
                 anyhow: fileURLToPath(new URL("./scripts/worker-logger.cjs", import.meta.url)),
                 eventemitter3: createRequire(import.meta.url).resolve("eventemitter3")
             },
-            scheduledTasks: {"*/5 2-23 * * *": ["billing:storage"]}
+            scheduledTasks: {"*/5 2-23 * * *": ["billing:storage"], "*/5 * * * *": ["imports:resume"]}
         } : {}),
         replace: {
             "process.env.NITRO_BUN_IDLE_TIMEOUT": JSON.stringify("120"),

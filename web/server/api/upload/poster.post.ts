@@ -18,7 +18,7 @@ export default defineEventHandler(async (event) => {
   if (!(file instanceof Blob)) throw createError({ statusCode: 400, statusMessage: 'Missing poster image' })
   ensureBlob(file, { maxSize: '4MB', types: ['image/jpeg', 'image/png', 'image/webp'] })
 
-  const key = mediaKeys.videoPoster(family.id, video.id)
+  const key = video.mediaType === 'photo' ? mediaKeys.photoThumbnail(family.id, video.id) : mediaKeys.videoPoster(family.id, video.id)
   await blob.put(key, file, { contentType: file.type || 'image/jpeg' })
   await db.update(tables.videos).set({ thumbnailKey: key, updatedAt: now() }).where(eq(tables.videos.id, video.id))
 

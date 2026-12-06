@@ -6,6 +6,7 @@
 export interface ImportableItem {
   /** Provider specific stable id, used to de-duplicate imports. */
   id: string
+  mediaType: 'video' | 'photo'
   filename: string
   mimeType: string
   /** When the media was captured. */
@@ -47,7 +48,7 @@ export interface MediaImportProvider {
   getSession(userId: string, sessionId: string): Promise<ImportSession>
   deleteSession(userId: string, sessionId: string): Promise<void>
 
-  /** Lists the media the user selected in the session (videos only). */
+  /** Lists the videos and photos the user selected in the session. */
   listSelectedItems(userId: string, sessionId: string): Promise<ImportableItem[]>
 
   /** Opens a byte stream for the given item. */

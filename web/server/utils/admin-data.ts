@@ -102,6 +102,8 @@ export function reassignAdminContent(userId: string, ownerId: string) {
         db.update(tables.videos).set({uploadedById: ownerId}).where(eq(tables.videos.uploadedById, userId)),
         db.update(tables.albums).set({createdById: ownerId}).where(eq(tables.albums.createdById, userId)),
         db.update(tables.aiJobs).set({requestedById: ownerId}).where(eq(tables.aiJobs.requestedById, userId)),
-        db.update(tables.familyInvites).set({invitedById: ownerId}).where(eq(tables.familyInvites.invitedById, userId))
+        db.update(tables.familyInvites).set({invitedById: ownerId}).where(eq(tables.familyInvites.invitedById, userId)),
+        // Imports run with the leaving user's Google account: stop them (an item already being copied discards its copy).
+        db.delete(tables.importJobs).where(eq(tables.importJobs.userId, userId))
     ] as const
 }

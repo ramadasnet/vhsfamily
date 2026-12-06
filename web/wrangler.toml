@@ -9,7 +9,7 @@ routes = [{ pattern = "vhsfamily.com", custom_domain = true }]
 enabled = true
 
 [triggers]
-crons = ["*/5 2-23 * * *"]
+crons = ["*/5 2-23 * * *", "*/5 * * * *"]
 
 [[d1_databases]]
 binding = "DB"
@@ -21,3 +21,16 @@ migrations_table = "_hub_migrations"
 [[r2_buckets]]
 binding = "BLOB"
 bucket_name = "vhsfamily-media"
+
+# Background imports (Google Photos): one picked item per message. Create the queue once with
+# `bunx wrangler queues create vhsfamily-imports` before deploying.
+[[queues.producers]]
+binding = "IMPORTS"
+queue = "vhsfamily-imports"
+
+[[queues.consumers]]
+queue = "vhsfamily-imports"
+max_batch_size = 1
+max_batch_timeout = 1
+max_retries = 5
+max_concurrency = 4

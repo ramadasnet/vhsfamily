@@ -10,9 +10,9 @@ The Nuxt project (web app + the API used by every client) lives in `web/`; the n
 | ----------------- | -------------------------------------------------------------------------- |
 | Runtime / tooling | Nuxt 4 on Cloudflare Workers or Bun, TypeScript, SetMeUp                    |
 | Database          | Cloudflare D1 with Drizzle ORM (Worker binding or Bun REST API)             |
-| Video storage     | Cloudflare R2 (multipart uploads, HTTP range streaming)                    |
+| Media storage     | Cloudflare R2 (videos and photos, multipart uploads, range streaming)      |
 | Auth              | `nuxt-auth-utils` – Google, Microsoft, Apple                               |
-| Imports           | Google Photos Picker API (provider abstraction in `server/utils/imports/`) |
+| Imports           | Google Photos Picker API, background jobs on Cloudflare Queues (`server/utils/imports/`) |
 | AI                | OpenRouter – album cover images now, video stories later                   |
 | UI                | Vue 3 + Tailwind CSS 4                                                     |
 
@@ -117,9 +117,12 @@ Add the `vhsfamily.com` zone to the Cloudflare account. Reuse the production D1 
 ```bash
 bunx --no-install wrangler d1 create vhsfamily
 bunx --no-install wrangler r2 bucket create vhsfamily-media
+bunx --no-install wrangler queues create vhsfamily-imports
 ```
 
-`wrangler.toml` configures the custom domain, `DB` and `BLOB` bindings, Workers Logs (observability), and the billing trigger (every five minutes from 02:00 UTC through the end of the day, with one successful run per UTC day). The build writes the runnable config to `.output-worker/server/wrangler.json`, replacing the placeholder database ID from the environment. Resolve conflicting DNS records or routes before attaching the custom domain.
+The `vhsfamily-imports` queue must exist before the first deploy that includes it, or `wrangler deploy` fails.
+
+`wrangler.toml` configures the custom domain, `DB` and `BLOB` bindings, the `IMPORTS` queue (producer and consumer), Workers Logs (observability), the billing trigger (every five minutes from 02:00 UTC through the end of the day, with one successful run per UTC day) and the import resume trigger (every five minutes). The build writes the runnable config to `.output-worker/server/wrangler.json`, replacing the placeholder database ID from the environment. Resolve conflicting DNS records or routes before attaching the custom domain.
 
 Create a public Infisical Universal Auth identity with read access to the public folder. Set `VHS_session_password` (at least 32 characters), at least one complete web OAuth provider, and [optional app settings](#configuring-providers) there. Register callbacks for enabled providers (e.g. `https://vhsfamily.com/auth/google`, `/auth/microsoft`, or `/auth/apple`); for billing, register `https://vhsfamily.com/api/webhooks/creem`. The Worker needs no D1 REST token or R2 S3 credentials.
 
@@ -127,7 +130,7 @@ Every push to `master`, including a PR merge, triggers `.github/workflows/deploy
 
 | [GitHub Actions secret](https://github.com/ramadasnet/vhsfamily/settings/secrets/actions) | What to set |
 | --- | --- |
-| `CLOUDFLARE_API_TOKEN` | Account: **Workers Scripts: Edit**, **D1: Edit**, and **Workers R2 Storage: Read**; zone: **Workers Routes: Edit** for `vhsfamily.com`. Use **Workers R2 Storage: Edit** if also creating the bucket with this token. |
+| `CLOUDFLARE_API_TOKEN` | Account: **Workers Scripts: Edit**, **D1: Edit**, **Queues: Edit**, and **Workers R2 Storage: Read**; zone: **Workers Routes: Edit** for `vhsfamily.com`. Use **Workers R2 Storage: Edit** if also creating the bucket with this token. |
 | `VHS_CLOUDFLARE_ACCOUNT_ID` or `CLOUDFLARE_ACCOUNT_ID` | Cloudflare account ID. If both are set, the `VHS_` secret wins. |
 | `VHS_D1_DATABASE_ID` or `CLOUDFLARE_D1_DATABASE_ID` | Production D1 UUID. If both are set, the `VHS_` secret wins. |
 | `VHS_INFISICAL_CLIENT_ID`, `VHS_INFISICAL_CLIENT_SECRET`, `VHS_INFISICAL_PROJECT_ID` | Public Infisical bootstrap, installed as the matching case-sensitive `VHS_infisical_*` Worker secrets. |
@@ -223,6 +226,12 @@ ios/                     SwiftUI app
 android/                 Kotlin + Compose app
 ripper/                  Tauri desktop VHS capture app
 ```
+
+## Background imports
+
+Google Photos imports run on the server, so they keep going when the user leaves the page or closes the browser. `POST /api/imports/:provider/jobs` stores an `import_jobs` row and one `import_items` row per picked video or photo in D1, then sends one `IMPORTS` queue message per item. The consumer (one message at a time, up to four in parallel) claims the item with a 20-minute lease, refreshes the Google token with the stored refresh token, streams the file into R2 in equal 8 MiB multipart parts and marks the item done. Transient failures (network, 5xx, 429) are attempted up to three times in total; others (lost Google access, plan limits) fail the item, and the import page offers to retry failed items. Google media URLs expire after an hour, so older items are re-listed from the picking session first. The `imports:resume` task re-sends items whose message was lost or whose lease ran out. The import page polls `GET /api/imports/:provider/jobs` for progress.
+
+Without the queue binding (Bun, or the local Worker preview), items run in-process and the resume task continues them every minute (Bun) or every five minutes (Worker cron). Each queue invocation has 15 minutes of wall time; the CPU used to copy a file is small, but very large videos on slow Google downloads can exceed that and fail after three attempts. File size follows the plan limit (2 GB Free, 10 GB Premium).
 
 ## Plans
 
