@@ -185,12 +185,12 @@ export function useVideoUpload() {
    * Uploads all pending items into the given target. The first item may create
    * the album; subsequent ones reuse the returned albumId.
    */
-  async function uploadAll(target: UploadTarget): Promise<{ albumId: string | null, uploaded: VideoDTO[] }> {
+  async function uploadAll(target: UploadTarget, fallbackCity?: string): Promise<{ albumId: string | null, uploaded: VideoDTO[] }> {
     let albumId = target.albumId ?? null
     const uploaded: VideoDTO[] = []
     for (const item of items.value) {
       if (item.status !== 'pending' && item.status !== 'error') continue
-      const res = await uploadOne(item, albumId ? { albumId } : target)
+      const res = await uploadOne(item, albumId ? { albumId } : target, fallbackCity)
       if (res) {
         albumId = res.albumId
         uploaded.push(res)
@@ -199,7 +199,7 @@ export function useVideoUpload() {
     return { albumId, uploaded }
   }
 
-  async function uploadOne(item: UploadItem, target: UploadTarget): Promise<VideoDTO | null> {
+  async function uploadOne(item: UploadItem, target: UploadTarget, fallbackCity?: string): Promise<VideoDTO | null> {
     if (isPhotoFile(item.file)) {
       const meta = await metaReady.get(item.id)
       if (!meta?.poster) {
@@ -267,7 +267,7 @@ export function useVideoUpload() {
       await posterPromise
       const video = await $fetch<VideoDTO>('/api/upload/complete', {
         method: 'POST',
-        body: { videoId: init.videoId, parts },
+        body: { videoId: init.videoId, parts, fallbackCity },
       })
       item.progress = 1
       item.status = 'done'

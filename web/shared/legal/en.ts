@@ -75,6 +75,7 @@ export default {
                 paragraphs: [
                     "Your family members can access the shared library. Cloudflare provides hosting and database services (Workers and D1) and stores videos, thumbnails and covers in R2. Google, Apple or Microsoft provides sign-in when you choose that provider.",
                     "Google Photos is a separate connection. If you authorize it, we use Google Photos Picker access to retrieve the items you select and copy imported videos into your family library. Revoking that permission in your Google account stops future access; it does not delete copies already imported.",
+                    "When city lookup is enabled, we send rounded GPS coordinates or the city search you enter to LocationIQ or Geoapify to look up city-level locations. These requests do not include your photos or videos.",
                     "When you open Creem checkout, we send your account email or existing Creem customer ID and internal account and family identifiers. Creem processes payments, manages the billing portal and handles payment information under its own privacy policy. If you use the support chat on Help, RAGPulse receives the messages you submit."
                 ]
             },

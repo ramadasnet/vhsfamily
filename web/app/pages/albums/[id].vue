@@ -81,6 +81,11 @@ async function saveEdit() {
 // --- photo viewer -------------------------------------------------------------
 const viewing = ref<number | null>(null)
 const viewed = computed(() => (viewing.value === null ? null : photos.value[viewing.value] ?? null))
+watch(() => route.query.photo, (id) => {
+  if (typeof id !== 'string') return
+  const index = photos.value.findIndex(photo => photo.id === id)
+  if (index >= 0) viewing.value = index
+}, { immediate: true })
 function showPhoto(step: number) {
   if (viewing.value === null || !photos.value.length) return
   viewing.value = (viewing.value + step + photos.value.length) % photos.value.length
@@ -259,7 +264,10 @@ onMounted(() => {
           </template>
         </div>
         <figcaption class="flex flex-wrap items-center justify-between gap-2 px-6 py-3 text-sm text-muted">
-          <span>{{ date(viewed.recordedAt ?? viewed.createdAt) }} · {{ (viewing ?? 0) + 1 }}/{{ photos.length }}</span>
+          <span class="flex flex-wrap items-center gap-3">
+            <span>{{ date(viewed.recordedAt ?? viewed.createdAt) }} · {{ (viewing ?? 0) + 1 }}/{{ photos.length }}</span>
+            <MediaLocationLink v-if="viewed.location" :location="viewed.location" />
+          </span>
           <span class="flex gap-3">
             <a :href="viewed.streamUrl" target="_blank" rel="noopener" class="font-semibold text-ink underline">{{ $t('album.openOriginal') }}</a>
             <button type="button" class="font-semibold text-red-800" @click="removePhoto(viewed)">{{ $t('common.delete') }}</button>

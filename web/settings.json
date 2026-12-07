@@ -29,6 +29,7 @@
         "image": {"provider": "", "base": {"url": ""}, "api": {"key": ""}, "headers": "", "model": ""}
     },
     "openrouter": {"api": {"key": ""}, "image": {"model": "google/gemini-2.5-flash-image"}, "text": {"model": "google/gemini-2.5-flash"}},
+    "geocoding": {"locationiq": {"key": ""}, "geoapify": {"key": ""}},
     "creem": {
         "api": {"key": ""},
         "webhook": {"secret": ""},

@@ -8,6 +8,7 @@ const schema = z
     sessionId: z.string().min(1),
     refs: z.array(z.string().min(1)).min(1).max(2000),
     albumId: z.string().optional(),
+    fallbackCity: z.string().min(1).max(4096).optional(),
     newAlbum: z
       .object({
         name: z.string().trim().min(1).max(80),
@@ -26,6 +27,7 @@ export default defineEventHandler(async (event): Promise<ImportJobDTO> => {
   const providerId = getRouterParam(event, 'provider')!
   getImportProvider(providerId)
   const body = await readValidatedBody(event, schema.parse)
+  const fallbackCity = await readFallbackCity(body.fallbackCity, family.id)
 
   const items: ImportableItem[] = []
   // The media URLs in the refs were minted when the items were listed: their expiry counts from the oldest listing.
@@ -93,6 +95,7 @@ export default defineEventHandler(async (event): Promise<ImportJobDTO> => {
     providerId,
     sessionId: body.sessionId,
     albumId,
+    fallbackCity,
     items: fresh,
     listedAt: new Date(listedAt),
     waitUntil: p => event.waitUntil(p),
