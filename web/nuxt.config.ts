@@ -23,7 +23,7 @@ if (development) publishRuntimeSettings(loadSettings(true, true))
  * taken from VHS_public_site_url.
  */
 const getDevAllowedHosts = (): string[] => {
-    const hosts = ["videos.ramadasraposo.com", URL.parse(loadSettings().public.site.url)?.hostname]
+    const hosts = [URL.parse(loadSettings().public.site.url)?.hostname]
     return [...new Set(hosts.filter((host): host is string => !!host && host !== "localhost"))]
 }
 
