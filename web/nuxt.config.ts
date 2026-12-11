@@ -79,6 +79,10 @@ const webConfig = defineNuxtConfig({
                 {name: "viewport", content: "width=device-width, initial-scale=1"},
                 {name: "description", content: "A little home for your family's memories. Save, share and revisit your family videos together."},
                 {name: "theme-color", content: "#f6f1e8"}
+            ],
+            // Umami analytics (self-hosted), left out of development so dev visits don't count.
+            script: development ? [] : [
+                {defer: true, src: "https://todeolho.ramadas.net/script.js", "data-website-id": "774ff968-cc9f-4033-8bbe-c2477bce6635"}
             ]
         }
     },
