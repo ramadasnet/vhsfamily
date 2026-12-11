@@ -1,5 +1,9 @@
 # Changelog
 
+## 26.505.2005
+
+- Added Umami analytics to the web app.
+
 ## 26.497.12330
 
 - NEW! Choose an optional city for uploaded and imported media without GPS. Existing GPS takes priority.

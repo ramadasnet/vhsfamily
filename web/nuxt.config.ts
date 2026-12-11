@@ -3,6 +3,7 @@ import {createRequire} from "node:module"
 import {fileURLToPath} from "node:url"
 import {adminConfig} from "./admin/config"
 import {removeLegacyOverrides} from "./runtime-env"
+import {umamiBeforeSendName, umamiBeforeSendScript} from "./shared/umami"
 import {loadSettings} from "./server/utils/settings"
 import {publishRuntimeSettings, runtimeSettings} from "./server/utils/runtime-settings"
 
@@ -79,6 +80,17 @@ const webConfig = defineNuxtConfig({
                 {name: "viewport", content: "width=device-width, initial-scale=1"},
                 {name: "description", content: "A little home for your family's memories. Save, share and revisit your family videos together."},
                 {name: "theme-color", content: "#f6f1e8"}
+            ],
+            // Umami analytics (self-hosted), left out of development and local Worker previews so dev visits don't count.
+            // Payloads go through the before-send sanitizer, which keeps invite tokens and private titles out.
+            script: development || workerPreview ? [] : [
+                {innerHTML: umamiBeforeSendScript},
+                {
+                    defer: true,
+                    src: "https://todeolho.ramadas.net/script.js",
+                    "data-website-id": "774ff968-cc9f-4033-8bbe-c2477bce6635",
+                    "data-before-send": umamiBeforeSendName
+                }
             ]
         }
     },
