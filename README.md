@@ -198,6 +198,8 @@ bunx --no-install wrangler deploy --config .output-worker/server/wrangler.json -
 
 Verify `/api/auth/providers`, sign-in, upload, and seeking during playback. For a local-only test build, use `VHS_worker_preview=true bun run build:worker`, apply migrations with `--local`, and run `wrangler dev --local --test-scheduled` with the same config and persistence directory. Supply a test `VHS_session_password` with `--var`. Only this preview build allows `/auth/dev`; do not deploy it.
 
+Migration `0008_family_deletion` adds a nullable deletion marker and does not backfill existing families. To roll it back in development or testing, stop the app, switch back to the previous revision, and restore the pre-migration SQLite backup (or recreate a disposable local database using the previous migrations). Do not clear a deletion marker to recover data: completed billing or media cleanup cannot be reversed by rolling back the schema.
+
 ## Public Bun/VPS alternative
 
 Set `VHS_cloudflare_account_id` and `VHS_d1_database_id` for the existing database, and `VHS_r2_bucket` for the existing private media bucket (default: `vhsfamily-media`). D1 REST uses `VHS_d1_api_token` or falls back to `CLOUDFLARE_API_TOKEN` with **D1: Edit**. R2 uses `VHS_r2_api_token_value` and `VHS_r2_api_token_id`, or falls back to `CLOUDFLARE_API_TOKEN` and `VHS_cloudflare_api_token_id`. The token must have R2 object read/write access to the bucket; its ID is the S3 access key and SHA-256 of the token value is the S3 secret key. Prefer separately scoped tokens.
@@ -289,6 +291,12 @@ Set the server-only `VHS_geocoding_locationiq_key` for [LocationIQ](https://loca
 Google Photos imports run on the server, so they keep going when the user leaves the page or closes the browser. `POST /api/imports/:provider/jobs` stores an `import_jobs` row and one `import_items` row per picked video or photo in D1, then sends one `IMPORTS` queue message per item. The consumer (one message at a time, up to four in parallel) claims the item with a 20-minute lease, refreshes the Google token with the stored refresh token, streams the file into R2 in equal 8 MiB multipart parts and marks the item done. Transient failures (network, 5xx, 429) are attempted up to three times in total; others (lost Google access, plan limits) fail the item, and the import page offers to retry failed items. Google media URLs expire after an hour, so older items are re-listed from the picking session first. The `imports:resume` task re-sends items whose message was lost or whose lease ran out. The import page polls `GET /api/imports/:provider/jobs` for progress.
 
 Without the queue binding (Bun, or the local Worker preview), items run in-process and the resume task continues them every minute (Bun) or every five minutes (Worker cron). Each queue invocation has 15 minutes of wall time; the CPU used to copy a file is small, but very large videos on slow Google downloads can exceed that and fail after three attempts. File size follows the plan limit (2 GB Free, 10 GB Premium).
+
+## Account and family deletion
+
+Open **Account settings → Danger zone** from your profile menu. Deleting your account removes your sign-in and personal data. If you are the only member of your family, it also removes your family library and cancels any subscription. If you are a member of a shared family, media you added stays with that family.
+
+The owner of a shared family must delete that family before deleting their own account. **Delete family** permanently removes the shared library, invitations, and imports and cancels any subscription. Each member keeps their account and gets a new, empty family. The owner is signed out and can sign back in to delete their own account.
 
 ## Plans
 

@@ -1,3 +1,4 @@
+import { eq } from 'drizzle-orm'
 import { z } from 'zod'
 import type { UploadInitResponse } from '~~/shared/types'
 
@@ -29,6 +30,7 @@ const schema = z
  */
 export default defineEventHandler(async (event): Promise<UploadInitResponse & { albumId: string }> => {
   const { user, family } = await requireUser(event)
+  if (family.deletingAt) throw createError({ statusCode: 409, statusMessage: 'This family is being deleted' })
   const body = await readValidatedBody(event, schema.parse)
   // Stored and later served as the object's Content-Type: keep only the checked essence.
   const mimeType = normalizeMime(body.mimeType)
@@ -57,6 +59,7 @@ export default defineEventHandler(async (event): Promise<UploadInitResponse & { 
   }
 
   let albumId = body.albumId
+  const createdAlbum = !albumId
   if (!albumId) {
     if (!canCreateAlbum(family.plan, usage.albums)) {
       throw createError({
@@ -75,36 +78,45 @@ export default defineEventHandler(async (event): Promise<UploadInitResponse & { 
   const objectKey = photo ? mediaKeys.photoSource(family.id, videoId, ext) : mediaKeys.videoSource(family.id, videoId, ext)
   const mpu = await blob.createMultipartUpload(objectKey, { contentType: mimeType })
 
-  if (!albumId) {
-    albumId = newId()
-    await db.insert(tables.albums).values({
-      id: albumId,
-      familyId: family.id,
-      name: body.newAlbum!.name,
-      description: body.newAlbum!.description || null,
-      createdById: user.id,
-    })
-  }
+  try {
+    if (!albumId) {
+      albumId = newId()
+      await db.insert(tables.albums).values({
+        id: albumId,
+        familyId: family.id,
+        name: body.newAlbum!.name,
+        description: body.newAlbum!.description || null,
+        createdById: user.id,
+      })
+    }
 
-  await db.insert(tables.videos).values({
-    id: videoId,
-    familyId: family.id,
-    albumId,
-    mediaType: photo ? 'photo' : 'video',
-    title: body.title,
-    description: body.description || null,
-    objectKey,
-    mimeType,
-    sizeBytes: body.sizeBytes,
-    durationSec: body.durationSec ? Math.round(body.durationSec) : null,
-    width: body.width ?? null,
-    height: body.height ?? null,
-    status: 'uploading',
-    source: body.source ?? 'upload',
-    recordedAt: body.recordedAt ? new Date(body.recordedAt) : null,
-    uploadId: mpu.uploadId,
-    uploadedById: user.id,
-  })
+    await db.insert(tables.videos).values({
+      id: videoId,
+      familyId: family.id,
+      albumId,
+      mediaType: photo ? 'photo' : 'video',
+      title: body.title,
+      description: body.description || null,
+      objectKey,
+      mimeType,
+      sizeBytes: body.sizeBytes,
+      durationSec: body.durationSec ? Math.round(body.durationSec) : null,
+      width: body.width ?? null,
+      height: body.height ?? null,
+      status: 'uploading',
+      source: body.source ?? 'upload',
+      recordedAt: body.recordedAt ? new Date(body.recordedAt) : null,
+      uploadId: mpu.uploadId,
+      uploadedById: user.id,
+    })
+    await ensureFamilyWritable(family.id)
+  } catch (error) {
+    // Undo every step that may have run: the client never receives these ids.
+    await mpu.abort().catch(() => {})
+    await db.delete(tables.videos).where(eq(tables.videos.id, videoId)).catch(() => {})
+    if (createdAlbum && albumId) await db.delete(tables.albums).where(eq(tables.albums.id, albumId)).catch(() => {})
+    throw error
+  }
 
   setResponseStatus(event, 201)
   return { videoId, uploadId: mpu.uploadId, objectKey, partSize: UPLOAD_PART_SIZE, albumId }

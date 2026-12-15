@@ -20,6 +20,8 @@ export default defineEventHandler(async (event) => {
 
   const key = video.mediaType === 'photo' ? mediaKeys.photoThumbnail(family.id, video.id) : mediaKeys.videoPoster(family.id, video.id)
   await blob.put(key, file, { contentType: file.type || 'image/jpeg' })
+  // The key may already be the live thumbnail: a billing preflight can roll back and has not listed objects yet, so the write is safe.
+  await ensureFamilyWritable(family.id, () => blob.del(key), { allowBillingPreflight: true })
   await db.update(tables.videos).set({ thumbnailKey: key, updatedAt: now() }).where(eq(tables.videos.id, video.id))
 
   return { thumbnailUrl: mediaUrl(key, Date.now()) }

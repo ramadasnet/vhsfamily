@@ -26,6 +26,12 @@ export const families = sqliteTable('families', {
   /** Reserved for the payment provider (customer / subscription reference). */
   billingCustomerId: text(),
   billingSubscriptionId: text(),
+  /**
+   * Deletion claim state: `null` while active, negative timestamp during billing preflight
+   * (Creem cancellation pending; reset to `null` if cancellation fails), and positive timestamp
+   * once destructive cleanup is claimed.
+   */
+  deletingAt: integer({ mode: 'timestamp_ms' }),
   createdAt: timestamp(),
   updatedAt: timestamp(),
 })

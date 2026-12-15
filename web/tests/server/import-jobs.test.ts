@@ -4,6 +4,7 @@ import {eq} from "drizzle-orm"
 import {drizzle} from "drizzle-orm/bun-sqlite"
 import {migrate} from "drizzle-orm/bun-sqlite/migrator"
 import * as tables from "../../server/db/schema"
+import {ensureFamilyWritable} from "../../server/utils/deletion"
 import type {ImportableItem} from "../../server/utils/imports/types"
 import {limitStream} from "../../server/utils/streams"
 import {canAddVideo, getPlanLimits as planLimits, PREMIUM_PROMO_ENDS_AT} from "../../shared/utils/plans"
@@ -21,6 +22,8 @@ const deletedSessions: string[] = []
 const deletedBlobs: string[] = []
 const stored: Record<string, number> = {}
 let failNext: Error | null = null
+/** Runs while an item is copied, e.g. to start a family deletion mid-import. */
+let duringFetch: (() => Promise<unknown>) | null = null
 /** Overrides the plan's file size limit (bytes), to exercise it with small test files. */
 let maxVideoBytes: number | null = null
 /** Plan limits once the launch promo (Premium for everyone) is over, so Free limits apply. */
@@ -32,6 +35,7 @@ const provider = {
     fetchThumbnail: async () => new Blob([new Uint8Array(3)], {type: "image/jpeg"}),
     fetchMedia: async (_user: string, item: ImportableItem) => {
         fetched.push(item.mediaUrl!)
+        await duringFetch?.()
         if (failNext) {
             const error = failNext
             failNext = null
@@ -71,6 +75,7 @@ const stubbedGlobals: Record<string, unknown> = {
     readStoredMediaMetadata: async (_key: string, _size: number, mimeType: string) =>
         mimeType === "video/mp4" ? {latitude: 0, longitude: -43.2, recordedAt: new Date(0)} : {},
     blob: {put: async (key: string) => void (stored[key] = 3)},
+    ensureFamilyWritable,
     deleteBlobs: async (keys: Array<string | null>) => void deletedBlobs.push(...keys.filter((k): k is string => !!k)),
     touchAlbum: async () => {},
     generateAlbumCover: async (albumId: string) => void covers.push(albumId)
@@ -341,4 +346,27 @@ test("a selected fallback city applies only to imported items without GPS", asyn
     expect(rows.find(row => row.mediaType === "video")).toMatchObject({
         latitude: 0, longitude: -43.2, locationName: null, locationProvider: null
     })
+})
+
+test("an item copied while its family deletion starts removes its own objects instead of finishing", async () => {
+    const familyId = "fam-deleting"
+    await seedFamily(familyId)
+    const job = await startJob(familyId, "s-deleting", [{...photo, id: "photo-deleting"}])
+    duringFetch = () => db.update(tables.families).set({deletingAt: new Date()}).where(eq(tables.families.id, familyId))
+    try {
+        await processImportItems([])
+    } finally {
+        duringFetch = null
+    }
+    const [item] = await jobItems(job.id)
+    expect(item).toMatchObject({status: "failed", error: "This family is being deleted"})
+    expect(await db.select().from(tables.videos).where(eq(tables.videos.familyId, familyId))).toEqual([])
+    expect(deletedBlobs.filter((key) => key.startsWith(`families/${familyId}/`))).toHaveLength(2)
+
+    // Items of a claimed family don't start copying at all.
+    const next = await startJob(familyId, "s-deleting-2", [{...photo, id: "photo-deleting-2"}])
+    const copies = fetched.length
+    await processImportItems([])
+    expect((await jobItems(next.id))[0]).toMatchObject({status: "failed", error: "This family is being deleted"})
+    expect(fetched).toHaveLength(copies)
 })

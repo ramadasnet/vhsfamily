@@ -96,6 +96,21 @@ export async function getCreemSubscription(id: string, signal?: AbortSignal): Pr
     return await creemFetch<CreemSubscription>("/v1/subscriptions", {query: {subscription_id: id}, signal})
 }
 
+/** Stop renewals before deleting the family's local billing records. */
+export async function cancelCreemSubscription(id: string): Promise<void> {
+    const signal = AbortSignal.timeout(10_000)
+    try {
+        const subscription = await getCreemSubscription(id, signal)
+        if (subscription.status !== "canceled" && subscription.status !== "expired") {
+            await creemFetch(`/v1/subscriptions/${encodeURIComponent(id)}/cancel`, {method: "POST", body: {mode: "immediate"}, signal})
+        }
+    } catch (error) {
+        if ((error as {statusCode?: number}).statusCode !== 404) {
+            throw createError({statusCode: 502, statusMessage: "Could not cancel the family subscription", cause: error})
+        }
+    }
+}
+
 /** The family's active credit account matching `creem.creditsAccount`, if any. */
 export async function getCreditsAccount(customerId: string): Promise<CreemCreditsAccount | null> {
     const cfg = publicRuntimeConfig().creem

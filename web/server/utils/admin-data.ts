@@ -69,20 +69,6 @@ export async function toAdminUsers(users: User[]): Promise<AdminUser[]> {
     })
 }
 
-export async function deleteAdminFamily(familyId: string) {
-    const [videos, albums] = await Promise.all([
-        db.select({objectKey: tables.videos.objectKey, thumbnailKey: tables.videos.thumbnailKey, uploadId: tables.videos.uploadId}).from(tables.videos).where(eq(tables.videos.familyId, familyId)),
-        db.select({coverKey: tables.albums.coverKey}).from(tables.albums).where(eq(tables.albums.familyId, familyId))
-    ])
-    // Abort in-flight multipart uploads so their parts don't linger in storage.
-    await Promise.all(videos.filter((v) => v.uploadId).map(async (v) => {
-        const mpu = await blob.resumeMultipartUpload(v.objectKey, v.uploadId!).catch(() => null)
-        await mpu?.abort().catch(() => {})
-    }))
-    await deleteBlobs([...videos.flatMap((v) => [v.objectKey, v.thumbnailKey]), ...albums.map((a) => a.coverKey)])
-    await db.delete(tables.families).where(eq(tables.families.id, familyId))
-}
-
 /** Whether a family still holds any videos or albums. */
 export async function adminFamilyHasContent(familyId: string): Promise<boolean> {
     const [[video], [album]] = await Promise.all([

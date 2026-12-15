@@ -34,6 +34,8 @@ export default defineEventHandler(async (event) => {
     completeError = err
   }
 
+  await ensureFamilyWritable(family.id, () => blob.del(video.objectKey))
+
   // Completing a multipart upload is irreversible. If an earlier attempt completed it but failed before
   // the video row was updated (e.g. the size lookup failed), complete() now throws because the upload id
   // is gone. The object key is unique per video, so an existing object means the earlier attempt landed.

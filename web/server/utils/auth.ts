@@ -190,34 +190,36 @@ async function createUserWithFamily(profile: ProviderProfile, inviteToken: strin
     const userId = newId()
     const invite = inviteToken ? await findValidInvite(inviteToken) : null
 
-    let familyId: string
-    let role: "owner" | "member"
+    const values = {
+        id: userId,
+        email: profile.email?.toLowerCase() ?? null,
+        name: profile.name,
+        avatarUrl: profile.avatarUrl,
+        lastLoginAt: now()
+    }
 
+    let joined = false
     if (invite) {
-        familyId = invite.familyId
-        role = "member"
+        const users = tables.users
+        const rows = await db.values(sql`
+            insert into ${users} (id, email, name, avatar_url, last_login_at, family_id, role)
+            select ${values.id}, ${values.email}, ${values.name}, ${values.avatarUrl}, ${values.lastLoginAt.getTime()}, ${invite.familyId}, 'member'
+            where ${familyActive(invite.familyId)}
+            returning id
+        `)
+        joined = rows.length > 0
+    }
+
+    if (joined) {
+        await db.update(tables.familyInvites).set({acceptedAt: now(), acceptedById: userId}).where(eq(tables.familyInvites.id, invite!.id))
     } else {
-        familyId = newId()
-        role = "owner"
+        const familyId = newId()
         await db.insert(tables.families).values({
             id: familyId,
             name: defaultFamilyName(profile.name),
             plan: "free"
         })
-    }
-
-    await db.insert(tables.users).values({
-        id: userId,
-        email: profile.email?.toLowerCase() ?? null,
-        name: profile.name,
-        avatarUrl: profile.avatarUrl,
-        familyId,
-        role,
-        lastLoginAt: now()
-    })
-
-    if (invite) {
-        await db.update(tables.familyInvites).set({acceptedAt: now(), acceptedById: userId}).where(eq(tables.familyInvites.id, invite.id))
+        await db.insert(tables.users).values({...values, familyId, role: "owner"})
     }
 
     const [user] = await db.select().from(tables.users).where(eq(tables.users.id, userId)).limit(1)
