@@ -32,6 +32,6 @@
     <string name="location_disclosure_title">Acesso à localização</string>
     <string name="location_disclosure_body">O VHS Family coleta sua localização para definir sua cidade e perceber quando você viaja para mais de 50 km e volta. Quando você volta de uma viagem de 2 dias ou mais, ele separa as fotos e vídeos da viagem para você reviver.</string>
     <string name="location_disclosure_background">Para perceber sua volta quando você não está usando o VHS Family, a localização é coletada em segundo plano, mesmo com o app fechado ou fora de uso. Na próxima tela, escolha \"Permitir o tempo todo\".</string>
-    <string name="location_disclosure_privacy">As viagens são detectadas neste telefone e sua localização nunca é enviada ao VHS Family. Os nomes dos lugares vêm do serviço de geocodificação do Android. Desative os lembretes de viagem nas Configurações quando quiser.</string>
+    <string name="location_disclosure_privacy">As viagens são detectadas neste telefone: a localização usada para detectá-las nunca é enviada ao VHS Family, e os nomes dos lugares delas vêm do serviço de geocodificação do Android. Fotos e vídeos que você escolher enviar mantêm a localização salva neles, que o VHS Family pode usar para mostrar onde foram feitos, conforme a Política de Privacidade. Desative os lembretes de viagem nas Configurações quando quiser.</string>
     <string name="location_disclosure_continue">Continuar</string>
 </resources>
