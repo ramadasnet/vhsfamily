@@ -24,7 +24,11 @@ const execute = (sql: string, params: unknown[], method: string) => {
     const rows = statement.values(...bindings)
     return {rows: method === "get" ? rows[0] as unknown[] : rows}
 }
-const query: AsyncRemoteCallback = async (...args) => execute(...args)
+let beforeQuery: ((sql: string) => void) | undefined
+const query: AsyncRemoteCallback = async (...args) => {
+    beforeQuery?.(args[0])
+    return execute(...args)
+}
 const db = drizzle(query, async (queries) => sqlite.transaction(() => queries.map(({sql, params, method}) => execute(sql, params, method)))(), {schema: tables, casing: "snake_case"})
 
 const prefix = "families/shared/"
@@ -299,6 +303,33 @@ test("nobody can join a family once its deletion has claimed it", async () => {
     await db.insert(tables.familyInvites).values({id: "invite-2", familyId: "private", token: "token-2", invitedById: "outsider", expiresAt: new Date(Date.now() + 60_000)})
     const invited = await resolveProviderUser({...inviteProfile, providerAccountId: "provider-2"}, "token-2")
     expect(invited).toMatchObject({familyId: "private", role: "member"})
+})
+
+test("two family deletion attempts cannot overlap billing preflight", async () => {
+    duringCancel = async () => {
+        duringCancel = null
+        await expect(removeFamily(request("owner", "Family Archive"))).rejects.toMatchObject({statusCode: 409})
+        expect(media.has(objectKey)).toBe(true)
+    }
+    await removeFamily(request("owner", "Family Archive"))
+    expect(cancelSignals).toHaveLength(2)
+    expect(await familyRow("shared")).toBeUndefined()
+})
+
+test("OAuth sign-in creates an empty family if the invited family disappeared after lookup", async () => {
+    await db.update(tables.familyInvites).set({expiresAt: new Date(Date.now() + 60_000)})
+    beforeQuery = (sql) => {
+        if (!sql.trimStart().startsWith('insert into "users"')) return
+        beforeQuery = undefined
+        sqlite.run("DELETE FROM families WHERE id = 'shared'")
+    }
+    try {
+        const joined = await resolveProviderUser(inviteProfile, "token")
+        expect(joined).toMatchObject({role: "owner"})
+        expect(joined.familyId).not.toBe("shared")
+    } finally {
+        beforeQuery = undefined
+    }
 })
 
 test("deleting the last account fails before cancelling billing or removing media when someone else is a member", async () => {

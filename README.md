@@ -198,6 +198,8 @@ bunx --no-install wrangler deploy --config .output-worker/server/wrangler.json -
 
 Verify `/api/auth/providers`, sign-in, upload, and seeking during playback. For a local-only test build, use `VHS_worker_preview=true bun run build:worker`, apply migrations with `--local`, and run `wrangler dev --local --test-scheduled` with the same config and persistence directory. Supply a test `VHS_session_password` with `--var`. Only this preview build allows `/auth/dev`; do not deploy it.
 
+Migration `0008_family_deletion` adds a nullable deletion marker and does not backfill existing families. To roll it back in development or testing, stop the app, switch back to the previous revision, and restore the pre-migration SQLite backup (or recreate a disposable local database using the previous migrations). Do not clear a deletion marker to recover data: completed billing or media cleanup cannot be reversed by rolling back the schema.
+
 ## Public Bun/VPS alternative
 
 Set `VHS_cloudflare_account_id` and `VHS_d1_database_id` for the existing database, and `VHS_r2_bucket` for the existing private media bucket (default: `vhsfamily-media`). D1 REST uses `VHS_d1_api_token` or falls back to `CLOUDFLARE_API_TOKEN` with **D1: Edit**. R2 uses `VHS_r2_api_token_value` and `VHS_r2_api_token_id`, or falls back to `CLOUDFLARE_API_TOKEN` and `VHS_cloudflare_api_token_id`. The token must have R2 object read/write access to the bucket; its ID is the S3 access key and SHA-256 of the token value is the S3 secret key. Prefer separately scoped tokens.

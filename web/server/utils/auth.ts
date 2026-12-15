@@ -1,5 +1,5 @@
 import type {H3Event} from "h3"
-import {and, count, eq, gt, isNull, ne, not, sql, sum} from "drizzle-orm"
+import {and, count, eq, gt, isNull, ne, sql, sum} from "drizzle-orm"
 import type {Family, User} from "../db/schema"
 import type {AuthProvider, Plan, PlanUsage, SessionUser} from "~~/shared/types"
 
@@ -200,12 +200,14 @@ async function createUserWithFamily(profile: ProviderProfile, inviteToken: strin
 
     let joined = false
     if (invite) {
-        // Join and check in one transaction: a family claimed by a deletion must not gain members.
-        const [, refused] = await db.batch([
-            db.insert(tables.users).values({...values, familyId: invite.familyId, role: "member"}),
-            db.delete(tables.users).where(and(eq(tables.users.id, userId), not(familyActive(invite.familyId)))).returning({id: tables.users.id})
-        ])
-        joined = !refused.length
+        const users = tables.users
+        const rows = await db.values(sql`
+            insert into ${users} (id, email, name, avatar_url, last_login_at, family_id, role)
+            select ${values.id}, ${values.email}, ${values.name}, ${values.avatarUrl}, ${values.lastLoginAt.getTime()}, ${invite.familyId}, 'member'
+            where ${familyActive(invite.familyId)}
+            returning id
+        `)
+        joined = rows.length > 0
     }
 
     if (joined) {

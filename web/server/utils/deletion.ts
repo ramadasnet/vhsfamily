@@ -1,4 +1,4 @@
-import {and, eq, exists, inArray, isNotNull, isNull, ne, notExists, notInArray, sql} from "drizzle-orm"
+import {and, eq, exists, gt, isNull, ne, notExists, or, sql} from "drizzle-orm"
 import {alias} from "drizzle-orm/sqlite-core"
 import type {AnySQLiteColumn} from "drizzle-orm/sqlite-core"
 import type {Family, User} from "../db/schema"
@@ -37,24 +37,32 @@ export async function deleteFamily(family: Family, options: {keepAccounts: true}
 
     // Claim the family together with the eligibility check: from now on nobody can join it (see familyActive),
     // and every media write is either seen by the cleanup below or removed by its writer (see ensureFamilyWritable).
-    const claimedAt = Date.now()
+    const startedAt = Date.now()
+    const billingClaim = new Date(-startedAt)
+    // Negative timestamps reserve billing preflight; positive timestamps allow interrupted cleanup to resume.
+    const ready = gt(tables.families.deletingAt, new Date(0))
     const [claim] = await db.update(tables.families)
-        .set({deletingAt: sql`coalesce(${tables.families.deletingAt}, ${claimedAt})`})
-        .where(and(familyWhere, eligible))
+        .set({deletingAt: sql`case when ${ready} then ${tables.families.deletingAt} else ${family.billingSubscriptionId ? -startedAt : startedAt} end`})
+        .where(and(familyWhere, eligible, or(
+            isNull(tables.families.deletingAt),
+            ready,
+            // A crashed preflight can be retried after the 10-second Creem deadline has passed.
+            sql`${tables.families.deletingAt} between ${30_000 - startedAt} and -1`,
+        )))
         .returning({deletingAt: tables.families.deletingAt})
     if (!claim) throw membershipChanged()
 
-    if (family.billingSubscriptionId) {
+    if (family.billingSubscriptionId && claim.deletingAt?.getTime() === billingClaim.getTime()) {
+        const ownsBillingClaim = and(familyWhere, eq(tables.families.deletingAt, billingClaim))
         try {
             await cancelCreemSubscription(family.billingSubscriptionId)
         } catch (error) {
-            // Nothing was removed yet: release the claim made by this call, so the family stays usable.
-            if (claim.deletingAt?.getTime() === claimedAt) {
-                await db.update(tables.families).set({deletingAt: null})
-                    .where(and(familyWhere, eq(tables.families.deletingAt, new Date(claimedAt)))).catch(() => {})
-            }
+            await db.update(tables.families).set({deletingAt: null}).where(ownsBillingClaim).catch(() => {})
             throw error
         }
+        const [confirmed] = await db.update(tables.families).set({deletingAt: new Date(startedAt)})
+            .where(ownsBillingClaim).returning({id: tables.families.id})
+        if (!confirmed) throw membershipChanged()
     }
 
     // Cancel background imports: an item already running fails its write check and removes its own objects.
@@ -80,7 +88,7 @@ export async function deleteFamily(family: Family, options: {keepAccounts: true}
         cursor = page.cursor
     } while (cursor)
 
-    const claimed = and(familyWhere, isNotNull(tables.families.deletingAt))
+    const claimed = and(familyWhere, ready)
     if (!options) {
         await db.delete(tables.families).where(claimed)
         return
@@ -98,7 +106,8 @@ export async function deleteFamily(family: Family, options: {keepAccounts: true}
             // Every move depends on this, so the batch moves all snapshotted members or none of them.
             const unchanged = and(
                 exists(db.select({id: tables.families.id}).from(tables.families).where(claimed)),
-                notExists(db.select({id: tables.users.id}).from(tables.users).where(and(eq(tables.users.familyId, family.id), notInArray(tables.users.id, members.map((member) => member.id)))))
+                notExists(db.select({id: tables.users.id}).from(tables.users).where(and(eq(tables.users.familyId, family.id),
+                    sql`${tables.users.id} not in (select value from json_each(${JSON.stringify(members.map((member) => member.id))}))`)))
             )
             const homes = members.map((member) => ({member, id: newId()}))
             const [first, ...moves] = homes.flatMap(({member, id}) => [
@@ -106,7 +115,9 @@ export async function deleteFamily(family: Family, options: {keepAccounts: true}
                 db.update(tables.users).set({familyId: id, role: "owner"}).where(and(eq(tables.users.id, member.id), eq(tables.users.familyId, family.id), unchanged))
             ])
             // New families nobody moved into (refused or departed members) are dropped in the same transaction.
-            const dropEmptyHomes = db.delete(tables.families).where(and(inArray(tables.families.id, homes.map((home) => home.id)), notExists(memberOf(tables.families.id))))
+            const dropEmptyHomes = db.delete(tables.families).where(and(
+                sql`${tables.families.id} in (select value from json_each(${JSON.stringify(homes.map((home) => home.id))}))`,
+                notExists(memberOf(tables.families.id))))
             const results = await db.batch([first!, ...moves, removeFamily, dropEmptyHomes])
             deleted = results.at(-2) as {id: string}[]
         }

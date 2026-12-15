@@ -34,6 +34,8 @@ export default defineEventHandler(async (event) => {
     completeError = err
   }
 
+  await ensureFamilyWritable(family.id, () => blob.del(video.objectKey))
+
   // Completing a multipart upload is irreversible. If an earlier attempt completed it but failed before
   // the video row was updated (e.g. the size lookup failed), complete() now throws because the upload id
   // is gone. The object key is unique per video, so an existing object means the earlier attempt landed.
@@ -50,9 +52,6 @@ export default defineEventHandler(async (event) => {
     // The object is stored but its size is unconfirmed: retrying recovers through the head lookup above.
     throw createError({ statusCode: 502, statusMessage: 'Could not determine finalized upload size, please retry' })
   }
-
-  // The object now exists: a family deletion that started earlier won't see it, so remove it here.
-  await ensureFamilyWritable(family.id, () => blob.del(video.objectKey))
 
   const mimeType = metadata.contentType || video.mimeType
   const location = await readStoredMediaMetadata(video.objectKey, metadata.size, mimeType)

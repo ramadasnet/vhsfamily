@@ -78,42 +78,45 @@ export default defineEventHandler(async (event): Promise<UploadInitResponse & { 
   const objectKey = photo ? mediaKeys.photoSource(family.id, videoId, ext) : mediaKeys.videoSource(family.id, videoId, ext)
   const mpu = await blob.createMultipartUpload(objectKey, { contentType: mimeType })
 
-  if (!albumId) {
-    albumId = newId()
-    await db.insert(tables.albums).values({
-      id: albumId,
-      familyId: family.id,
-      name: body.newAlbum!.name,
-      description: body.newAlbum!.description || null,
-      createdById: user.id,
-    })
-  }
+  try {
+    if (!albumId) {
+      albumId = newId()
+      await db.insert(tables.albums).values({
+        id: albumId,
+        familyId: family.id,
+        name: body.newAlbum!.name,
+        description: body.newAlbum!.description || null,
+        createdById: user.id,
+      })
+    }
 
-  await db.insert(tables.videos).values({
-    id: videoId,
-    familyId: family.id,
-    albumId,
-    mediaType: photo ? 'photo' : 'video',
-    title: body.title,
-    description: body.description || null,
-    objectKey,
-    mimeType,
-    sizeBytes: body.sizeBytes,
-    durationSec: body.durationSec ? Math.round(body.durationSec) : null,
-    width: body.width ?? null,
-    height: body.height ?? null,
-    status: 'uploading',
-    source: body.source ?? 'upload',
-    recordedAt: body.recordedAt ? new Date(body.recordedAt) : null,
-    uploadId: mpu.uploadId,
-    uploadedById: user.id,
-  })
-  // Checked once the upload is registered: a family deletion that started earlier won't abort it, so do it here.
-  await ensureFamilyWritable(family.id, async () => {
-    await mpu.abort()
-    await db.delete(tables.videos).where(eq(tables.videos.id, videoId))
-    if (createdAlbum) await db.delete(tables.albums).where(eq(tables.albums.id, albumId!))
-  })
+    await db.insert(tables.videos).values({
+      id: videoId,
+      familyId: family.id,
+      albumId,
+      mediaType: photo ? 'photo' : 'video',
+      title: body.title,
+      description: body.description || null,
+      objectKey,
+      mimeType,
+      sizeBytes: body.sizeBytes,
+      durationSec: body.durationSec ? Math.round(body.durationSec) : null,
+      width: body.width ?? null,
+      height: body.height ?? null,
+      status: 'uploading',
+      source: body.source ?? 'upload',
+      recordedAt: body.recordedAt ? new Date(body.recordedAt) : null,
+      uploadId: mpu.uploadId,
+      uploadedById: user.id,
+    })
+    await ensureFamilyWritable(family.id, async () => {
+      await db.delete(tables.videos).where(eq(tables.videos.id, videoId))
+      if (createdAlbum) await db.delete(tables.albums).where(eq(tables.albums.id, albumId!))
+    })
+  } catch (error) {
+    await mpu.abort().catch(() => {})
+    throw error
+  }
 
   setResponseStatus(event, 201)
   return { videoId, uploadId: mpu.uploadId, objectKey, partSize: UPLOAD_PART_SIZE, albumId }
