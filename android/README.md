@@ -9,7 +9,12 @@ cd android
 ./gradlew assembleDebug          # app/build/outputs/apk/debug/app-debug.apk
 ./gradlew lintDebug testDebugUnitTest
 ./gradlew recordRoborazziDebug   # screenshot tests → app/build/screenshots/*.png
+python3 store/render.py          # Play listing assets → store/build/ (run after recordRoborazziDebug)
 ```
+
+## Play Store listing
+
+`app/src/test/java/com/vhsfamily/app/store/` renders each screen with the sample photos in `app/src/test/resources/store/` for phone, 7" and 10" tablets in English and pt-BR. `store/render.py` frames those captures with the captions in `store/captions.json` (headless Chrome + ImageMagick) and writes a shared 512×512 icon to `store/build/icon.png`, plus per-locale folders with the 1024×500 feature graphic and 9:16 screenshots for each device type. Edit `captions.json` to change copy, `frame.html` / `feature.html` for layout. Listing text (title, short and full description) lives in `store/listing/<locale>/` in the fastlane `supply` layout.
 
 ## Configuration
 
@@ -34,7 +39,7 @@ The package name is the one the Android client is bound to; the OAuth consent sc
 ### Play Console
 
 - Declare background location (holiday reminders) with the in-app explanation and a short video, READ_MEDIA_IMAGES / READ_MEDIA_VIDEO under the Photo and Video Permissions policy (holiday detection scans photo locations without user interaction), and the `dataSync` foreground service type (uploads).
-- Data safety: location, photos and videos are processed on device; only videos the user uploads leave the device.
+- Data safety: trip detection, photos and movie making stay on device; VHS Family only uploads the videos the user picks (titled with place and date). Place names use the platform `Geocoder`, which may send coordinates to the device's geocoding provider (Google on most phones), so fill in the Data safety form's location answers and the listing wording with that in mind.
 
 ## How it works
 

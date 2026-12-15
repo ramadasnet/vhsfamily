@@ -1,0 +1,28 @@
+{
+  "en-US": {
+    "tagline": "Some things are worth rewinding.",
+    "featureEyebrow": "FAMILY ARCHIVE · EST. ALWAYS",
+    "featureSubtitle": "A private home for your family films.",
+    "screens": [
+      {"name": "albums", "eyebrow": "THE HOME COLLECTION", "title": "Every family film, in one private place."},
+      {"name": "album-detail", "eyebrow": "PLAY IT BACK.", "title": "Press play on the moments that made you."},
+      {"name": "movie", "eyebrow": "THE DIRECTOR'S CUT", "title": "Turn a day into a little movie, right on your phone."},
+      {"name": "trip", "eyebrow": "TRAVEL MODE", "title": "Home from a trip? Your best moments are already picked."},
+      {"name": "uploads", "eyebrow": "BRING THE MEMORIES HOME", "title": "Uploads keep going, even after you close the app."},
+      {"name": "sign-in", "eyebrow": "FAMILY ARCHIVE", "title": "Private by design. Only your family gets a seat."}
+    ]
+  },
+  "pt-BR": {
+    "tagline": "Certas coisas merecem um replay.",
+    "featureEyebrow": "ARQUIVO DE FAMÍLIA · DESDE SEMPRE",
+    "featureSubtitle": "Um lar privado para os filmes da sua família.",
+    "screens": [
+      {"name": "albums", "eyebrow": "A COLEÇÃO DA FAMÍLIA", "title": "Todos os filmes da família, num lugar só seu."},
+      {"name": "album-detail", "eyebrow": "DÊ O PLAY.", "title": "Dê o play nos momentos que fizeram vocês."},
+      {"name": "movie", "eyebrow": "A VERSÃO DO DIRETOR", "title": "Transforme um dia num pequeno filme, no próprio celular."},
+      {"name": "trip", "eyebrow": "MODO VIAGEM", "title": "Voltou de viagem? Os melhores momentos já estão escolhidos."},
+      {"name": "uploads", "eyebrow": "TRAGA AS MEMÓRIAS PARA CASA", "title": "Os envios continuam, mesmo com o app fechado."},
+      {"name": "sign-in", "eyebrow": "ARQUIVO DE FAMÍLIA", "title": "Privado por natureza. Só a sua família tem lugar."}
+    ]
+  }
+}
