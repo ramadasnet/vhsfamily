@@ -3,12 +3,13 @@ import {afterAll, beforeAll, beforeEach, expect, test} from "bun:test"
 import {eq} from "drizzle-orm"
 import type {AsyncRemoteCallback} from "drizzle-orm/sqlite-proxy"
 import {drizzle} from "drizzle-orm/sqlite-proxy"
-import {createError, defineEventHandler, type H3Event} from "h3"
+import {createError, defineEventHandler, readValidatedBody, type H3Event} from "h3"
 import {migrateLocalDb} from "../../server/db/local"
 import * as tables from "../../server/db/schema"
 import {defaultFamilyName, requireOwner, requireUser} from "../../server/utils/auth"
 import {cancelCreemSubscription, getCreemSubscription} from "../../server/utils/creem"
 import {deleteFamily, deleteOwnAccount} from "../../server/utils/deletion"
+import {touchAlbum} from "../../server/utils/queries"
 
 const sqlite = new Database(":memory:")
 sqlite.exec("PRAGMA foreign_keys = ON")
@@ -56,6 +57,16 @@ const stubs = {
         return {user: {id: event.context.userId}}
     },
     readBody: async (event: H3Event) => ({confirmation: event.context.confirmation}),
+    readValidatedBody: (event: H3Event, validate: Parameters<typeof readValidatedBody>[1]) => readValidatedBody(
+        {...event, method: "POST", node: {req: {headers: {"content-type": "application/json"}, body: event.context.body}}} as H3Event,
+        validate,
+    ),
+    getRouterParam: (event: H3Event) => event.context.albumId,
+    touchAlbum, now: () => new Date(),
+    deleteBlobs: async (keys: (string | null)[]) => {
+        for (const key of keys) if (key) media.delete(key)
+        performed.push("delete blob")
+    },
     clearUserSession: async (event: H3Event) => { event.context.userId = undefined },
     sendNoContent: () => undefined,
     mediaKeys: {familyPrefix: (id: string) => `families/${id}/`},
@@ -77,13 +88,15 @@ const stubs = {
     }
 }
 const originals = Object.getOwnPropertyDescriptors(globalThis)
-let removeAccount: typeof import("../../server/api/me.delete").default
-let removeFamily: typeof import("../../server/api/family/index.delete").default
+let removeAccount: typeof import("../../server/api/me/delete.post").default
+let removeFamily: typeof import("../../server/api/family/delete.post").default
+let removeVideos: typeof import("../../server/api/albums/[id]/videos/delete.post").default
 
 beforeAll(async () => {
     Object.assign(globals, stubs)
-    removeAccount = (await import("../../server/api/me.delete")).default
-    removeFamily = (await import("../../server/api/family/index.delete")).default
+    removeAccount = (await import("../../server/api/me/delete.post")).default
+    removeFamily = (await import("../../server/api/family/delete.post")).default
+    removeVideos = (await import("../../server/api/albums/[id]/videos/delete.post")).default
 })
 afterAll(() => {
     for (const key of Object.keys(stubs)) {
@@ -115,6 +128,53 @@ beforeEach(async () => {
 function request(userId?: string, confirmation?: string) {
     return {context: {userId, confirmation}} as H3Event
 }
+
+function videoDeletion(albumId: string, body: unknown, userId?: string) {
+    return removeVideos({context: {albumId, body, userId}} as H3Event)
+}
+
+async function seedBulkVideos() {
+    await db.insert(tables.albums).values([
+        {id: "another-album", familyId: "shared", name: "Another", createdById: "owner"},
+        {id: "private-album", familyId: "private", name: "Private", createdById: "outsider"},
+    ])
+    await db.update(tables.albums).set({updatedAt: new Date(0)}).where(eq(tables.albums.id, "album"))
+    await db.insert(tables.videos).values([
+        {id: "first", albumId: "album", familyId: "shared", uploadedById: "owner", title: "First", objectKey: "first-source", thumbnailKey: "first-poster", status: "ready"},
+        {id: "second", albumId: "album", familyId: "shared", uploadedById: "member", title: "Second", objectKey: "second-source", status: "ready"},
+        {id: "photo", albumId: "album", familyId: "shared", uploadedById: "owner", title: "Photo", objectKey: "photo-source", mediaType: "photo", status: "ready"},
+        {id: "another", albumId: "another-album", familyId: "shared", uploadedById: "owner", title: "Another", objectKey: "another-source", status: "ready"},
+        {id: "private", albumId: "private-album", familyId: "private", uploadedById: "outsider", title: "Private", objectKey: otherObjectKey, status: "ready"},
+    ])
+    await db.insert(tables.watchProgress).values([{userId: "owner", videoId: "first"}, {userId: "member", videoId: "another"}])
+    for (const key of ["first-source", "first-poster", "second-source", "photo-source", "another-source"]) media.add(key)
+}
+
+test("a family member can delete multiple videos from the same album without deleting photos", async () => {
+    await seedBulkVideos()
+    await videoDeletion("album", {ids: ["first", "second", "first"]}, "member")
+    const remaining = await db.select({id: tables.videos.id}).from(tables.videos)
+    expect(remaining.map(row => row.id).sort()).toEqual(["another", "photo", "private", "video"])
+    expect(await db.select().from(tables.watchProgress)).toMatchObject([{videoId: "another"}])
+    for (const key of ["first-source", "first-poster", "second-source"]) expect(media.has(key)).toBe(false)
+    for (const key of ["photo-source", "another-source", otherObjectKey, coverKey]) expect(media.has(key)).toBe(true)
+    const [album] = await db.select().from(tables.albums).where(eq(tables.albums.id, "album"))
+    expect(album?.updatedAt.getTime()).toBeGreaterThan(0)
+})
+
+test("bulk video deletion validates input and rejects an entire out-of-scope or stale selection", async () => {
+    await seedBulkVideos()
+    await expect(videoDeletion("album", {ids: ["first"]})).rejects.toMatchObject({statusCode: 401})
+    for (const ids of [[], [123]]) {
+        await expect(videoDeletion("album", {ids}, "member")).rejects.toMatchObject({statusCode: 400})
+    }
+    for (const invalid of ["another", "private", "photo", "video", "missing"]) {
+        await expect(videoDeletion("album", {ids: ["first", invalid]}, "member")).rejects.toMatchObject({statusCode: 404})
+    }
+    await expect(videoDeletion("album", {ids: ["first"]}, "outsider")).rejects.toMatchObject({statusCode: 404})
+    expect(await db.select().from(tables.videos)).toHaveLength(6)
+    expect(performed).toEqual([])
+})
 
 test("rejects unauthenticated, non-owner, unconfirmed and shared-owner account deletion attempts", async () => {
     await expect(removeAccount(request())).rejects.toMatchObject({statusCode: 401})

@@ -26,7 +26,7 @@ const years = computed(() => {
   return ys.length === 1 ? String(ys[0]) : `${ys[0]} – ${ys[ys.length - 1]}`
 })
 const coverStale = computed(
-  () => album.value.coverStatus === 'ready' && videos.value.length > album.value.coverVideoCount,
+  () => album.value.coverStatus === 'ready' && videos.value.length !== album.value.coverVideoCount,
 )
 
 // --- cover generation -------------------------------------------------------
@@ -125,6 +125,47 @@ async function remove() {
   await navigateTo('/albums')
 }
 
+const selectingVideos = ref(false)
+const selectedVideoIds = ref<string[]>([])
+const confirmingVideoDelete = ref(false)
+const deletingVideos = ref(false)
+const videoDeleteError = ref<string | null>(null)
+const selectedCount = computed(() => selectedVideoIds.value.length)
+
+function finishSelectingVideos() {
+  selectingVideos.value = false
+  selectedVideoIds.value = []
+  videoDeleteError.value = null
+}
+
+function closeVideoDelete() {
+  if (!deletingVideos.value) confirmingVideoDelete.value = false
+}
+
+async function removeSelectedVideos() {
+  if (deletingVideos.value || !selectedCount.value) return
+  deletingVideos.value = true
+  videoDeleteError.value = null
+  try {
+    await $fetch(`/api/albums/${id}/videos/delete`, { method: 'POST', body: { ids: selectedVideoIds.value } })
+    confirmingVideoDelete.value = false
+    finishSelectingVideos()
+    await Promise.all([refresh(), refreshMe()])
+  } catch (error) {
+    if ((error as { statusCode?: number }).statusCode === 404) {
+      confirmingVideoDelete.value = false
+      await refresh()
+      const remaining = new Set(videos.value.map(video => video.id))
+      selectedVideoIds.value = selectedVideoIds.value.filter(id => remaining.has(id))
+      videoDeleteError.value = t('album.videoSelectionChanged')
+    } else {
+      videoDeleteError.value = t('album.videoDeleteFailed')
+    }
+  } finally {
+    deletingVideos.value = false
+  }
+}
+
 // Poll while a cover is being generated in the background (e.g. triggered after upload).
 onMounted(() => {
   const timer = setInterval(() => {
@@ -199,7 +240,40 @@ onMounted(() => {
 
     <!-- Videos -->
     <section class="px-4 pt-6 md:px-12">
-      <div v-if="videos.length" class="grid gap-x-3 gap-y-6 sm:grid-cols-2 md:grid-cols-3 xl:grid-cols-4">
+      <div v-if="videos.length || selectingVideos" class="mb-4 flex flex-wrap items-center justify-between gap-3">
+        <div>
+          <h2 class="text-xl font-bold">{{ $t('album.videosTitle') }}</h2>
+          <p v-if="selectingVideos" class="mt-1 text-sm text-muted" aria-live="polite">{{ $t('album.videosSelected', { count: selectedCount }) }}</p>
+        </div>
+        <div class="flex flex-wrap gap-2">
+          <button v-if="!selectingVideos" type="button" class="min-h-11 rounded-sm border border-ink/15 px-4 text-sm font-semibold hover:bg-ink/5" @click="selectingVideos = true">
+            {{ $t('album.selectVideos') }}
+          </button>
+          <template v-else>
+            <button type="button" class="min-h-11 rounded-sm px-4 text-sm font-semibold text-muted hover:bg-ink/5" @click="finishSelectingVideos">{{ $t('common.cancel') }}</button>
+            <button type="button" class="min-h-11 rounded-sm border border-red-700/40 px-4 text-sm font-bold text-red-800 hover:bg-red-700/10 disabled:opacity-50" :disabled="!selectedCount" @click="videoDeleteError = null; confirmingVideoDelete = true">
+              {{ selectedCount ? $t('album.deleteSelectedVideos', { count: selectedCount }) : $t('album.deleteVideoSelection') }}
+            </button>
+          </template>
+        </div>
+      </div>
+      <p v-if="videoDeleteError && !confirmingVideoDelete" class="mb-3 text-sm text-red-800" role="alert">{{ videoDeleteError }}</p>
+      <ul v-if="selectingVideos && videos.length" class="grid gap-3 md:grid-cols-2 xl:grid-cols-3">
+        <li v-for="v in videos" :key="v.id" class="min-w-0">
+          <label class="flex min-h-20 cursor-pointer items-center gap-3 rounded-md border border-ink/15 bg-surface-2 p-3 transition hover:border-brand has-checked:border-brand has-checked:bg-brand/5">
+            <input v-model="selectedVideoIds" type="checkbox" :value="v.id" class="size-5 shrink-0 accent-brand">
+            <span class="flex aspect-video w-20 shrink-0 items-center justify-center overflow-hidden rounded-sm bg-surface-3">
+              <img v-if="v.thumbnailUrl" :src="v.thumbnailUrl" alt="" loading="lazy" class="size-full object-cover">
+              <svg v-else class="size-6 text-muted" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M8 5v14l11-7z" /></svg>
+            </span>
+            <span class="min-w-0">
+              <span class="block truncate font-semibold">{{ v.title }}</span>
+              <span v-if="v.durationSec" class="block text-xs text-muted">{{ formatDuration(v.durationSec) }}</span>
+            </span>
+          </label>
+        </li>
+      </ul>
+      <div v-else-if="videos.length" class="grid gap-x-3 gap-y-6 sm:grid-cols-2 md:grid-cols-3 xl:grid-cols-4">
         <VideoCard v-for="v in videos" :key="v.id" :video="v" class="!w-full" />
       </div>
       <div v-else-if="!photos.length" class="rounded-md border border-dashed border-ink/15 p-12 text-center text-muted">
@@ -295,6 +369,17 @@ onMounted(() => {
       <template #footer>
         <button type="button" class="px-4 py-2 text-sm font-semibold text-muted hover:text-ink" @click="confirmingDelete = false">{{ $t('common.cancel') }}</button>
         <button type="button" class="rounded-sm bg-brand text-white px-4 py-2 text-sm font-bold hover:bg-brand-dark" @click="remove">{{ $t('album.deleteConfirm') }}</button>
+      </template>
+    </UiModal>
+
+    <UiModal :open="confirmingVideoDelete" :title="$t('album.deleteSelectedVideos', { count: selectedCount })" size="sm" @close="closeVideoDelete">
+      <p class="text-sm text-ink">{{ $t('album.deleteSelectedVideosText', { count: selectedCount, name: album.name }) }}</p>
+      <p v-if="videoDeleteError" class="mt-3 text-sm text-red-800" role="alert">{{ videoDeleteError }}</p>
+      <template #footer>
+        <button type="button" class="px-4 py-2 text-sm font-semibold text-muted hover:text-ink disabled:opacity-50" :disabled="deletingVideos" @click="closeVideoDelete">{{ $t('common.cancel') }}</button>
+        <button type="button" class="rounded-sm bg-red-800 px-4 py-2 text-sm font-bold text-white hover:bg-red-900 disabled:opacity-50" :disabled="deletingVideos" @click="removeSelectedVideos">
+          {{ deletingVideos ? $t('album.deletingVideos') : $t('album.deleteSelectedVideos', { count: selectedCount }) }}
+        </button>
       </template>
     </UiModal>
   </div>

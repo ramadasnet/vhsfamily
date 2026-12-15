@@ -3,6 +3,7 @@
 ## 26.512.1335
 
 - NEW! Delete your account from Account settings. Family owners can also delete the shared family library without deleting anyone else's account.
+- NEW! Select and delete one or more videos from an album without deleting the album or its photos.
 
 ## 26.505.2005
 

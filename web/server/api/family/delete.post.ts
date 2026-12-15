@@ -1,3 +1,4 @@
+// Nitro's Cloudflare adapter does not forward DELETE request bodies.
 export default defineEventHandler(async (event) => {
     const {family} = await requireOwner(event)
     const body = await readBody<{confirmation?: string}>(event)

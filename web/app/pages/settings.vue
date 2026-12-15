@@ -31,7 +31,7 @@ async function remove() {
     pending.value = true
     deletionError.value = ""
     try {
-        await $fetch(action.value === "family" ? "/api/family" : "/api/me", {method: "DELETE", body: {confirmation: confirmation.value}})
+        await $fetch(action.value === "family" ? "/api/family/delete" : "/api/me/delete", {method: "POST", body: {confirmation: confirmation.value}})
     } catch (error) {
         deletionError.value = t((error as {statusCode?: number}).statusCode === 409 ? "settings.membershipChanged" : "settings.deleteFailed")
         pending.value = false
