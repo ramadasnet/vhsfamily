@@ -1,12 +1,66 @@
-import {and, eq, exists, ne, notExists, sql} from "drizzle-orm"
+import {and, eq, exists, inArray, isNotNull, isNull, ne, notExists, notInArray, sql} from "drizzle-orm"
 import {alias} from "drizzle-orm/sqlite-core"
 import type {AnySQLiteColumn} from "drizzle-orm/sqlite-core"
 import type {Family, User} from "../db/schema"
 
+const membershipChanged = () => createError({statusCode: 409, statusMessage: "Family membership changed. Try again."})
+
+/** SQL condition: the family exists and no deletion has claimed it. Put it in the statement that joins a family. */
+export function familyActive(familyId: string) {
+    const families = alias(tables.families, "active_family")
+    return exists(db.select({id: families.id}).from(families).where(and(eq(families.id, familyId), isNull(families.deletingAt))))
+}
+
+/**
+ * Write gate for media: call it after storing an object (or opening a multipart upload) under the family's prefix.
+ * A deletion claims the family before it snapshots uploads and lists the prefix, so a write that still
+ * finds the family active is seen by that deletion; otherwise `cleanup` removes the write here.
+ */
+export async function ensureFamilyWritable(familyId: string, cleanup?: () => Promise<unknown>) {
+    const [active] = await db.select({id: tables.families.id}).from(tables.families)
+        .where(and(eq(tables.families.id, familyId), isNull(tables.families.deletingAt))).limit(1)
+    if (active) return
+    await cleanup?.().catch(() => {})
+    throw createError({statusCode: 409, statusMessage: "This family is being deleted"})
+}
+
 /** Remove family media (including unreferenced blobs) before cascading database records. */
 export async function deleteFamily(family: Family, options: {keepAccounts: true} | {lastUser: User} | undefined = undefined) {
-    if (family.billingSubscriptionId) await cancelCreemSubscription(family.billingSubscriptionId)
+    const familyWhere = eq(tables.families.id, family.id)
+    let eligible: ReturnType<typeof and>
+    if (options && "lastUser" in options) {
+        const {lastUser} = options
+        const others = db.select({id: tables.users.id}).from(tables.users).where(and(eq(tables.users.familyId, family.id), ne(tables.users.id, lastUser.id)))
+        const stillMember = db.select({id: tables.users.id}).from(tables.users).where(and(eq(tables.users.familyId, family.id), eq(tables.users.id, lastUser.id)))
+        eligible = and(exists(stillMember), notExists(others))
+    }
 
+    // Claim the family together with the eligibility check: from now on nobody can join it (see familyActive),
+    // and every media write is either seen by the cleanup below or removed by its writer (see ensureFamilyWritable).
+    const claimedAt = Date.now()
+    const [claim] = await db.update(tables.families)
+        .set({deletingAt: sql`coalesce(${tables.families.deletingAt}, ${claimedAt})`})
+        .where(and(familyWhere, eligible))
+        .returning({deletingAt: tables.families.deletingAt})
+    if (!claim) throw membershipChanged()
+
+    if (family.billingSubscriptionId) {
+        try {
+            await cancelCreemSubscription(family.billingSubscriptionId)
+        } catch (error) {
+            // Nothing was removed yet: release the claim made by this call, so the family stays usable.
+            if (claim.deletingAt?.getTime() === claimedAt) {
+                await db.update(tables.families).set({deletingAt: null})
+                    .where(and(familyWhere, eq(tables.families.deletingAt, new Date(claimedAt)))).catch(() => {})
+            }
+            throw error
+        }
+    }
+
+    // Cancel background imports: an item already running fails its write check and removes its own objects.
+    await db.delete(tables.importJobs).where(eq(tables.importJobs.familyId, family.id))
+
+    // Snapshot uploads after the claim: an upload opened later finds the family claimed and aborts itself.
     const familyVideos = await db.select({objectKey: tables.videos.objectKey, uploadId: tables.videos.uploadId}).from(tables.videos).where(eq(tables.videos.familyId, family.id))
     for (const video of familyVideos) {
         if (!video.uploadId) continue
@@ -26,43 +80,44 @@ export async function deleteFamily(family: Family, options: {keepAccounts: true}
         cursor = page.cursor
     } while (cursor)
 
-    const familyWhere = eq(tables.families.id, family.id)
+    const claimed = and(familyWhere, isNotNull(tables.families.deletingAt))
     if (!options) {
-        await db.delete(tables.families).where(familyWhere)
+        await db.delete(tables.families).where(claimed)
         return
     }
 
     if ("keepAccounts" in options) {
-        const familyMembers = db.select().from(tables.users).where(eq(tables.users.familyId, family.id))
-        const members = await familyMembers
-        const moves = members.flatMap((member) => {
-            const id = newId()
-            return [
-                db.insert(tables.families).values({id, name: defaultFamilyName(member.name)}),
-                db.update(tables.users).set({familyId: id, role: "owner"}).where(and(eq(tables.users.id, member.id), eq(tables.users.familyId, family.id)))
-            ]
-        })
-        // Execute the moves and delete together, so a database failure cannot split the family.
-        const removeFamily = db.delete(tables.families).where(and(familyWhere, notExists(familyMembers))).returning({id: tables.families.id})
-        const [first, ...rest] = moves
-        if (!first) {
-            if ((await removeFamily).length) return
+        // Nobody can join a claimed family, so this snapshot is complete; the batch still verifies it.
+        const members = await db.select().from(tables.users).where(eq(tables.users.familyId, family.id))
+        const memberOf = (familyId: AnySQLiteColumn | string) => db.select({id: tables.users.id}).from(tables.users).where(eq(tables.users.familyId, familyId))
+        const removeFamily = db.delete(tables.families).where(and(claimed, notExists(memberOf(family.id)))).returning({id: tables.families.id})
+        let deleted: {id: string}[]
+        if (!members.length) {
+            deleted = await removeFamily
         } else {
-            const results = await db.batch([first, ...rest, removeFamily])
-            const deleted = results.at(-1)
-            if (Array.isArray(deleted) && deleted.length) return
+            // Every move depends on this, so the batch moves all snapshotted members or none of them.
+            const unchanged = and(
+                exists(db.select({id: tables.families.id}).from(tables.families).where(claimed)),
+                notExists(db.select({id: tables.users.id}).from(tables.users).where(and(eq(tables.users.familyId, family.id), notInArray(tables.users.id, members.map((member) => member.id)))))
+            )
+            const homes = members.map((member) => ({member, id: newId()}))
+            const [first, ...moves] = homes.flatMap(({member, id}) => [
+                db.insert(tables.families).values({id, name: defaultFamilyName(member.name)}),
+                db.update(tables.users).set({familyId: id, role: "owner"}).where(and(eq(tables.users.id, member.id), eq(tables.users.familyId, family.id), unchanged))
+            ])
+            // New families nobody moved into (refused or departed members) are dropped in the same transaction.
+            const dropEmptyHomes = db.delete(tables.families).where(and(inArray(tables.families.id, homes.map((home) => home.id)), notExists(memberOf(tables.families.id))))
+            const results = await db.batch([first!, ...moves, removeFamily, dropEmptyHomes])
+            deleted = results.at(-2) as {id: string}[]
         }
-        throw createError({statusCode: 409, statusMessage: "Family membership changed. Try again."})
+        if (!deleted.length) throw membershipChanged()
     } else {
         const {lastUser} = options
-        const others = db.select().from(tables.users).where(and(eq(tables.users.familyId, family.id), ne(tables.users.id, lastUser.id)))
-        const stillMember = db.select().from(tables.users).where(and(eq(tables.users.familyId, family.id), eq(tables.users.id, lastUser.id)))
-        const eligible = and(exists(stillMember), notExists(others))
         const [, , deleted] = await db.batch([
             ...keepSharedContent(lastUser, and(eligible, ne(tables.videos.familyId, family.id)), and(eligible, ne(tables.albums.familyId, family.id))),
-            db.delete(tables.families).where(and(familyWhere, eligible)).returning({id: tables.families.id})
+            db.delete(tables.families).where(and(claimed, eligible)).returning({id: tables.families.id})
         ])
-        if (!deleted.length) throw createError({statusCode: 409, statusMessage: "Family membership changed. Try again."})
+        if (!deleted.length) throw membershipChanged()
     }
 }
 
@@ -82,7 +137,8 @@ function keepSharedContent(user: User, videoWhere: ReturnType<typeof and>, album
 
 /** Delete a member without cascading media they added to a shared family. */
 export async function deleteOwnAccount(user: User, family: Family) {
-    const [other] = await db.select({id: tables.users.id}).from(tables.users).where(and(eq(tables.users.familyId, family.id), ne(tables.users.id, user.id))).limit(1)
+    const others = db.select({id: tables.users.id}).from(tables.users).where(and(eq(tables.users.familyId, family.id), ne(tables.users.id, user.id)))
+    const [other] = await others.limit(1)
     if (!other) {
         await deleteFamily(family, {lastUser: user})
         return
@@ -91,10 +147,11 @@ export async function deleteOwnAccount(user: User, family: Family) {
         throw createError({statusCode: 409, statusMessage: "Delete the family before deleting the owner's account"})
     }
     const userWhere = and(eq(tables.users.id, user.id), eq(tables.users.familyId, family.id), eq(tables.users.role, "member"))
-    const eligible = exists(db.select().from(tables.users).where(userWhere))
+    // If everyone else left meanwhile, refuse: a retry then takes the last-user path that deletes the family.
+    const eligible = and(exists(db.select({id: tables.users.id}).from(tables.users).where(userWhere)), exists(others))
     const [, , deleted] = await db.batch([
         ...keepSharedContent(user, eligible, eligible),
-        db.delete(tables.users).where(userWhere).returning({id: tables.users.id})
+        db.delete(tables.users).where(and(userWhere, eligible)).returning({id: tables.users.id})
     ])
-    if (!deleted.length) throw createError({statusCode: 409, statusMessage: "Family membership changed. Try again."})
+    if (!deleted.length) throw membershipChanged()
 }

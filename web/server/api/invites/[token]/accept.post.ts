@@ -1,4 +1,4 @@
-import { count, eq } from 'drizzle-orm'
+import { and, count, eq } from 'drizzle-orm'
 
 /**
  * Accept an invite as an already signed-in user: the user moves to the
@@ -16,7 +16,13 @@ export default defineEventHandler(async (event) => {
     return { joined: false, familyId: invite.familyId }
   }
 
-  await db.update(tables.users).set({ familyId: invite.familyId, role: 'member' }).where(eq(tables.users.id, user.id))
+  // Neither family may be claimed by a deletion: it decided who to keep (or that nobody is left) and must not see members join or leave.
+  const [moved] = await db
+    .update(tables.users)
+    .set({ familyId: invite.familyId, role: 'member' })
+    .where(and(eq(tables.users.id, user.id), eq(tables.users.familyId, currentFamily.id), familyActive(invite.familyId), familyActive(currentFamily.id)))
+    .returning({ id: tables.users.id })
+  if (!moved) throw createError({ statusCode: 409, statusMessage: 'This family is being deleted' })
   await db.update(tables.familyInvites).set({ acceptedAt: now(), acceptedById: user.id }).where(eq(tables.familyInvites.id, invite.id))
 
   const [[members], [videos]] = await Promise.all([

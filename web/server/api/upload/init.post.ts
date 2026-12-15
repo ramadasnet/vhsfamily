@@ -1,3 +1,4 @@
+import { eq } from 'drizzle-orm'
 import { z } from 'zod'
 import type { UploadInitResponse } from '~~/shared/types'
 
@@ -29,6 +30,7 @@ const schema = z
  */
 export default defineEventHandler(async (event): Promise<UploadInitResponse & { albumId: string }> => {
   const { user, family } = await requireUser(event)
+  if (family.deletingAt) throw createError({ statusCode: 409, statusMessage: 'This family is being deleted' })
   const body = await readValidatedBody(event, schema.parse)
   // Stored and later served as the object's Content-Type: keep only the checked essence.
   const mimeType = normalizeMime(body.mimeType)
@@ -57,6 +59,7 @@ export default defineEventHandler(async (event): Promise<UploadInitResponse & { 
   }
 
   let albumId = body.albumId
+  const createdAlbum = !albumId
   if (!albumId) {
     if (!canCreateAlbum(family.plan, usage.albums)) {
       throw createError({
@@ -104,6 +107,12 @@ export default defineEventHandler(async (event): Promise<UploadInitResponse & { 
     recordedAt: body.recordedAt ? new Date(body.recordedAt) : null,
     uploadId: mpu.uploadId,
     uploadedById: user.id,
+  })
+  // Checked once the upload is registered: a family deletion that started earlier won't abort it, so do it here.
+  await ensureFamilyWritable(family.id, async () => {
+    await mpu.abort()
+    await db.delete(tables.videos).where(eq(tables.videos.id, videoId))
+    if (createdAlbum) await db.delete(tables.albums).where(eq(tables.albums.id, albumId!))
   })
 
   setResponseStatus(event, 201)

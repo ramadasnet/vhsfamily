@@ -20,6 +20,7 @@ export default defineEventHandler(async (event) => {
 
   const key = video.mediaType === 'photo' ? mediaKeys.photoThumbnail(family.id, video.id) : mediaKeys.videoPoster(family.id, video.id)
   await blob.put(key, file, { contentType: file.type || 'image/jpeg' })
+  await ensureFamilyWritable(family.id, () => blob.del(key))
   await db.update(tables.videos).set({ thumbnailKey: key, updatedAt: now() }).where(eq(tables.videos.id, video.id))
 
   return { thumbnailUrl: mediaUrl(key, Date.now()) }

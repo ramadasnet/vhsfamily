@@ -284,6 +284,7 @@ async function importItem(job: ImportJob, row: ImportItem, deadline?: number): P
   const [family] = await db.select().from(tables.families).where(eq(tables.families.id, job.familyId)).limit(1)
   const [album] = await db.select({ id: tables.albums.id }).from(tables.albums).where(eq(tables.albums.id, job.albumId)).limit(1)
   if (!family || !album) throw createError({ statusCode: 404, statusMessage: 'The album was deleted' })
+  if (family.deletingAt) throw createError({ statusCode: 409, statusMessage: 'This family is being deleted' })
   const limits = getPlanLimits(family.plan)
 
   let item = reviveItem(row.item)
@@ -383,6 +384,8 @@ async function importItem(job: ImportJob, row: ImportItem, deadline?: number): P
     // The job may have been deleted (e.g. its user left the family) while this item ran.
     const [current] = await db.select({ id: tables.importJobs.id }).from(tables.importJobs).where(eq(tables.importJobs.id, job.id)).limit(1)
     if (!current) throw createError({ statusCode: 410, statusMessage: 'The import was cancelled' })
+    // A family deletion that started before the objects were stored won't see them: the catch below removes them.
+    await ensureFamilyWritable(family.id)
 
     await db
       .update(videos)

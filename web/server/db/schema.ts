@@ -26,6 +26,8 @@ export const families = sqliteTable('families', {
   /** Reserved for the payment provider (customer / subscription reference). */
   billingCustomerId: text(),
   billingSubscriptionId: text(),
+  /** Set once a deletion has claimed the family: joining it and new media writes are refused. */
+  deletingAt: integer({ mode: 'timestamp_ms' }),
   createdAt: timestamp(),
   updatedAt: timestamp(),
 })

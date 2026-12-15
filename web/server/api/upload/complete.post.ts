@@ -51,6 +51,9 @@ export default defineEventHandler(async (event) => {
     throw createError({ statusCode: 502, statusMessage: 'Could not determine finalized upload size, please retry' })
   }
 
+  // The object now exists: a family deletion that started earlier won't see it, so remove it here.
+  await ensureFamilyWritable(family.id, () => blob.del(video.objectKey))
+
   const mimeType = metadata.contentType || video.mimeType
   const location = await readStoredMediaMetadata(video.objectKey, metadata.size, mimeType)
   await db

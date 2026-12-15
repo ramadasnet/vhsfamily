@@ -1,0 +1,1 @@
+ALTER TABLE `families` ADD `deleting_at` integer;

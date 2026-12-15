@@ -6,9 +6,9 @@ import {drizzle} from "drizzle-orm/sqlite-proxy"
 import {createError, defineEventHandler, readValidatedBody, type H3Event} from "h3"
 import {migrateLocalDb} from "../../server/db/local"
 import * as tables from "../../server/db/schema"
-import {defaultFamilyName, requireOwner, requireUser} from "../../server/utils/auth"
+import {defaultFamilyName, findValidInvite, requireOwner, requireUser, resolveProviderUser, upsertOAuthAccount} from "../../server/utils/auth"
 import {cancelCreemSubscription, getCreemSubscription} from "../../server/utils/creem"
-import {deleteFamily, deleteOwnAccount} from "../../server/utils/deletion"
+import {deleteFamily, deleteOwnAccount, ensureFamilyWritable, familyActive} from "../../server/utils/deletion"
 import {touchAlbum} from "../../server/utils/queries"
 
 const sqlite = new Database(":memory:")
@@ -37,9 +37,12 @@ const performed: string[] = []
 const cancelSignals: (AbortSignal | undefined)[] = []
 let billingUnavailable = false
 let billingTimedOut = false
+/** Runs while billing is cancelled, to race a deletion. */
+let duringCancel: (() => Promise<unknown>) | null = null
 const globals = globalThis as Record<string, unknown>
 const stubs = {
     db, tables, requireUser, requireOwner, deleteFamily, deleteOwnAccount, defaultFamilyName, createError,
+    familyActive, findValidInvite, upsertOAuthAccount,
     cancelCreemSubscription, getCreemSubscription, defineEventHandler,
     newId: () => crypto.randomUUID(),
     publicRuntimeConfig: () => ({creem: {apiKey: "creem_test_fixture"}}),
@@ -48,6 +51,7 @@ const stubs = {
         if (billingTimedOut) throw new DOMException("The operation timed out.", "TimeoutError")
         if (billingUnavailable) throw createError({statusCode: 503})
         if (url.endsWith("/cancel")) {
+            await duringCancel?.()
             expect(options.method).toBe("POST")
             expect(options.body).toEqual({mode: "immediate"})
             performed.push("cancel")
@@ -129,7 +133,11 @@ beforeEach(async () => {
     cancelSignals.length = 0
     billingUnavailable = false
     billingTimedOut = false
+    duringCancel = null
 })
+
+const familyRow = async (id: string) => (await db.select().from(tables.families).where(eq(tables.families.id, id)))[0]
+const inviteProfile = {provider: "google", providerAccountId: "provider-new", name: "Jamie", email: null, avatarUrl: null}
 
 function request(userId?: string, confirmation?: string) {
     return {context: {userId, confirmation}} as H3Event
@@ -250,6 +258,9 @@ test("does not remove the family or its blobs when billing cancellation is unava
     expect(await db.select().from(tables.families)).toHaveLength(2)
     expect(media.size).toBe(4)
     expect(performed).toEqual([])
+    // Nothing was removed, so the family is usable again.
+    expect((await familyRow("shared"))?.deletingAt).toBeNull()
+    await ensureFamilyWritable("shared")
 })
 
 test("deleting a sole account keeps media they contributed to a former family", async () => {
@@ -260,4 +271,77 @@ test("deleting a sole account keeps media they contributed to a former family", 
     expect(await db.select().from(tables.videos)).toMatchObject([{familyId: "shared", uploadedById: "owner"}])
     expect(await db.select().from(tables.families).where(eq(tables.families.id, "new-home"))).toEqual([])
     expect(media.has(objectKey)).toBe(true)
+})
+
+test("a claimed family refuses media writes and removes what the writer stored", async () => {
+    await ensureFamilyWritable("shared")
+    await db.update(tables.families).set({deletingAt: new Date()}).where(eq(tables.families.id, "shared"))
+    let cleaned = false
+    await expect(ensureFamilyWritable("shared", async () => { cleaned = true })).rejects.toMatchObject({statusCode: 409})
+    expect(cleaned).toBe(true)
+    await expect(ensureFamilyWritable("missing")).rejects.toMatchObject({statusCode: 409})
+})
+
+test("nobody can join a family once its deletion has claimed it", async () => {
+    await db.update(tables.familyInvites).set({expiresAt: new Date(Date.now() + 60_000)})
+    // The member leaves, so the owner's account deletion deletes the family; a new invitee signs in meanwhile.
+    await db.update(tables.users).set({familyId: "private", role: "member"}).where(eq(tables.users.id, "member"))
+    duringCancel = () => resolveProviderUser(inviteProfile, "token")
+    await removeAccount(request("owner", "DELETE"))
+    expect(performed).toEqual(["cancel", "abort", "delete blob", "delete blob", "delete blob"])
+    expect(await familyRow("shared")).toBeUndefined()
+    const [joined] = await db.select().from(tables.users).where(eq(tables.users.name, "Jamie"))
+    expect(joined).toMatchObject({role: "owner"})
+    expect(joined?.familyId).not.toBe("shared")
+    expect(await familyRow(joined!.familyId)).toBeDefined()
+
+    // An active family still accepts invitees.
+    await db.insert(tables.familyInvites).values({id: "invite-2", familyId: "private", token: "token-2", invitedById: "outsider", expiresAt: new Date(Date.now() + 60_000)})
+    const invited = await resolveProviderUser({...inviteProfile, providerAccountId: "provider-2"}, "token-2")
+    expect(invited).toMatchObject({familyId: "private", role: "member"})
+})
+
+test("deleting the last account fails before cancelling billing or removing media when someone else is a member", async () => {
+    const [owner] = await db.select().from(tables.users).where(eq(tables.users.id, "owner"))
+    await expect(deleteFamily((await familyRow("shared"))!, {lastUser: owner!})).rejects.toMatchObject({statusCode: 409})
+    expect(performed).toEqual([])
+    expect(media.size).toBe(4)
+    expect((await familyRow("shared"))?.deletingAt).toBeNull()
+})
+
+test("deleting a family with kept accounts moves nobody when its membership changed meanwhile", async () => {
+    // Joining is gated, so add the unexpected member directly, after the members were snapshotted.
+    const batch = db.batch.bind(db)
+    db.batch = (async (queries: Parameters<typeof batch>[0]) => {
+        db.batch = batch
+        await db.insert(tables.users).values({id: "late", name: "Late", role: "member", familyId: "shared"})
+        return batch(queries)
+    }) as typeof db.batch
+    await expect(removeFamily(request("owner", "Family Archive"))).rejects.toMatchObject({statusCode: 409})
+    const users = await db.select().from(tables.users).orderBy(tables.users.id)
+    expect(users.map(({id, familyId, role}) => ({id, familyId, role}))).toEqual([
+        {id: "late", familyId: "shared", role: "member"},
+        {id: "member", familyId: "shared", role: "member"},
+        {id: "outsider", familyId: "private", role: "owner"},
+        {id: "owner", familyId: "shared", role: "owner"}
+    ])
+    expect((await db.select().from(tables.families)).map((family) => family.id).sort()).toEqual(["private", "shared"])
+})
+
+test("a member's account deletion is refused when the other members left in the meantime", async () => {
+    const batch = db.batch.bind(db)
+    db.batch = (async (queries: Parameters<typeof batch>[0]) => {
+        db.batch = batch
+        await db.update(tables.users).set({familyId: "private", role: "member"}).where(eq(tables.users.id, "owner"))
+        return batch(queries)
+    }) as typeof db.batch
+    await expect(removeAccount(request("member", "DELETE"))).rejects.toMatchObject({statusCode: 409})
+    expect(await db.select().from(tables.users).where(eq(tables.users.id, "member"))).toHaveLength(1)
+    expect(await db.select().from(tables.albums)).toMatchObject([{createdById: "member"}])
+    expect(await db.select().from(tables.videos)).toMatchObject([{uploadedById: "member"}])
+
+    // The retry deletes the now empty family with the account.
+    await removeAccount(request("member", "DELETE"))
+    expect(await familyRow("shared")).toBeUndefined()
+    expect(media.has(objectKey)).toBe(false)
 })
