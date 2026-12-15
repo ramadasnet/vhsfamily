@@ -416,7 +416,11 @@ test("deleting a family with kept accounts moves nobody when its membership chan
         await db.insert(tables.users).values({id: "late", name: "Late", role: "member", familyId: "shared"})
         return batch(queries)
     }) as typeof db.batch
-    await expect(removeFamily(request("owner", "Family Archive"))).rejects.toMatchObject({statusCode: 409})
+    try {
+        await expect(removeFamily(request("owner", "Family Archive"))).rejects.toMatchObject({statusCode: 409})
+    } finally {
+        db.batch = batch
+    }
     const users = await db.select().from(tables.users).orderBy(tables.users.id)
     expect(users.map(({id, familyId, role}) => ({id, familyId, role}))).toEqual([
         {id: "late", familyId: "shared", role: "member"},
@@ -434,7 +438,11 @@ test("a member's account deletion is refused when the other members left in the 
         await db.update(tables.users).set({familyId: "private", role: "member"}).where(eq(tables.users.id, "owner"))
         return batch(queries)
     }) as typeof db.batch
-    await expect(removeAccount(request("member", "DELETE"))).rejects.toMatchObject({statusCode: 409})
+    try {
+        await expect(removeAccount(request("member", "DELETE"))).rejects.toMatchObject({statusCode: 409})
+    } finally {
+        db.batch = batch
+    }
     expect(await db.select().from(tables.users).where(eq(tables.users.id, "member"))).toHaveLength(1)
     expect(await db.select().from(tables.albums)).toMatchObject([{createdById: "member"}])
     expect(await db.select().from(tables.videos)).toMatchObject([{uploadedById: "member"}])
