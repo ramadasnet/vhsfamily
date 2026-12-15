@@ -1,4 +1,4 @@
-import {and, eq, exists, gt, isNull, ne, notExists, or, sql} from "drizzle-orm"
+import {and, eq, exists, gt, inArray, isNull, ne, not, notExists, or, sql, type SQL} from "drizzle-orm"
 import {alias} from "drizzle-orm/sqlite-core"
 import type {AnySQLiteColumn} from "drizzle-orm/sqlite-core"
 import type {Family, User} from "../db/schema"
@@ -90,7 +90,14 @@ export async function deleteFamily(family: Family, options: {keepAccounts: true}
 
     const claimed = and(familyWhere, ready)
     if (!options) {
-        await db.delete(tables.families).where(claimed)
+        // Members are deleted with the family: first hand what they added to other families to those families.
+        const members = db.select({id: tables.users.id}).from(tables.users).where(eq(tables.users.familyId, family.id))
+        const stillClaimed = exists(db.select({id: tables.families.id}).from(tables.families).where(claimed))
+        await db.batch([
+            ...keepSharedContent((author) => inArray(author, members),
+                and(stillClaimed, ne(tables.videos.familyId, family.id)), and(stillClaimed, ne(tables.albums.familyId, family.id))),
+            db.delete(tables.families).where(claimed)
+        ])
         return
     }
 
@@ -125,24 +132,29 @@ export async function deleteFamily(family: Family, options: {keepAccounts: true}
     } else {
         const {lastUser} = options
         const [, , deleted] = await db.batch([
-            ...keepSharedContent(lastUser, and(eligible, ne(tables.videos.familyId, family.id)), and(eligible, ne(tables.albums.familyId, family.id))),
+            ...keepSharedContent(authoredBy(lastUser), and(eligible, ne(tables.videos.familyId, family.id)), and(eligible, ne(tables.albums.familyId, family.id))),
             db.delete(tables.families).where(and(claimed, eligible)).returning({id: tables.families.id})
         ])
         if (!deleted.length) throw membershipChanged()
     }
 }
 
-/** Use a replacement from each content item's family, including families the user left. */
-function keepSharedContent(user: User, videoWhere: ReturnType<typeof and>, albumWhere: ReturnType<typeof and>) {
+/** SQL condition on a user id column, matching the users whose content is handed over. */
+type Leaving = (userId: AnySQLiteColumn) => SQL
+
+const authoredBy = (user: User): Leaving => (userId) => eq(userId, user.id)
+
+/** Give content by leaving users to a replacement from each content item's family, including families they left. */
+function keepSharedContent(leaving: Leaving, videoWhere: ReturnType<typeof and>, albumWhere: ReturnType<typeof and>) {
     const members = alias(tables.users, "replacement_member")
     const replacement = (familyId: AnySQLiteColumn) => db.select({id: members.id}).from(members)
-        .where(and(eq(members.familyId, familyId), ne(members.id, user.id)))
+        .where(and(eq(members.familyId, familyId), not(leaving(members.id))))
         .orderBy(sql`${members.role} = 'owner' DESC`, members.createdAt, members.id).limit(1)
     const videoOwner = replacement(tables.videos.familyId)
     const albumOwner = replacement(tables.albums.familyId)
     return [
-        db.update(tables.videos).set({uploadedById: sql`(${videoOwner})`}).where(and(videoWhere, eq(tables.videos.uploadedById, user.id), exists(videoOwner))),
-        db.update(tables.albums).set({createdById: sql`(${albumOwner})`}).where(and(albumWhere, eq(tables.albums.createdById, user.id), exists(albumOwner)))
+        db.update(tables.videos).set({uploadedById: sql`(${videoOwner})`}).where(and(videoWhere, leaving(tables.videos.uploadedById), exists(videoOwner))),
+        db.update(tables.albums).set({createdById: sql`(${albumOwner})`}).where(and(albumWhere, leaving(tables.albums.createdById), exists(albumOwner)))
     ] as const
 }
 
@@ -161,7 +173,7 @@ export async function deleteOwnAccount(user: User, family: Family) {
     // If everyone else left meanwhile, refuse: a retry then takes the last-user path that deletes the family.
     const eligible = and(exists(db.select({id: tables.users.id}).from(tables.users).where(userWhere)), exists(others))
     const [, , deleted] = await db.batch([
-        ...keepSharedContent(user, eligible, eligible),
+        ...keepSharedContent(authoredBy(user), eligible, eligible),
         db.delete(tables.users).where(and(userWhere, eligible)).returning({id: tables.users.id})
     ])
     if (!deleted.length) throw membershipChanged()

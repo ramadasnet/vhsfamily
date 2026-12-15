@@ -10,6 +10,7 @@ import {defaultFamilyName, findValidInvite, requireOwner, requireUser, resolvePr
 import {cancelCreemSubscription, getCreemSubscription} from "../../server/utils/creem"
 import {deleteFamily, deleteOwnAccount, ensureFamilyWritable, familyActive} from "../../server/utils/deletion"
 import {touchAlbum} from "../../server/utils/queries"
+import {adminFamilyById, adminRemainingMembers, adminUserById, reassignAdminContent} from "../../server/utils/admin-data"
 
 const sqlite = new Database(":memory:")
 sqlite.exec("PRAGMA foreign_keys = ON")
@@ -75,6 +76,10 @@ const stubs = {
     ),
     getRouterParam: (event: H3Event) => event.context.albumId,
     touchAlbum, now: () => new Date(),
+    adminFamilyById, adminRemainingMembers, adminUserById, reassignAdminContent,
+    adminRouteId: (event: H3Event) => event.context.routeId,
+    // The admin is the owner of the "private" family.
+    requireAdmin: async () => ({user: {id: "outsider"}, family: {id: "private"}}),
     deleteBlobs: async (keys: (string | null)[]) => {
         for (const key of keys) if (key) media.delete(key)
         performed.push("delete blob")
@@ -103,12 +108,16 @@ const originals = Object.getOwnPropertyDescriptors(globalThis)
 let removeAccount: typeof import("../../server/api/me/delete.post").default
 let removeFamily: typeof import("../../server/api/family/delete.post").default
 let removeVideos: typeof import("../../server/api/albums/[id]/videos/delete.post").default
+let adminDeleteUser: typeof import("../../server/api/internal/admin/users/[id].delete").default
+let adminDeleteFamily: typeof import("../../server/api/internal/admin/families/[id].delete").default
 
 beforeAll(async () => {
     Object.assign(globals, stubs)
     removeAccount = (await import("../../server/api/me/delete.post")).default
     removeFamily = (await import("../../server/api/family/delete.post")).default
     removeVideos = (await import("../../server/api/albums/[id]/videos/delete.post")).default
+    adminDeleteUser = (await import("../../server/api/internal/admin/users/[id].delete")).default
+    adminDeleteFamily = (await import("../../server/api/internal/admin/families/[id].delete")).default
 })
 afterAll(() => {
     for (const key of Object.keys(stubs)) {
@@ -375,4 +384,58 @@ test("a member's account deletion is refused when the other members left in the 
     await removeAccount(request("member", "DELETE"))
     expect(await familyRow("shared")).toBeUndefined()
     expect(media.has(objectKey)).toBe(false)
+})
+
+/** The member left "shared" for a family of their own, leaving their album and video behind. */
+async function moveMemberToOwnFamily() {
+    await db.insert(tables.families).values({id: "new-home", name: "New home"})
+    await db.update(tables.users).set({familyId: "new-home", role: "owner"}).where(eq(tables.users.id, "member"))
+}
+
+const adminRequest = (routeId: string) => ({context: {routeId}} as unknown as H3Event)
+
+test("admin deletion of a sole member keeps media they contributed to a former family", async () => {
+    await moveMemberToOwnFamily()
+    await adminDeleteUser(adminRequest("member"))
+    expect(await db.select().from(tables.users).where(eq(tables.users.id, "member"))).toEqual([])
+    expect(await familyRow("new-home")).toBeUndefined()
+    expect(await db.select().from(tables.albums)).toMatchObject([{familyId: "shared", createdById: "owner"}])
+    expect(await db.select().from(tables.videos)).toMatchObject([{familyId: "shared", uploadedById: "owner"}])
+    expect(media.size).toBe(4)
+})
+
+test("admin deletion of a sole member refuses to delete a family someone joined meanwhile", async () => {
+    await moveMemberToOwnFamily()
+    beforeQuery = (sql) => {
+        if (!sql.trimStart().startsWith('update "families"')) return
+        beforeQuery = undefined
+        sqlite.run("INSERT INTO users (id, name, role, family_id) VALUES ('late', 'Late', 'member', 'new-home')")
+    }
+    try {
+        await expect(adminDeleteUser(adminRequest("member"))).rejects.toMatchObject({statusCode: 409})
+    } finally {
+        beforeQuery = undefined
+    }
+    expect((await familyRow("new-home"))?.deletingAt).toBeNull()
+    const users = await db.select().from(tables.users).where(eq(tables.users.familyId, "new-home")).orderBy(tables.users.id)
+    expect(users.map((user) => user.id)).toEqual(["late", "member"])
+})
+
+test("admin family deletion keeps media its members contributed to other families", async () => {
+    await moveMemberToOwnFamily()
+    await db.insert(tables.users).values({id: "partner", name: "Sam", role: "member", familyId: "new-home"})
+    await db.insert(tables.albums).values([
+        {id: "home-album", familyId: "new-home", name: "Home", createdById: "partner"},
+        {id: "private-album", familyId: "private", name: "Private", createdById: "partner"},
+    ])
+    await adminDeleteFamily(adminRequest("new-home"))
+    expect(await familyRow("new-home")).toBeUndefined()
+    expect(await db.select().from(tables.users).where(eq(tables.users.familyId, "new-home"))).toEqual([])
+    const albums = await db.select().from(tables.albums).orderBy(tables.albums.id)
+    expect(albums.map(({id, familyId, createdById}) => ({id, familyId, createdById}))).toEqual([
+        {id: "album", familyId: "shared", createdById: "owner"},
+        {id: "private-album", familyId: "private", createdById: "outsider"},
+    ])
+    expect(await db.select().from(tables.videos)).toMatchObject([{familyId: "shared", uploadedById: "owner"}])
+    expect(media.size).toBe(4)
 })
