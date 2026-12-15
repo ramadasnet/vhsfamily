@@ -23,7 +23,7 @@ UM POUCO DE MAGIA DO CINEMA
 VOLTOU DE VIAGEM?
 • Os lembretes de viagem percebem quando você volta para casa e separam as fotos e os vídeos da viagem
 • Fique com os seus favoritos, envie os vídeos ou transforme a viagem em um filme
-• A localização e as fotos são processadas no aparelho; só saem dele os vídeos que você escolher enviar
+• As viagens são detectadas no aparelho e as suas fotos ficam nele. Os nomes dos lugares vêm do serviço de geocodificação do Android, que pode consultar a localização online; o VHS Family só envia os vídeos que você escolher, com o lugar e a data no título
 
 SÓ PARA A FAMÍLIA
 • Entre com Google, Apple ou Microsoft

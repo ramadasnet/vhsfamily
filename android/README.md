@@ -39,7 +39,7 @@ The package name is the one the Android client is bound to; the OAuth consent sc
 ### Play Console
 
 - Declare background location (holiday reminders) with the in-app explanation and a short video, READ_MEDIA_IMAGES / READ_MEDIA_VIDEO under the Photo and Video Permissions policy (holiday detection scans photo locations without user interaction), and the `dataSync` foreground service type (uploads).
-- Data safety: location, photos and videos are processed on device; only videos the user uploads leave the device.
+- Data safety: trip detection, photos and movie making stay on device; VHS Family only uploads the videos the user picks (titled with place and date). Place names use the platform `Geocoder`, which may send coordinates to the device's geocoding provider (Google on most phones), so fill in the Data safety form's location answers and the listing wording with that in mind.
 
 ## How it works
 

@@ -23,7 +23,7 @@ A LITTLE MOVIE MAGIC
 HOME FROM A TRIP?
 • Holiday reminders notice when you are back home and pick the photos and videos from the trip
 • Keep your favourites, upload the videos, or turn the trip into a movie
-• Location and photos are processed on your device; only the videos you choose to upload leave it
+• Trips are detected on your device and your photos stay on it. Place names come from Android's geocoding service, which may look up locations online; VHS Family only uploads the videos you choose, titled with their place and date
 
 JUST YOUR FAMILY
 • Sign in with Google, Apple or Microsoft
