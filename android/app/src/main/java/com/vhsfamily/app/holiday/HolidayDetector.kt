@@ -578,7 +578,7 @@ class HolidayDetector(private val app: VhsApplication) {
         private const val GEOFENCE = "home"
         private const val REFRESH_WORK = "holiday-refresh"
         private const val SCAN_WORK = "holiday-scan"
-        private val LOCATION = listOf(Manifest.permission.ACCESS_COARSE_LOCATION, Manifest.permission.ACCESS_FINE_LOCATION)
+        internal val LOCATION = listOf(Manifest.permission.ACCESS_COARSE_LOCATION, Manifest.permission.ACCESS_FINE_LOCATION)
         private val MEDIA_VISUAL = buildList {
             add(Manifest.permission.READ_MEDIA_IMAGES)
             add(Manifest.permission.READ_MEDIA_VIDEO)

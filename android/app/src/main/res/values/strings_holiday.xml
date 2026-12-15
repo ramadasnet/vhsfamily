@@ -27,4 +27,9 @@
     <string name="holiday_create_movie">Create a movie</string>
     <string name="holiday_footer">Only selected videos are uploaded. Photos can become a movie, entirely on your phone.</string>
     <string name="holiday_not_now">Not now</string>
+    <string name="location_disclosure_title">Location access</string>
+    <string name="location_disclosure_body">VHS Family collects your location to set your home city and to notice when you travel more than 50 km away and come back. When you return from a trip of 2 days or more, it picks that trip\'s photos and videos so you can relive them.</string>
+    <string name="location_disclosure_background">To notice your return while you are not using VHS Family, location is collected in the background, even when the app is closed or not in use. On the next screen, choose \"Allow all the time\".</string>
+    <string name="location_disclosure_privacy">Trips are detected on this phone: the location used to detect them is never sent to VHS Family, and their place names come from Android\'s geocoding service. Photos and videos you choose to upload keep the location saved in them, which VHS Family may use to show where they were taken, as described in the Privacy Policy. Turn off holiday reminders in Settings at any time.</string>
+    <string name="location_disclosure_continue">Continue</string>
 </resources>
