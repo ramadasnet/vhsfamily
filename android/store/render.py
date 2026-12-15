@@ -32,7 +32,7 @@ def chrome():
     sys.exit("Chrome not found; set CHROME to the browser binary.")
 
 
-def shoot(page: Path, query: dict, size: tuple, out: Path):
+def shoot(page: Path, query: dict, size: tuple, out: Path, alpha: bool = False):
     out.parent.mkdir(parents=True, exist_ok=True)
     with tempfile.TemporaryDirectory() as profile:
         subprocess.run(
@@ -43,13 +43,14 @@ def shoot(page: Path, query: dict, size: tuple, out: Path):
             ],
             check=True, capture_output=True,
         )
-    # Play rejects alpha in the feature graphic; flatten every asset to opaque RGB.
-    subprocess.run(["convert", str(out), "-background", "#09090b", "-alpha", "remove", "-alpha", "off", str(out)], check=True)
+    # Play wants a 32-bit PNG icon but rejects alpha in the feature graphic and screenshots.
+    flatten = ["-background", "#09090b", "-alpha", "remove"]
+    subprocess.run(["convert", str(out), *flatten, *(["-alpha", "on"] if alpha else ["-alpha", "off"]), f"{'PNG32' if alpha else 'PNG24'}:{out}"], check=True)
 
 
 def main():
     captions = json.loads((STORE / "captions.json").read_text())
-    shoot(STORE / "icon.svg", {}, (512, 512), OUTPUT / "icon.png")
+    shoot(STORE / "icon.svg", {}, (512, 512), OUTPUT / "icon.png", alpha=True)
     for locale, text in captions.items():
         target = OUTPUT / locale
         shoot(STORE / "feature.html", {"eyebrow": text["featureEyebrow"], "tagline": text["tagline"], "subtitle": text["featureSubtitle"]}, (1024, 500), target / "feature-graphic.png")
