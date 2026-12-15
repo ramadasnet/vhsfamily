@@ -1,5 +1,6 @@
 package com.vhsfamily.app.holiday
 
+import android.Manifest
 import android.content.ActivityNotFoundException
 import android.net.Uri
 import android.util.Size
@@ -7,6 +8,8 @@ import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -99,21 +102,52 @@ import com.vhsfamily.app.ui.Tape
 import java.text.DateFormat
 import java.util.Date
 
-/** Shows the system permission dialogs the detector asks for; rendered once at the app root. */
+/** Shows the system permission dialogs the detector asks for, after the location disclosure Play requires; rendered once at the app root. */
 @Composable
 fun HolidayPermissionHost() {
     val holidays = VhsApplication.instance.holidays
     val request by holidays.permissionRequest.collectAsStateWithLifecycle()
     var launched by rememberSaveable { mutableLongStateOf(0L) }
     val launcher = rememberLauncherForActivityResult(ActivityResultContracts.RequestMultiplePermissions()) { holidays.permissionsAnswered(launched) }
-    LaunchedEffect(request?.id) {
-        val current = request ?: return@LaunchedEffect
-        if (current.id == launched) return@LaunchedEffect
+    val launch = { current: HolidayPermissionRequest ->
         launched = current.id
         try {
             launcher.launch(current.permissions.toTypedArray())
         } catch (_: ActivityNotFoundException) {
             holidays.permissionsAnswered(current.id)
+        }
+    }
+    val current = request?.takeIf { it.id != launched } ?: return
+    val background = Manifest.permission.ACCESS_BACKGROUND_LOCATION in current.permissions
+    if (!background && current.permissions.none { it in HolidayDetector.LOCATION }) {
+        LaunchedEffect(current.id) { launch(current) }
+        return
+    }
+    LocationDisclosure(background, onContinue = { launch(current) }, onNotNow = {
+        launched = current.id
+        holidays.permissionsAnswered(current.id)
+    })
+}
+
+/** Prominent disclosure before each location request: what is collected, why, and that it runs in the background. */
+@Composable
+private fun LocationDisclosure(background: Boolean, onContinue: () -> Unit, onNotNow: () -> Unit) {
+    Dialog(onDismissRequest = onNotNow, properties = DialogProperties(usePlatformDefaultWidth = false, decorFitsSystemWindows = false)) {
+        CinemaBackground {
+            CompositionLocalProvider(LocalContentColor provides Color.White) {
+                Box(Modifier.fillMaxSize().systemBarsPadding(), contentAlignment = Alignment.Center) {
+                    Column(Modifier.verticalScroll(rememberScrollState()).padding(28.dp), verticalArrangement = Arrangement.spacedBy(18.dp)) {
+                        Eyebrow(stringResource(R.string.holiday_reminders).uppercase(), Icons.Outlined.MyLocation)
+                        Text(stringResource(R.string.location_disclosure_title), style = SerifTitle)
+                        Text(stringResource(R.string.location_disclosure_body))
+                        if (background) Text(stringResource(R.string.location_disclosure_background))
+                        Text(stringResource(R.string.location_disclosure_privacy), color = Tape, style = MaterialTheme.typography.bodySmall)
+                        Spacer(Modifier.height(4.dp))
+                        Button(onClick = onContinue, modifier = Modifier.fillMaxWidth()) { Text(stringResource(R.string.location_disclosure_continue)) }
+                        TextButton(onClick = onNotNow, modifier = Modifier.fillMaxWidth()) { Text(stringResource(R.string.holiday_not_now)) }
+                    }
+                }
+            }
         }
     }
 }
