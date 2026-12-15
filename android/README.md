@@ -14,7 +14,7 @@ python3 store/render.py          # Play listing assets → store/build/ (run aft
 
 ## Play Store listing
 
-`app/src/test/java/com/vhsfamily/app/store/` renders each screen with the sample photos in `app/src/test/resources/store/` for phone, 7" and 10" tablets in English and pt-BR. `store/render.py` frames those captures with the captions in `store/captions.json` (headless Chrome + ImageMagick) and writes per-locale folders with the 512×512 icon, the 1024×500 feature graphic and 9:16 screenshots for each device type. Edit `captions.json` to change copy, `frame.html` / `feature.html` for layout. Listing text (title, short and full description) lives in `store/listing/<locale>/` in the fastlane `supply` layout.
+`app/src/test/java/com/vhsfamily/app/store/` renders each screen with the sample photos in `app/src/test/resources/store/` for phone, 7" and 10" tablets in English and pt-BR. `store/render.py` frames those captures with the captions in `store/captions.json` (headless Chrome + ImageMagick) and writes a shared 512×512 icon to `store/build/icon.png`, plus per-locale folders with the 1024×500 feature graphic and 9:16 screenshots for each device type. Edit `captions.json` to change copy, `frame.html` / `feature.html` for layout. Listing text (title, short and full description) lives in `store/listing/<locale>/` in the fastlane `supply` layout.
 
 ## Configuration
 
