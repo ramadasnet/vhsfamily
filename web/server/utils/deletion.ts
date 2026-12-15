@@ -42,20 +42,20 @@ export async function deleteFamily(family: Family, options: {keepAccounts: true}
     // Negative timestamps reserve billing preflight; positive timestamps allow interrupted cleanup to resume.
     const ready = gt(tables.families.deletingAt, new Date(0))
     const [claim] = await db.update(tables.families)
-        .set({deletingAt: sql`case when ${ready} then ${tables.families.deletingAt} else ${family.billingSubscriptionId ? -startedAt : startedAt} end`})
+        .set({deletingAt: sql`case when ${ready} then ${tables.families.deletingAt} when ${tables.families.billingSubscriptionId} is not null then ${-startedAt} else ${startedAt} end`})
         .where(and(familyWhere, eligible, or(
             isNull(tables.families.deletingAt),
             ready,
             // A crashed preflight can be retried after the 10-second Creem deadline has passed.
             sql`${tables.families.deletingAt} between ${30_000 - startedAt} and -1`,
         )))
-        .returning({deletingAt: tables.families.deletingAt})
+        .returning({deletingAt: tables.families.deletingAt, subscriptionId: tables.families.billingSubscriptionId})
     if (!claim) throw membershipChanged()
 
-    if (family.billingSubscriptionId && claim.deletingAt?.getTime() === billingClaim.getTime()) {
+    if (claim.subscriptionId && claim.deletingAt?.getTime() === billingClaim.getTime()) {
         const ownsBillingClaim = and(familyWhere, eq(tables.families.deletingAt, billingClaim))
         try {
-            await cancelCreemSubscription(family.billingSubscriptionId)
+            await cancelCreemSubscription(claim.subscriptionId)
         } catch (error) {
             await db.update(tables.families).set({deletingAt: null}).where(ownsBillingClaim).catch(() => {})
             throw error

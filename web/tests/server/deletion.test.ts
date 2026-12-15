@@ -11,6 +11,7 @@ import {cancelCreemSubscription, getCreemSubscription} from "../../server/utils/
 import {deleteFamily, deleteOwnAccount, ensureFamilyWritable, familyActive} from "../../server/utils/deletion"
 import {touchAlbum} from "../../server/utils/queries"
 import {adminFamilyById, adminRemainingMembers, adminUserById, reassignAdminContent} from "../../server/utils/admin-data"
+import {updateFamilyBilling} from "../../server/utils/billing"
 
 const sqlite = new Database(":memory:")
 sqlite.exec("PRAGMA foreign_keys = ON")
@@ -42,6 +43,7 @@ const performed: string[] = []
 const cancelSignals: (AbortSignal | undefined)[] = []
 let billingUnavailable = false
 let billingTimedOut = false
+let webhookSubscription: {id: string; status: string; product: string; metadata?: {familyId: string}} | undefined
 /** Runs while billing is cancelled, to race a deletion. */
 let duringCancel: (() => Promise<unknown>) | null = null
 const globals = globalThis as Record<string, unknown>
@@ -50,7 +52,10 @@ const stubs = {
     familyActive, findValidInvite, upsertOAuthAccount,
     cancelCreemSubscription, getCreemSubscription, defineEventHandler,
     newId: () => crypto.randomUUID(),
-    publicRuntimeConfig: () => ({creem: {apiKey: "creem_test_fixture"}}),
+    publicRuntimeConfig: () => ({creem: {apiKey: "creem_test_fixture", premiumProductId: "premium"}}),
+    updateFamilyBilling,
+    verifyCreemSignature: async () => true,
+    readRawBody: async (event: H3Event) => JSON.stringify(event.context.body),
     $fetch: async (url: string, options: {method: string; body?: {mode?: string}; signal?: AbortSignal}) => {
         cancelSignals.push(options.signal)
         if (billingTimedOut) throw new DOMException("The operation timed out.", "TimeoutError")
@@ -62,7 +67,7 @@ const stubs = {
             performed.push("cancel")
             return {status: "canceled"}
         }
-        return {status: "active"}
+        return webhookSubscription ?? {status: "active"}
     },
     getRequestHeader: () => undefined,
     requireUserSession: async (event: H3Event) => {
@@ -110,6 +115,7 @@ let removeFamily: typeof import("../../server/api/family/delete.post").default
 let removeVideos: typeof import("../../server/api/albums/[id]/videos/delete.post").default
 let adminDeleteUser: typeof import("../../server/api/internal/admin/users/[id].delete").default
 let adminDeleteFamily: typeof import("../../server/api/internal/admin/families/[id].delete").default
+let creemWebhook: typeof import("../../server/api/webhooks/creem.post").default
 
 beforeAll(async () => {
     Object.assign(globals, stubs)
@@ -118,6 +124,7 @@ beforeAll(async () => {
     removeVideos = (await import("../../server/api/albums/[id]/videos/delete.post")).default
     adminDeleteUser = (await import("../../server/api/internal/admin/users/[id].delete")).default
     adminDeleteFamily = (await import("../../server/api/internal/admin/families/[id].delete")).default
+    creemWebhook = (await import("../../server/api/webhooks/creem.post")).default
 })
 afterAll(() => {
     for (const key of Object.keys(stubs)) {
@@ -147,6 +154,37 @@ beforeEach(async () => {
     billingUnavailable = false
     billingTimedOut = false
     duringCancel = null
+})
+
+test("late Premium checkout and subscription events cancel billing for missing or deleting families", async () => {
+    const webhook = (eventType: string, object: unknown) => creemWebhook({context: {body: {eventType, object}}} as H3Event)
+    webhookSubscription = {id: "late", status: "active", product: "premium"}
+    try {
+        await webhook("checkout.completed", {metadata: {familyId: "missing"}, subscription: {id: "late"}})
+        expect(performed).toEqual(["cancel"])
+
+        webhookSubscription.metadata = {familyId: "shared"}
+        await db.update(tables.families).set({deletingAt: new Date(-Date.now())}).where(eq(tables.families.id, "shared"))
+        await expect(webhook("subscription.active", {id: "late"})).rejects.toMatchObject({statusCode: 503})
+        expect(performed).toEqual(["cancel"])
+        expect((await familyRow("shared"))?.billingSubscriptionId).toBe("sub_fixture")
+
+        await db.update(tables.families).set({deletingAt: new Date()}).where(eq(tables.families.id, "shared"))
+        await webhook("subscription.active", {id: "late"})
+        expect(performed).toEqual(["cancel", "cancel"])
+
+        delete webhookSubscription.metadata
+        await webhook("subscription.active", {id: "late"})
+        expect(performed).toEqual(["cancel", "cancel"])
+    } finally {
+        webhookSubscription = undefined
+    }
+})
+
+test("family deletion cancels a subscription attached after the family was read", async () => {
+    const stale = {...(await familyRow("shared"))!, billingSubscriptionId: null}
+    await deleteFamily(stale, {keepAccounts: true})
+    expect(performed[0]).toBe("cancel")
 })
 
 const familyRow = async (id: string) => (await db.select().from(tables.families).where(eq(tables.families.id, id)))[0]

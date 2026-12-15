@@ -1,4 +1,4 @@
-import {and, count, eq, gte, inArray} from "drizzle-orm"
+import {and, count, eq, gte, inArray, isNull} from "drizzle-orm"
 import type {Family} from "../db/schema"
 import type {Plan} from "~~/shared/types"
 
@@ -12,12 +12,15 @@ import type {Plan} from "~~/shared/types"
  * through Creem's AI meter and Free creations are debited from the prepaid
  * credit wallet; both soft-block with 402 when the wallet can't cover them.
  */
-export async function updateFamilyBilling(familyId: string, fields: {plan?: Plan; customerId?: string | null; subscriptionId?: string | null}) {
+export async function updateFamilyBilling(familyId: string, fields: {plan?: Plan; customerId?: string | null; subscriptionId?: string | null}, {onlyActive = false} = {}) {
     const set: Partial<typeof tables.families.$inferInsert> = {updatedAt: now()}
     if (fields.plan !== undefined) set.plan = fields.plan
     if (fields.customerId !== undefined) set.billingCustomerId = fields.customerId
     if (fields.subscriptionId !== undefined) set.billingSubscriptionId = fields.subscriptionId
-    await db.update(tables.families).set(set).where(eq(tables.families.id, familyId))
+    const [updated] = await db.update(tables.families).set(set)
+        .where(and(eq(tables.families.id, familyId), onlyActive ? isNull(tables.families.deletingAt) : undefined))
+        .returning({id: tables.families.id})
+    return !!updated
 }
 
 /** AI creations used: all time on Free, current UTC month on Premium. */
