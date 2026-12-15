@@ -12,6 +12,7 @@ import {deleteFamily, deleteOwnAccount, ensureFamilyWritable, familyActive} from
 import {touchAlbum} from "../../server/utils/queries"
 import {adminFamilyById, adminRemainingMembers, adminUserById, reassignAdminContent} from "../../server/utils/admin-data"
 import {updateFamilyBilling} from "../../server/utils/billing"
+import {generateAlbumCover} from "../../server/utils/ai/album-cover"
 
 const sqlite = new Database(":memory:")
 sqlite.exec("PRAGMA foreign_keys = ON")
@@ -91,8 +92,15 @@ const stubs = {
     },
     clearUserSession: async (event: H3Event) => { event.context.userId = undefined },
     sendNoContent: () => undefined,
-    mediaKeys: {familyPrefix: (id: string) => `families/${id}/`},
+    mediaKeys: {familyPrefix: (id: string) => `families/${id}/`, albumCover: () => coverKey},
+    ensureFamilyWritable,
+    aiImageEnabled: () => true,
+    reserveAiCreation: async () => ({kind: "included"}),
+    generateImage: async () => ({bytes: new Uint8Array([1]), mimeType: "image/png", model: "fixture"}),
+    settleAiCreation: async () => {},
+    releaseAiCreation: async () => {},
     blob: {
+        async put(key: string) { media.add(key) },
         async resumeMultipartUpload(key: string, id: string) {
             expect(key).toBe(objectKey)
             expect(id).toBe("mpu")
@@ -103,8 +111,8 @@ const stubs = {
             const pathname = keys.find((key) => !cursor || key > cursor)
             return {blobs: pathname ? [{pathname}] : [], cursor: keys.length > 1 ? pathname : undefined}
         },
-        async del(keys: string[]) {
-            for (const key of keys) media.delete(key)
+        async del(keys: string | string[]) {
+            for (const key of [keys].flat()) media.delete(key)
             performed.push("delete blob")
         }
     }
@@ -312,6 +320,19 @@ test("does not remove the family or its blobs when billing cancellation is unava
     // Nothing was removed, so the family is usable again.
     expect((await familyRow("shared"))?.deletingAt).toBeNull()
     await ensureFamilyWritable("shared")
+})
+
+test("a regenerated cover survives when family deletion fails during billing preflight", async () => {
+    await db.update(tables.videos).set({status: "ready"}).where(eq(tables.videos.id, "video"))
+    duringCancel = async () => {
+        await generateAlbumCover("album", (await familyRow("shared"))!, "owner")
+        throw new Error("Creem cancellation failed")
+    }
+    await expect(removeFamily(request("owner", "Family Archive"))).rejects.toMatchObject({statusCode: 502})
+    expect((await familyRow("shared"))?.deletingAt).toBeNull()
+    expect(await db.select().from(tables.albums)).toMatchObject([{coverKey, coverStatus: "ready"}])
+    expect(media.has(coverKey)).toBe(true)
+    expect(await db.select().from(tables.aiJobs)).toMatchObject([{status: "done"}])
 })
 
 test("deleting a sole account keeps media they contributed to a former family", async () => {

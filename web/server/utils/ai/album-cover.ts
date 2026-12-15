@@ -82,7 +82,7 @@ export async function generateAlbumCover(albumId: string, family: Family, reques
 
         const key = mediaKeys.albumCover(familyId, albumId)
         await blob.put(key, image.bytes, {contentType: image.mimeType})
-        await ensureFamilyWritable(familyId, () => blob.del(key))
+        await ensureFamilyWritable(familyId, () => blob.del(key), {allowBillingPreflight: true})
 
         await db
             .update(tables.albums)

@@ -1,4 +1,4 @@
-import {and, eq, exists, gt, inArray, isNull, ne, not, notExists, or, sql, type SQL} from "drizzle-orm"
+import {and, eq, exists, gt, inArray, isNull, lt, ne, not, notExists, or, sql, type SQL} from "drizzle-orm"
 import {alias} from "drizzle-orm/sqlite-core"
 import type {AnySQLiteColumn} from "drizzle-orm/sqlite-core"
 import type {Family, User} from "../db/schema"
@@ -16,9 +16,12 @@ export function familyActive(familyId: string) {
  * A deletion claims the family before it snapshots uploads and lists the prefix, so a write that still
  * finds the family active is seen by that deletion; otherwise `cleanup` removes the write here.
  */
-export async function ensureFamilyWritable(familyId: string, cleanup?: () => Promise<unknown>) {
+export async function ensureFamilyWritable(familyId: string, cleanup?: () => Promise<unknown>, {allowBillingPreflight = false} = {}) {
+    const unclaimed = isNull(tables.families.deletingAt)
+    // Preflight can roll back and has not started listing objects yet.
+    const writable = allowBillingPreflight ? or(unclaimed, lt(tables.families.deletingAt, new Date(0))) : unclaimed
     const [active] = await db.select({id: tables.families.id}).from(tables.families)
-        .where(and(eq(tables.families.id, familyId), isNull(tables.families.deletingAt))).limit(1)
+        .where(and(eq(tables.families.id, familyId), writable)).limit(1)
     if (active) return
     await cleanup?.().catch(() => {})
     throw createError({statusCode: 409, statusMessage: "This family is being deleted"})
