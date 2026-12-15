@@ -10,6 +10,7 @@ const accountBlocked = computed(() => isOwner.value && hasOtherMembers.value)
 const accountDescription = computed(() => !hasOtherMembers.value ? t("settings.lastAccountText") : t("settings.memberAccountText"))
 
 const action = ref<"account" | "family" | null>(null)
+const deleteFamilyWithAccount = ref(false)
 const confirmation = ref("")
 const pending = ref(false)
 const deletionError = ref("")
@@ -17,6 +18,7 @@ const phrase = computed(() => action.value === "family" ? data.value?.family.nam
 const dialogTitle = computed(() => t(action.value === "family" ? "settings.deleteFamily" : "settings.deleteAccount"))
 
 function openDeletion(target: "account" | "family") {
+    if (target === "account") deleteFamilyWithAccount.value = !hasOtherMembers.value
     confirmation.value = ""
     deletionError.value = ""
     action.value = target
@@ -31,7 +33,11 @@ async function remove() {
     pending.value = true
     deletionError.value = ""
     try {
-        await $fetch(action.value === "family" ? "/api/family/delete" : "/api/me/delete", {method: "POST", body: {confirmation: confirmation.value}})
+        if (action.value === "family") {
+            await $fetch("/api/family/delete", {method: "POST", body: {confirmation: confirmation.value}})
+        } else {
+            await $fetch("/api/me/delete", {method: "POST", body: {confirmation: confirmation.value, deleteFamily: deleteFamilyWithAccount.value}})
+        }
     } catch (error) {
         deletionError.value = t((error as {statusCode?: number}).statusCode === 409 ? "settings.membershipChanged" : "settings.deleteFailed")
         pending.value = false
@@ -75,7 +81,7 @@ async function remove() {
 
         <UiModal :open="!!action" :title="dialogTitle" size="sm" @close="closeDeletion">
             <form class="space-y-4" @submit.prevent="remove">
-                <p class="text-sm text-muted">{{ action === "family" ? $t("settings.familyText") : accountDescription }}</p>
+                <p class="text-sm text-muted">{{ $t(action === "family" ? "settings.familyText" : deleteFamilyWithAccount ? "settings.lastAccountText" : "settings.memberAccountText") }}</p>
                 <div>
                     <label for="deletion-confirmation" class="block break-words text-sm font-semibold">{{ $t("settings.typeToConfirm", {phrase}) }}</label>
                     <input id="deletion-confirmation" v-model="confirmation" type="text" required autocomplete="off" autocapitalize="off" spellcheck="false" :disabled="pending" class="mt-2 w-full rounded-sm border border-ink/15 bg-surface px-3 py-2 outline-none focus:border-brand" />

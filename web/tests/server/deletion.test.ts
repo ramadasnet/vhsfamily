@@ -74,7 +74,7 @@ const stubs = {
         if (!event.context.userId) throw createError({statusCode: 401})
         return {user: {id: event.context.userId}}
     },
-    readBody: async (event: H3Event) => ({confirmation: event.context.confirmation}),
+    readBody: async (event: H3Event) => ({confirmation: event.context.confirmation, deleteFamily: event.context.deleteFamily}),
     readValidatedBody: (event: H3Event, validate: Parameters<typeof readValidatedBody>[1]) => readValidatedBody(
         {...event, method: "POST", node: {req: {headers: {"content-type": "application/json"}, body: event.context.body}}} as H3Event,
         validate,
@@ -190,8 +190,8 @@ test("family deletion cancels a subscription attached after the family was read"
 const familyRow = async (id: string) => (await db.select().from(tables.families).where(eq(tables.families.id, id)))[0]
 const inviteProfile = {provider: "google", providerAccountId: "provider-new", name: "Jamie", email: null, avatarUrl: null}
 
-function request(userId?: string, confirmation?: string) {
-    return {context: {userId, confirmation}} as H3Event
+function request(userId?: string, confirmation?: string, deleteFamily: boolean | null = false) {
+    return {context: {userId, confirmation, deleteFamily}} as H3Event
 }
 
 function videoDeletion(albumId: string, body: unknown, userId?: string) {
@@ -286,7 +286,7 @@ test("deletes only the owner's family and its media, keeping everyone's accounts
     expect(await db.select().from(tables.families).where(eq(tables.families.id, "shared"))).toEqual([])
     expect((await requireUser(request("outsider"))).family.id).toBe("private")
 
-    const lastUser = request("owner", "DELETE")
+    const lastUser = request("owner", "DELETE", true)
     await removeAccount(lastUser)
     expect(lastUser.context.userId).toBeUndefined()
     expect(await db.select().from(tables.users)).toHaveLength(2)
@@ -317,7 +317,7 @@ test("does not remove the family or its blobs when billing cancellation is unava
 test("deleting a sole account keeps media they contributed to a former family", async () => {
     await db.insert(tables.families).values({id: "new-home", name: "New home"})
     await db.update(tables.users).set({familyId: "new-home", role: "owner"}).where(eq(tables.users.id, "member"))
-    await removeAccount(request("member", "DELETE"))
+    await removeAccount(request("member", "DELETE", true))
     expect(await db.select().from(tables.albums)).toMatchObject([{familyId: "shared", createdById: "owner"}])
     expect(await db.select().from(tables.videos)).toMatchObject([{familyId: "shared", uploadedById: "owner"}])
     expect(await db.select().from(tables.families).where(eq(tables.families.id, "new-home"))).toEqual([])
@@ -338,7 +338,7 @@ test("nobody can join a family once its deletion has claimed it", async () => {
     // The member leaves, so the owner's account deletion deletes the family; a new invitee signs in meanwhile.
     await db.update(tables.users).set({familyId: "private", role: "member"}).where(eq(tables.users.id, "member"))
     duringCancel = () => resolveProviderUser(inviteProfile, "token")
-    await removeAccount(request("owner", "DELETE"))
+    await removeAccount(request("owner", "DELETE", true))
     expect(performed).toEqual(["cancel", "abort", "delete blob", "delete blob", "delete blob"])
     expect(await familyRow("shared")).toBeUndefined()
     const [joined] = await db.select().from(tables.users).where(eq(tables.users.name, "Jamie"))
@@ -418,10 +418,22 @@ test("a member's account deletion is refused when the other members left in the 
     expect(await db.select().from(tables.albums)).toMatchObject([{createdById: "member"}])
     expect(await db.select().from(tables.videos)).toMatchObject([{uploadedById: "member"}])
 
-    // The retry deletes the now empty family with the account.
-    await removeAccount(request("member", "DELETE"))
+    // Retrying the stale confirmation still must not delete the library.
+    await expect(removeAccount(request("member", "DELETE"))).rejects.toMatchObject({statusCode: 409})
+    expect(await familyRow("shared")).toBeDefined()
+    expect(media.has(objectKey)).toBe(true)
+
+    // After refreshing, the member can explicitly confirm deleting the family.
+    await removeAccount(request("member", "DELETE", true))
     expect(await familyRow("shared")).toBeUndefined()
     expect(media.has(objectKey)).toBe(false)
+})
+
+test("account deletion requires an explicit scope and rejects a stale sole-member confirmation", async () => {
+    await expect(removeAccount(request("member", "DELETE", null))).rejects.toMatchObject({statusCode: 400})
+    await expect(removeAccount(request("member", "DELETE", true))).rejects.toMatchObject({statusCode: 409})
+    expect(await db.select().from(tables.users)).toHaveLength(3)
+    expect(performed).toEqual([])
 })
 
 /** The member left "shared" for a family of their own, leaving their album and video behind. */

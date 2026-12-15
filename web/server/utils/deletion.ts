@@ -3,7 +3,7 @@ import {alias} from "drizzle-orm/sqlite-core"
 import type {AnySQLiteColumn} from "drizzle-orm/sqlite-core"
 import type {Family, User} from "../db/schema"
 
-const membershipChanged = () => createError({statusCode: 409, statusMessage: "Family membership changed. Try again."})
+const membershipChanged = () => createError({statusCode: 409, statusMessage: "Family membership changed. Reload before trying again."})
 
 /** SQL condition: the family exists and no deletion has claimed it. Put it in the statement that joins a family. */
 export function familyActive(familyId: string) {
@@ -159,9 +159,10 @@ function keepSharedContent(leaving: Leaving, videoWhere: ReturnType<typeof and>,
 }
 
 /** Delete a member without cascading media they added to a shared family. */
-export async function deleteOwnAccount(user: User, family: Family) {
+export async function deleteOwnAccount(user: User, family: Family, deleteFamilyConfirmed: boolean) {
     const others = db.select({id: tables.users.id}).from(tables.users).where(and(eq(tables.users.familyId, family.id), ne(tables.users.id, user.id)))
     const [other] = await others.limit(1)
+    if (deleteFamilyConfirmed !== !other) throw membershipChanged()
     if (!other) {
         await deleteFamily(family, {lastUser: user})
         return
@@ -170,7 +171,7 @@ export async function deleteOwnAccount(user: User, family: Family) {
         throw createError({statusCode: 409, statusMessage: "Delete the family before deleting the owner's account"})
     }
     const userWhere = and(eq(tables.users.id, user.id), eq(tables.users.familyId, family.id), eq(tables.users.role, "member"))
-    // If everyone else left meanwhile, refuse: a retry then takes the last-user path that deletes the family.
+    // Refuse if everyone else left after the scope check.
     const eligible = and(exists(db.select({id: tables.users.id}).from(tables.users).where(userWhere)), exists(others))
     const [, , deleted] = await db.batch([
         ...keepSharedContent(authoredBy(user), eligible, eligible),
