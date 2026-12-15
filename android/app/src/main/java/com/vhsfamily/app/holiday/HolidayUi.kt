@@ -184,10 +184,12 @@ fun TripSheetRoute(trip: HolidayTrip, onDismiss: () -> Unit) {
         state = state.copy(media = media, selected = media.map { it.uri }.toSet())
     }
     LaunchedEffect(trip.id) {
-        state = try {
-            state.copy(albums = app.api.request<List<AlbumDTO>>("/api/albums"))
+        // Read state only after the request: the media effect may update it meanwhile.
+        try {
+            val albums = app.api.request<List<AlbumDTO>>("/api/albums")
+            state = state.copy(albums = albums)
         } catch (failure: ApiException) {
-            state.copy(error = failure.message)
+            state = state.copy(error = failure.message)
         }
     }
     Dialog(onDismissRequest = close, properties = DialogProperties(usePlatformDefaultWidth = false, decorFitsSystemWindows = false)) {
