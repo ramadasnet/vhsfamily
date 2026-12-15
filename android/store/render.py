@@ -35,14 +35,18 @@ def chrome():
 def shoot(page: Path, query: dict, size: tuple, out: Path, alpha: bool = False):
     out.parent.mkdir(parents=True, exist_ok=True)
     with tempfile.TemporaryDirectory() as profile:
-        subprocess.run(
-            [
-                chrome(), "--headless=new", "--disable-gpu", "--hide-scrollbars", "--allow-file-access-from-files",
-                f"--user-data-dir={profile}", "--force-device-scale-factor=1", f"--window-size={size[0]},{size[1]}",
-                "--virtual-time-budget=8000", f"--screenshot={out}", f"{page.as_uri()}?{urlencode(query)}",
-            ],
-            check=True, capture_output=True,
-        )
+        try:
+            subprocess.run(
+                [
+                    chrome(), "--headless=new", "--disable-gpu", "--hide-scrollbars", "--allow-file-access-from-files",
+                    f"--user-data-dir={profile}", "--force-device-scale-factor=1", f"--window-size={size[0]},{size[1]}",
+                    "--virtual-time-budget=8000", f"--screenshot={out}", f"{page.as_uri()}?{urlencode(query)}",
+                ],
+                check=True, capture_output=True, text=True,
+            )
+        except subprocess.CalledProcessError as e:
+            detail = (e.stderr or e.stdout or "").strip()
+            sys.exit(f"Chrome failed rendering {out.name} (exit {e.returncode})" + (f":\n{detail}" if detail else "."))
     # Play wants a 32-bit PNG icon but rejects alpha in the feature graphic and screenshots.
     flatten = ["-background", "#09090b", "-alpha", "remove"]
     subprocess.run(["convert", str(out), *flatten, *(["-alpha", "on"] if alpha else ["-alpha", "off"]), f"{'PNG32' if alpha else 'PNG24'}:{out}"], check=True)
