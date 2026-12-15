@@ -106,7 +106,7 @@ export async function cancelCreemSubscription(id: string): Promise<void> {
         }
     } catch (error) {
         if ((error as {statusCode?: number}).statusCode !== 404) {
-            throw createError({statusCode: 502, statusMessage: "Could not cancel the family subscription"})
+            throw createError({statusCode: 502, statusMessage: "Could not cancel the family subscription", cause: error})
         }
     }
 }
