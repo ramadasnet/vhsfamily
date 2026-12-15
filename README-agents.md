@@ -32,7 +32,7 @@ Paths like `server/utils/…` below are relative to `web/`. `bun run lint` calls
 
 - Packages: `data/` (API client, session, settings, Keystore token), `ui/` (screens; each has a stateless composable for screenshot tests), `upload/` (WorkManager queue), `movie/` (ML Kit + Gemini Nano + Media3 Transformer), `holiday/` (location, MediaStore scan, notifications, trip sheet).
 - AGP 9 built-in Kotlin: do not apply `org.jetbrains.kotlin.android`. Versions live in `android/gradle/libs.versions.toml`.
-- Screenshots: `./gradlew recordRoborazziDebug` (Robolectric, no emulator) writes `app/build/screenshots`. Play listing captures live in `app/src/test/.../store/` (`LocalPreviewImages` maps sample photos to server paths or content URIs); `android/store/render.py` frames them into `android/store/build/`.
+- Screenshots: `./gradlew recordRoborazziDebug` (Robolectric, no emulator) writes `app/build/screenshots`, and Play listing captures to `app/build/store/<device>/<locale>`. Play listing tests live in `app/src/test/java/com/vhsfamily/app/store/` (`LocalPreviewImages` maps sample photos to server paths or content URIs); `android/store/render.py` frames `app/build/store` captures into `android/store/build/`.
 
 ## Releases
 
