@@ -49,7 +49,7 @@ export async function deleteFamily(family: Family, options: {keepAccounts: true}
         .where(and(familyWhere, eligible, or(
             isNull(tables.families.deletingAt),
             ready,
-            // A crashed preflight can be retried after the 10-second Creem deadline has passed.
+            // A crashed preflight can be retried 30 seconds after its billing claim, leaving margin over the 10-second Creem timeout.
             sql`${tables.families.deletingAt} between ${30_000 - startedAt} and -1`,
         )))
         .returning({deletingAt: tables.families.deletingAt, subscriptionId: tables.families.billingSubscriptionId})
