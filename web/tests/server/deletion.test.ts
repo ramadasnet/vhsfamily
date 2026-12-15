@@ -1,0 +1,186 @@
+import {Database, type SQLQueryBindings} from "bun:sqlite"
+import {afterAll, beforeAll, beforeEach, expect, test} from "bun:test"
+import {eq} from "drizzle-orm"
+import type {AsyncRemoteCallback} from "drizzle-orm/sqlite-proxy"
+import {drizzle} from "drizzle-orm/sqlite-proxy"
+import {createError, defineEventHandler, type H3Event} from "h3"
+import {migrateLocalDb} from "../../server/db/local"
+import * as tables from "../../server/db/schema"
+import {defaultFamilyName, requireOwner, requireUser} from "../../server/utils/auth"
+import {cancelCreemSubscription, getCreemSubscription} from "../../server/utils/creem"
+import {deleteFamily, deleteOwnAccount} from "../../server/utils/deletion"
+
+const sqlite = new Database(":memory:")
+sqlite.exec("PRAGMA foreign_keys = ON")
+migrateLocalDb(sqlite)
+const execute = (sql: string, params: unknown[], method: string) => {
+    const statement = sqlite.query(sql)
+    const bindings = params as SQLQueryBindings[]
+    if (method === "run") {
+        statement.run(...bindings)
+        return {rows: []}
+    }
+    const rows = statement.values(...bindings)
+    return {rows: method === "get" ? rows[0] as unknown[] : rows}
+}
+const query: AsyncRemoteCallback = async (...args) => execute(...args)
+const db = drizzle(query, async (queries) => sqlite.transaction(() => queries.map(({sql, params, method}) => execute(sql, params, method)))(), {schema: tables, casing: "snake_case"})
+
+const prefix = "families/shared/"
+const objectKey = prefix + "videos/video/source.mp4"
+const coverKey = prefix + "albums/album/cover.png"
+const orphanKey = prefix + "photos/unreferenced/thumbnail.jpg"
+const otherObjectKey = "families/private/videos/video/source.mp4"
+const media = new Set<string>()
+const performed: string[] = []
+let billingUnavailable = false
+const globals = globalThis as Record<string, unknown>
+const stubs = {
+    db, tables, requireUser, requireOwner, deleteFamily, deleteOwnAccount, defaultFamilyName, createError,
+    cancelCreemSubscription, getCreemSubscription, defineEventHandler,
+    newId: () => crypto.randomUUID(),
+    publicRuntimeConfig: () => ({creem: {apiKey: "creem_test_fixture"}}),
+    $fetch: async (url: string, options: {method: string; body?: {mode?: string}}) => {
+        if (billingUnavailable) throw createError({statusCode: 503})
+        if (url.endsWith("/cancel")) {
+            expect(options.method).toBe("POST")
+            expect(options.body).toEqual({mode: "immediate"})
+            performed.push("cancel")
+            return {status: "canceled"}
+        }
+        return {status: "active"}
+    },
+    getRequestHeader: () => undefined,
+    requireUserSession: async (event: H3Event) => {
+        if (!event.context.userId) throw createError({statusCode: 401})
+        return {user: {id: event.context.userId}}
+    },
+    readBody: async (event: H3Event) => ({confirmation: event.context.confirmation}),
+    clearUserSession: async (event: H3Event) => { event.context.userId = undefined },
+    sendNoContent: () => undefined,
+    mediaKeys: {familyPrefix: (id: string) => `families/${id}/`},
+    blob: {
+        async resumeMultipartUpload(key: string, id: string) {
+            expect(key).toBe(objectKey)
+            expect(id).toBe("mpu")
+            return {abort: async () => { performed.push("abort") }}
+        },
+        async list({prefix, cursor}: {prefix: string; cursor?: string}) {
+            const keys = [...media].filter((key) => key.startsWith(prefix)).sort()
+            const pathname = keys.find((key) => !cursor || key > cursor)
+            return {blobs: pathname ? [{pathname}] : [], cursor: keys.length > 1 ? pathname : undefined}
+        },
+        async del(keys: string[]) {
+            for (const key of keys) media.delete(key)
+            performed.push("delete blob")
+        }
+    }
+}
+const originals = Object.getOwnPropertyDescriptors(globalThis)
+let removeAccount: typeof import("../../server/api/me.delete").default
+let removeFamily: typeof import("../../server/api/family/index.delete").default
+
+beforeAll(async () => {
+    Object.assign(globals, stubs)
+    removeAccount = (await import("../../server/api/me.delete")).default
+    removeFamily = (await import("../../server/api/family/index.delete")).default
+})
+afterAll(() => {
+    for (const key of Object.keys(stubs)) {
+        if (originals[key]) Object.defineProperty(globals, key, originals[key])
+        else delete globals[key]
+    }
+    sqlite.close()
+})
+beforeEach(async () => {
+    await db.delete(tables.families)
+    await db.insert(tables.families).values([{id: "shared", name: "Family Archive", billingSubscriptionId: "sub_fixture"}, {id: "private", name: "Private"}])
+    await db.insert(tables.users).values([
+        {id: "owner", name: "Alex", role: "owner", familyId: "shared"},
+        {id: "member", name: "Cameron", role: "member", familyId: "shared"},
+        {id: "outsider", name: "Robin", role: "owner", familyId: "private"}
+    ])
+    await db.insert(tables.oauthAccounts).values({id: "login", userId: "member", provider: "google", providerAccountId: "provider-member"})
+    await db.insert(tables.familyInvites).values({id: "invite", familyId: "shared", token: "token", invitedById: "owner", expiresAt: new Date()})
+    await db.insert(tables.albums).values({id: "album", familyId: "shared", name: "Album", coverKey, createdById: "member"})
+    await db.insert(tables.videos).values({id: "video", familyId: "shared", albumId: "album", title: "Video", objectKey, uploadId: "mpu", uploadedById: "member"})
+    await db.insert(tables.importJobs).values({id: "job", familyId: "shared", userId: "member", albumId: "album", provider: "google_photos", sessionId: "session"})
+    await db.insert(tables.importItems).values({id: "item", jobId: "job", sourceItemId: "source", mediaType: "photo", filename: "photo.jpg", item: "{}", listedAt: new Date()})
+    media.clear()
+    for (const key of [objectKey, coverKey, orphanKey, otherObjectKey]) media.add(key)
+    performed.length = 0
+    billingUnavailable = false
+})
+
+function request(userId?: string, confirmation?: string) {
+    return {context: {userId, confirmation}} as H3Event
+}
+
+test("rejects unauthenticated, non-owner, unconfirmed and shared-owner account deletion attempts", async () => {
+    await expect(removeAccount(request())).rejects.toMatchObject({statusCode: 401})
+    await expect(removeFamily(request("member", "Family Archive"))).rejects.toMatchObject({statusCode: 403})
+    await expect(removeFamily(request("owner", "Wrong name"))).rejects.toMatchObject({statusCode: 400})
+    await expect(removeAccount(request("member", "delete"))).rejects.toMatchObject({statusCode: 400})
+    await expect(removeAccount(request("owner", "DELETE"))).rejects.toMatchObject({statusCode: 409})
+    expect(await db.select().from(tables.users)).toHaveLength(3)
+    expect(performed).toEqual([])
+})
+
+test("deletes the member's identity and imports without deleting the shared library", async () => {
+    const event = request("member", "DELETE")
+    await removeAccount(event)
+    expect(event.context.userId).toBeUndefined()
+    await expect(requireUser(request("member"))).rejects.toMatchObject({statusCode: 401})
+    expect(await db.select().from(tables.oauthAccounts)).toEqual([])
+    expect(await db.select().from(tables.importJobs)).toEqual([])
+    expect(await db.select().from(tables.importItems)).toEqual([])
+    expect(await db.select().from(tables.albums)).toMatchObject([{createdById: "owner"}])
+    expect(await db.select().from(tables.videos)).toMatchObject([{uploadedById: "owner"}])
+    expect(performed).toEqual([])
+})
+
+test("deletes only the owner's family and its media, keeping everyone's accounts", async () => {
+    const event = request("owner", "Family Archive")
+    await removeFamily(event)
+    expect(event.context.userId).toBeUndefined()
+    expect(performed).toEqual(["cancel", "abort", "delete blob", "delete blob", "delete blob"])
+    expect([...media]).toEqual([otherObjectKey])
+    expect(await db.select().from(tables.familyInvites)).toEqual([])
+    expect(await db.select().from(tables.importJobs)).toEqual([])
+    expect(await db.select().from(tables.importItems)).toEqual([])
+    expect(await db.select().from(tables.albums)).toEqual([])
+    expect(await db.select().from(tables.videos)).toEqual([])
+    const users = await db.select().from(tables.users).orderBy(tables.users.id)
+    expect(users.map(({id, role}) => ({id, role}))).toEqual([{id: "member", role: "owner"}, {id: "outsider", role: "owner"}, {id: "owner", role: "owner"}])
+    expect(new Set(users.map((user) => user.familyId)).size).toBe(3)
+    expect(users.some((user) => user.familyId === "shared")).toBe(false)
+    expect(await db.select().from(tables.oauthAccounts)).toHaveLength(1)
+    expect(await db.select().from(tables.families).where(eq(tables.families.id, "shared"))).toEqual([])
+    expect((await requireUser(request("outsider"))).family.id).toBe("private")
+
+    const lastUser = request("owner", "DELETE")
+    await removeAccount(lastUser)
+    expect(lastUser.context.userId).toBeUndefined()
+    expect(await db.select().from(tables.users)).toHaveLength(2)
+    expect(await db.select().from(tables.families)).toHaveLength(2)
+})
+
+test("does not remove the family or its blobs when billing cancellation is unavailable", async () => {
+    billingUnavailable = true
+    const event = request("owner", "Family Archive")
+    await expect(removeFamily(event)).rejects.toMatchObject({statusCode: 502})
+    expect(event.context.userId).toBe("owner")
+    expect(await db.select().from(tables.families)).toHaveLength(2)
+    expect(media.size).toBe(4)
+    expect(performed).toEqual([])
+})
+
+test("deleting a sole account keeps media they contributed to a former family", async () => {
+    await db.insert(tables.families).values({id: "new-home", name: "New home"})
+    await db.update(tables.users).set({familyId: "new-home", role: "owner"}).where(eq(tables.users.id, "member"))
+    await removeAccount(request("member", "DELETE"))
+    expect(await db.select().from(tables.albums)).toMatchObject([{familyId: "shared", createdById: "owner"}])
+    expect(await db.select().from(tables.videos)).toMatchObject([{familyId: "shared", uploadedById: "owner"}])
+    expect(await db.select().from(tables.families).where(eq(tables.families.id, "new-home"))).toEqual([])
+    expect(media.has(objectKey)).toBe(true)
+})

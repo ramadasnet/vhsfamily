@@ -290,6 +290,12 @@ Google Photos imports run on the server, so they keep going when the user leaves
 
 Without the queue binding (Bun, or the local Worker preview), items run in-process and the resume task continues them every minute (Bun) or every five minutes (Worker cron). Each queue invocation has 15 minutes of wall time; the CPU used to copy a file is small, but very large videos on slow Google downloads can exceed that and fail after three attempts. File size follows the plan limit (2 GB Free, 10 GB Premium).
 
+## Account and family deletion
+
+Open **Account settings → Danger zone** from your profile menu. Deleting your account removes your sign-in and personal data. If you are the only member of your family, it also removes your family library and cancels any subscription. If you are a member of a shared family, media you added stays with that family.
+
+The owner of a shared family must delete that family before deleting their own account. **Delete family** permanently removes the shared library, invitations, and imports and cancels any subscription. Each member keeps their account and gets a new, empty family. The owner is signed out and can sign back in to delete their own account.
+
 ## Plans
 
 Limits live in `shared/utils/plans.ts`. Free: 3 albums / 20 videos / 2 GB per file and 2 lifetime AI creations (extra creations can be bought as AI credits). Premium: unlimited albums and videos, 10 GB per file, 100 GB of included storage (overage is metered, never blocked) and 2 AI creations per UTC month (extras are metered against the credit wallet). Plan state and the AI gate live in `server/utils/billing.ts`; in development the plan can be toggled instantly from the Family page.

@@ -332,6 +332,22 @@ const en = {
         openAlbum: "Open album",
         footnote: "More sources (Apple Photos, OneDrive…) are on the roadmap. Videos are copied at the high-quality version {provider} provides, photos at full resolution."
     },
+    settings: {
+        title: "Account settings",
+        dangerZone: "Danger zone",
+        permanent: "These actions are permanent and cannot be undone.",
+        deleteAccount: "Delete my account",
+        deleteFamily: "Delete family",
+        ownerBlocked: "As the owner, delete the shared family first. Then sign back in to delete your account.",
+        memberAccountText: "Delete your account and family membership. Photos and videos you added to the shared library stay with the family.",
+        lastAccountText: "Delete your account and family library, and cancel any family subscription.",
+        familyText: "Permanently delete the shared library, invites, and imports, and cancel any family subscription. Everyone keeps their account and gets an empty family of their own.",
+        typeToConfirm: "Type “{phrase}” to confirm.",
+        deleting: "Deleting…",
+        loadFailed: "Could not load account settings. Refresh to try again.",
+        deleteFailed: "Could not complete the deletion. Please try again.",
+        membershipChanged: "Your family membership changed. Refresh this page before trying again."
+    },
     family: {
         title: "Family",
         rename: "Rename",

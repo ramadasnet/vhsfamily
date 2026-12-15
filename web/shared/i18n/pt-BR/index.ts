@@ -334,6 +334,22 @@ const ptBR: Messages = {
         openAlbum: "Abrir álbum",
         footnote: "Mais fontes (Apple Photos, OneDrive…) estão no roadmap. Os vídeos são copiados na versão de alta qualidade que o {provider} oferece, e as fotos em resolução total."
     },
+    settings: {
+        title: "Configurações da conta",
+        dangerZone: "Zona de risco",
+        permanent: "Essas ações são permanentes e não podem ser desfeitas.",
+        deleteAccount: "Excluir minha conta",
+        deleteFamily: "Excluir família",
+        ownerBlocked: "Como titular, exclua primeiro a família compartilhada. Depois, entre novamente para excluir sua conta.",
+        memberAccountText: "Exclua sua conta e saia da família. As fotos e os vídeos que você adicionou à biblioteca compartilhada ficam com a família.",
+        lastAccountText: "Exclua sua conta e a biblioteca da família, e cancele qualquer assinatura ativa da família.",
+        familyText: "Exclua permanentemente a biblioteca compartilhada, os convites e as importações e cancele qualquer assinatura da família. Cada pessoa mantém sua conta e recebe uma família vazia.",
+        typeToConfirm: "Digite “{phrase}” para confirmar.",
+        deleting: "Excluindo…",
+        loadFailed: "Não foi possível carregar as configurações da conta. Atualize a página para tentar novamente.",
+        deleteFailed: "Não foi possível concluir a exclusão. Tente novamente.",
+        membershipChanged: "A composição da sua família mudou. Atualize a página antes de tentar novamente."
+    },
     family: {
         title: "Família",
         rename: "Renomear",
