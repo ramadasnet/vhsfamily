@@ -91,6 +91,7 @@ import com.vhsfamily.app.ui.CinemaBackground
 import com.vhsfamily.app.ui.ErrorBanner
 import com.vhsfamily.app.ui.Eyebrow
 import com.vhsfamily.app.ui.GlassCard
+import com.vhsfamily.app.ui.LocalPreviewImages
 import com.vhsfamily.app.ui.LocalPreviewMode
 import com.vhsfamily.app.ui.Mono
 import com.vhsfamily.app.ui.Secondary
@@ -287,6 +288,11 @@ private fun TripTile(item: TripMedia, selected: Boolean, onToggle: () -> Unit) {
 @Composable
 private fun TripThumbnail(uri: Uri, modifier: Modifier) {
     if (LocalPreviewMode.current) {
+        val sample = LocalPreviewImages.current[uri.toString()]
+        if (sample != null) {
+            Image(sample, null, modifier, contentScale = ContentScale.Crop)
+            return
+        }
         val hue = (uri.hashCode() * 47 and 0x7fffffff) % 360f
         Box(modifier.background(Brush.linearGradient(listOf(Color.hsv(hue, 0.35f, 0.55f), Color.hsv((hue + 40) % 360, 0.45f, 0.25f)))))
         return

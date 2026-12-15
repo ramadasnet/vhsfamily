@@ -1,6 +1,7 @@
 package com.vhsfamily.app.ui
 
 import androidx.compose.foundation.Canvas
+import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.layout.Arrangement
@@ -192,7 +193,10 @@ fun Eyebrow(text: String, icon: ImageVector, modifier: Modifier = Modifier) {
 @Composable
 fun AuthenticatedImage(path: String?, modifier: Modifier = Modifier) {
     Box(modifier) {
-        if (path == null || LocalPreviewMode.current) {
+        val sample = path?.let { LocalPreviewImages.current[it] }
+        if (sample != null && LocalPreviewMode.current) {
+            Image(sample, null, Modifier.matchParentSize(), contentScale = ContentScale.Crop)
+        } else if (path == null || LocalPreviewMode.current) {
             TapeArtwork(Modifier.matchParentSize())
         } else {
             val api = VhsApplication.instance.api
