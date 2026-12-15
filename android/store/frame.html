@@ -1,0 +1,64 @@
+<!doctype html>
+<html>
+<head>
+<meta charset="utf-8">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Noto+Serif:wght@700&family=Roboto+Mono:wght@700&display=block">
+<style>
+  :root { --brand: #e50914; --tape: #e3dbc4; --cinema: #09090b; --w: 100vw; }
+  * { box-sizing: border-box; margin: 0; }
+  html, body { width: 100vw; height: 100vh; overflow: hidden; background: var(--cinema); }
+  body {
+    position: relative;
+    background:
+      radial-gradient(circle at 0 0, rgb(229 9 20 / 0.3), transparent 55vw),
+      radial-gradient(circle at 50% 78%, rgb(229 9 20 / 0.16), transparent 50vw),
+      var(--cinema);
+  }
+  body::after {
+    content: "";
+    position: absolute;
+    inset: 0;
+    background: repeating-linear-gradient(to bottom, rgb(255 255 255 / 0.03) 0 1px, transparent 1px 4px);
+    pointer-events: none;
+  }
+  header { position: absolute; left: 8vw; right: 8vw; top: 10vw; }
+  .eyebrow {
+    display: flex; align-items: center; gap: 1.6vw;
+    font: 700 2.5vw/1 "Roboto Mono", monospace; letter-spacing: 0.55vw; color: var(--tape);
+  }
+  .eyebrow::before { content: ""; width: 1.3vw; height: 1.3vw; border-radius: 50%; background: var(--brand); }
+  h1 {
+    margin-top: 3.4vw;
+    font: 700 var(--size, 7.6vw)/1.12 "Noto Serif", serif; letter-spacing: -0.02em; color: #fff;
+    text-wrap: balance;
+  }
+  .tape { margin-top: 4.4vw; width: 17vw; height: 1.1vw; background: rgb(227 219 196 / 0.85); position: relative; }
+  .tape::before { content: ""; position: absolute; inset: 0 auto 0 0; width: 1.1vw; background: var(--brand); }
+  .device {
+    position: absolute; left: 50%; top: var(--top, 54vw); width: var(--device, 74vw);
+    transform: translateX(-50%);
+    padding: 1.3vw; border-radius: var(--radius, 6.4vw);
+    background: linear-gradient(160deg, #2a2a2f, #141417 40%, #0d0d10);
+    box-shadow: 0 0 0 0.25vw rgb(255 255 255 / 0.07) inset, 0 4vw 9vw rgb(0 0 0 / 0.7), 0 0 14vw rgb(229 9 20 / 0.14);
+  }
+  .device img { display: block; width: 100%; border-radius: calc(var(--radius, 6.4vw) - 1.3vw); }
+</style>
+</head>
+<body>
+  <header>
+    <div class="eyebrow" id="eyebrow"></div>
+    <h1 id="title"></h1>
+    <div class="tape"></div>
+  </header>
+  <div class="device"><img id="screen" alt=""></div>
+  <script>
+    const params = new URLSearchParams(location.search)
+    document.getElementById("eyebrow").textContent = params.get("eyebrow")
+    document.getElementById("title").textContent = params.get("title")
+    document.getElementById("screen").src = params.get("screen")
+    for (const key of ["top", "device", "radius", "size"]) {
+      if (params.get(key)) document.documentElement.style.setProperty(`--${key}`, params.get(key))
+    }
+  </script>
+</body>
+</html>
