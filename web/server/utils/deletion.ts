@@ -28,10 +28,16 @@ export async function ensureFamilyWritable(familyId: string, cleanup?: () => Pro
 }
 
 /** Remove family media (including unreferenced blobs) before cascading database records. */
-export async function deleteFamily(family: Family, options: {keepAccounts: true} | {lastUser: User} | undefined = undefined) {
+export async function deleteFamily(family: Family, options: {keepAccounts: true} | {lastUser: User} | {empty: true} | undefined = undefined) {
     const familyWhere = eq(tables.families.id, family.id)
     let eligible: ReturnType<typeof and>
-    if (options && "lastUser" in options) {
+    if (options && "empty" in options) {
+        // Only a family nobody belongs to and that holds no media: nobody can join or upload once it is claimed.
+        eligible = and(
+            notExists(db.select({id: tables.users.id}).from(tables.users).where(eq(tables.users.familyId, family.id))),
+            notExists(db.select({id: tables.videos.id}).from(tables.videos).where(eq(tables.videos.familyId, family.id)))
+        )
+    } else if (options && "lastUser" in options) {
         const {lastUser} = options
         const others = db.select({id: tables.users.id}).from(tables.users).where(and(eq(tables.users.familyId, family.id), ne(tables.users.id, lastUser.id)))
         const stillMember = db.select({id: tables.users.id}).from(tables.users).where(and(eq(tables.users.familyId, family.id), eq(tables.users.id, lastUser.id)))
@@ -104,7 +110,10 @@ export async function deleteFamily(family: Family, options: {keepAccounts: true}
         return
     }
 
-    if ("keepAccounts" in options) {
+    if ("empty" in options) {
+        const [deleted] = await db.delete(tables.families).where(claimed).returning({id: tables.families.id})
+        if (!deleted) throw membershipChanged()
+    } else if ("keepAccounts" in options) {
         // Nobody can join a claimed family, so this snapshot is complete; the batch still verifies it.
         const members = await db.select().from(tables.users).where(eq(tables.users.familyId, family.id))
         const memberOf = (familyId: AnySQLiteColumn | string) => db.select({id: tables.users.id}).from(tables.users).where(eq(tables.users.familyId, familyId))

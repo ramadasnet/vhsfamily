@@ -13,6 +13,8 @@ import {touchAlbum} from "../../server/utils/queries"
 import {adminFamilyById, adminRemainingMembers, adminUserById, reassignAdminContent} from "../../server/utils/admin-data"
 import {updateFamilyBilling} from "../../server/utils/billing"
 import {generateAlbumCover} from "../../server/utils/ai/album-cover"
+import {requireAlbumRow, requireVideoRow} from "../../server/utils/queries"
+import {canAddVideo, canCreateAlbum, getPlanLimits} from "../../shared/utils/plans"
 
 const sqlite = new Database(":memory:")
 sqlite.exec("PRAGMA foreign_keys = ON")
@@ -80,7 +82,21 @@ const stubs = {
         {...event, method: "POST", node: {req: {headers: {"content-type": "application/json"}, body: event.context.body}}} as H3Event,
         validate,
     ),
-    getRouterParam: (event: H3Event) => event.context.albumId,
+    getRouterParam: (event: H3Event, name: string) => name === "token" ? event.context.token : event.context.albumId,
+    getValidatedQuery: async (event: H3Event, validate: (query: unknown) => unknown) => validate(event.context.query),
+    readFormData: async (event: H3Event) => event.context.form,
+    setUserSession: async () => {},
+    toSessionUser: (user: {id: string}) => ({id: user.id}),
+    requireAlbumRow, requireVideoRow, getPlanLimits, canAddVideo, canCreateAlbum,
+    familyUsage: async () => ({albums: 0, videos: 0, storageBytes: 0}),
+    normalizeMime: (mime: string) => mime,
+    isAllowedPhotoType: (mime: string) => mime.startsWith("image/"),
+    isAllowedVideoType: (mime: string) => mime.startsWith("video/"),
+    extensionForMime: () => "mp4",
+    formatBytes: String,
+    UPLOAD_PART_SIZE: 1,
+    setResponseStatus: () => undefined,
+    mediaUrl: (key: string) => key,
     touchAlbum, now: () => new Date(),
     adminFamilyById, adminRemainingMembers, adminUserById, reassignAdminContent,
     adminRouteId: (event: H3Event) => event.context.routeId,
@@ -92,7 +108,14 @@ const stubs = {
     },
     clearUserSession: async (event: H3Event) => { event.context.userId = undefined },
     sendNoContent: () => undefined,
-    mediaKeys: {familyPrefix: (id: string) => `families/${id}/`, albumCover: () => coverKey},
+    mediaKeys: {
+        familyPrefix: (id: string) => `families/${id}/`,
+        albumCover: () => coverKey,
+        videoSource: (familyId: string, id: string) => `families/${familyId}/videos/${id}/source.mp4`,
+        photoSource: (familyId: string, id: string) => `families/${familyId}/photos/${id}/source.jpg`,
+        videoPoster: (familyId: string, id: string) => `families/${familyId}/videos/${id}/poster.jpg`,
+        photoThumbnail: (familyId: string, id: string) => `families/${familyId}/photos/${id}/thumbnail.jpg`
+    },
     ensureFamilyWritable,
     aiImageEnabled: () => true,
     reserveAiCreation: async () => ({kind: "included"}),
@@ -101,6 +124,9 @@ const stubs = {
     releaseAiCreation: async () => {},
     blob: {
         async put(key: string) { media.add(key) },
+        async createMultipartUpload() {
+            return {uploadId: "new-mpu", abort: async () => { performed.push("abort upload") }}
+        },
         async resumeMultipartUpload(key: string, id: string) {
             expect(key).toBe(objectKey)
             expect(id).toBe("mpu")
@@ -124,6 +150,9 @@ let removeVideos: typeof import("../../server/api/albums/[id]/videos/delete.post
 let adminDeleteUser: typeof import("../../server/api/internal/admin/users/[id].delete").default
 let adminDeleteFamily: typeof import("../../server/api/internal/admin/families/[id].delete").default
 let creemWebhook: typeof import("../../server/api/webhooks/creem.post").default
+let acceptInvite: typeof import("../../server/api/invites/[token]/accept.post").default
+let initUpload: typeof import("../../server/api/upload/init.post").default
+let uploadPoster: typeof import("../../server/api/upload/poster.post").default
 
 beforeAll(async () => {
     Object.assign(globals, stubs)
@@ -133,6 +162,9 @@ beforeAll(async () => {
     adminDeleteUser = (await import("../../server/api/internal/admin/users/[id].delete")).default
     adminDeleteFamily = (await import("../../server/api/internal/admin/families/[id].delete")).default
     creemWebhook = (await import("../../server/api/webhooks/creem.post")).default
+    acceptInvite = (await import("../../server/api/invites/[token]/accept.post")).default
+    initUpload = (await import("../../server/api/upload/init.post")).default
+    uploadPoster = (await import("../../server/api/upload/poster.post")).default
 })
 afterAll(() => {
     for (const key of Object.keys(stubs)) {
@@ -517,4 +549,102 @@ test("admin family deletion keeps media its members contributed to other familie
     ])
     expect(await db.select().from(tables.videos)).toMatchObject([{familyId: "shared", uploadedById: "owner"}])
     expect(media.size).toBe(4)
+})
+
+/** The outsider, sole member of the paid "private" family, accepts the invite to "shared". */
+async function acceptAsOutsider() {
+    await db.update(tables.familyInvites).set({expiresAt: new Date(Date.now() + 60_000)})
+    await db.update(tables.families).set({billingSubscriptionId: "sub_private"}).where(eq(tables.families.id, "private"))
+    return acceptInvite({context: {userId: "outsider", token: "token"}} as unknown as H3Event)
+}
+
+test("accepting an invite deletes the empty former family through the deletion protocol", async () => {
+    await expect(acceptAsOutsider()).resolves.toEqual({joined: true, familyId: "shared"})
+    // Billing is cancelled first, then the empty family's leftover blobs go with it.
+    expect(performed).toEqual(["cancel", "delete blob"])
+    expect(media.has(otherObjectKey)).toBe(false)
+    expect(await familyRow("private")).toBeUndefined()
+    expect(await db.select().from(tables.users).where(eq(tables.users.id, "outsider"))).toMatchObject([{familyId: "shared", role: "member"}])
+})
+
+test("accepting an invite keeps the empty former family when billing cancellation fails", async () => {
+    billingUnavailable = true
+    await expect(acceptAsOutsider()).resolves.toEqual({joined: true, familyId: "shared"})
+    expect(await familyRow("private")).toMatchObject({deletingAt: null, billingSubscriptionId: "sub_private"})
+    expect(await db.select().from(tables.users).where(eq(tables.users.id, "outsider"))).toMatchObject([{familyId: "shared"}])
+})
+
+test("accepting an invite leaves the former family to a deletion that claimed it first", async () => {
+    // A concurrent deletion enters billing preflight for the former family right after the user moved out.
+    beforeQuery = (sql) => {
+        if (!sql.trimStart().startsWith('update "family_invites"') || !sql.includes('"accepted_at"')) return
+        beforeQuery = undefined
+        sqlite.run("UPDATE families SET deleting_at = ? WHERE id = 'private'", [-Date.now()])
+    }
+    try {
+        await expect(acceptAsOutsider()).resolves.toEqual({joined: true, familyId: "shared"})
+    } finally {
+        beforeQuery = undefined
+    }
+    expect(performed).toEqual([])
+    expect(media.has(otherObjectKey)).toBe(true)
+    expect(await familyRow("private")).toMatchObject({billingSubscriptionId: "sub_private"})
+})
+
+test("accepting an invite reports a changed membership", async () => {
+    await db.update(tables.familyInvites).set({expiresAt: new Date(Date.now() + 60_000)})
+    await db.update(tables.families).set({deletingAt: new Date()}).where(eq(tables.families.id, "shared"))
+    await expect(acceptInvite({context: {userId: "outsider", token: "token"}} as unknown as H3Event))
+        .rejects.toMatchObject({statusCode: 409, statusMessage: expect.stringContaining("membership changed")})
+    expect(await familyRow("private")).toBeDefined()
+})
+
+const uploadRequest = (body: Record<string, unknown>) => initUpload({context: {userId: "member", body: {
+    filename: "clip.mp4", mimeType: "video/mp4", sizeBytes: 1, title: "Clip", newAlbum: {name: "New album"}, ...body
+}}} as unknown as H3Event)
+
+test("a failed upload init removes the rows it inserted and aborts the upload", async () => {
+    // The video insert fails after the new album was inserted.
+    beforeQuery = (sql) => {
+        if (!sql.trimStart().startsWith('insert into "videos"')) return
+        beforeQuery = undefined
+        throw new Error("D1 unavailable")
+    }
+    try {
+        await expect(uploadRequest({})).rejects.toThrow()
+    } finally {
+        beforeQuery = undefined
+    }
+    expect(performed).toEqual(["abort upload"])
+    expect((await db.select().from(tables.albums)).map((album) => album.id)).toEqual(["album"])
+
+    // The write check itself fails after both rows were inserted; an existing album is kept.
+    performed.length = 0
+    beforeQuery = (sql) => {
+        if (!sql.includes('"deleting_at" is null')) return
+        beforeQuery = undefined
+        throw new Error("D1 unavailable")
+    }
+    try {
+        await expect(uploadRequest({newAlbum: undefined, albumId: "album"})).rejects.toThrow()
+    } finally {
+        beforeQuery = undefined
+    }
+    expect(performed).toEqual(["abort upload"])
+    expect((await db.select().from(tables.videos)).map((video) => video.id)).toEqual(["video"])
+    expect((await db.select().from(tables.albums)).map((album) => album.id)).toEqual(["album"])
+})
+
+test("a poster uploaded during a failed billing preflight stays the video's thumbnail", async () => {
+    const posterKey = prefix + "videos/video/poster.jpg"
+    const form = new FormData()
+    form.set("file", new Blob([new Uint8Array([1])], {type: "image/jpeg"}))
+    duringCancel = async () => {
+        await uploadPoster({context: {userId: "member", query: {videoId: "video"}, form}} as unknown as H3Event)
+        throw new Error("Creem cancellation failed")
+    }
+    await expect(removeFamily(request("owner", "Family Archive"))).rejects.toMatchObject({statusCode: 502})
+    expect((await familyRow("shared"))?.deletingAt).toBeNull()
+    expect(await db.select().from(tables.videos)).toMatchObject([{thumbnailKey: posterKey}])
+    expect(media.has(posterKey)).toBe(true)
 })

@@ -109,12 +109,12 @@ export default defineEventHandler(async (event): Promise<UploadInitResponse & { 
       uploadId: mpu.uploadId,
       uploadedById: user.id,
     })
-    await ensureFamilyWritable(family.id, async () => {
-      await db.delete(tables.videos).where(eq(tables.videos.id, videoId))
-      if (createdAlbum) await db.delete(tables.albums).where(eq(tables.albums.id, albumId!))
-    })
+    await ensureFamilyWritable(family.id)
   } catch (error) {
+    // Undo every step that may have run: the client never receives these ids.
     await mpu.abort().catch(() => {})
+    await db.delete(tables.videos).where(eq(tables.videos.id, videoId)).catch(() => {})
+    if (createdAlbum && albumId) await db.delete(tables.albums).where(eq(tables.albums.id, albumId)).catch(() => {})
     throw error
   }
 

@@ -1,4 +1,4 @@
-import { and, count, eq } from 'drizzle-orm'
+import { and, eq } from 'drizzle-orm'
 
 /**
  * Accept an invite as an already signed-in user: the user moves to the
@@ -22,16 +22,14 @@ export default defineEventHandler(async (event) => {
     .set({ familyId: invite.familyId, role: 'member' })
     .where(and(eq(tables.users.id, user.id), eq(tables.users.familyId, currentFamily.id), familyActive(invite.familyId), familyActive(currentFamily.id)))
     .returning({ id: tables.users.id })
-  if (!moved) throw createError({ statusCode: 409, statusMessage: 'This family is being deleted' })
+  if (!moved) throw createError({ statusCode: 409, statusMessage: 'Your family membership changed, or this family is being deleted. Try again.' })
   await db.update(tables.familyInvites).set({ acceptedAt: now(), acceptedById: user.id }).where(eq(tables.familyInvites.id, invite.id))
 
-  const [[members], [videos]] = await Promise.all([
-    db.select({ n: count() }).from(tables.users).where(eq(tables.users.familyId, currentFamily.id)),
-    db.select({ n: count() }).from(tables.videos).where(eq(tables.videos.familyId, currentFamily.id)),
-  ])
-  if ((members?.n ?? 0) === 0 && (videos?.n ?? 0) === 0) {
-    await db.delete(tables.families).where(eq(tables.families.id, currentFamily.id))
-  }
+  // The deletion protocol claims the family only if it is still empty and cancels its subscription first.
+  // The user has already moved, so a refused or failed cleanup leaves the empty family in place instead of failing the accept.
+  await deleteFamily(currentFamily, { empty: true }).catch((error) => {
+    if (error?.statusCode !== 409) console.warn(`Could not delete empty family ${currentFamily.id}`, error)
+  })
 
   const [fresh] = await db.select().from(tables.users).where(eq(tables.users.id, user.id)).limit(1)
   await setUserSession(event, { user: toSessionUser(fresh!) })
