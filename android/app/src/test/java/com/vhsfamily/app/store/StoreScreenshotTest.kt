@@ -44,7 +44,7 @@ import org.robolectric.annotation.GraphicsMode
 
 /**
  * Google Play listing captures with sample photos (`src/test/resources/store`).
- * `./gradlew recordRoborazziDebug` writes them to app/build/store/<device>/<locale>; `android/store/compose.sh` frames them.
+ * `./gradlew recordRoborazziDebug` writes them to app/build/store/<device>/<locale>; `android/store/render.py` frames them.
  */
 @RunWith(RobolectricTestRunner::class)
 @GraphicsMode(GraphicsMode.Mode.NATIVE)
