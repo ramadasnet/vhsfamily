@@ -34,14 +34,18 @@ const orphanKey = prefix + "photos/unreferenced/thumbnail.jpg"
 const otherObjectKey = "families/private/videos/video/source.mp4"
 const media = new Set<string>()
 const performed: string[] = []
+const cancelSignals: (AbortSignal | undefined)[] = []
 let billingUnavailable = false
+let billingTimedOut = false
 const globals = globalThis as Record<string, unknown>
 const stubs = {
     db, tables, requireUser, requireOwner, deleteFamily, deleteOwnAccount, defaultFamilyName, createError,
     cancelCreemSubscription, getCreemSubscription, defineEventHandler,
     newId: () => crypto.randomUUID(),
     publicRuntimeConfig: () => ({creem: {apiKey: "creem_test_fixture"}}),
-    $fetch: async (url: string, options: {method: string; body?: {mode?: string}}) => {
+    $fetch: async (url: string, options: {method: string; body?: {mode?: string}; signal?: AbortSignal}) => {
+        cancelSignals.push(options.signal)
+        if (billingTimedOut) throw new DOMException("The operation timed out.", "TimeoutError")
         if (billingUnavailable) throw createError({statusCode: 503})
         if (url.endsWith("/cancel")) {
             expect(options.method).toBe("POST")
@@ -122,7 +126,9 @@ beforeEach(async () => {
     media.clear()
     for (const key of [objectKey, coverKey, orphanKey, otherObjectKey]) media.add(key)
     performed.length = 0
+    cancelSignals.length = 0
     billingUnavailable = false
+    billingTimedOut = false
 })
 
 function request(userId?: string, confirmation?: string) {
@@ -204,6 +210,9 @@ test("deletes only the owner's family and its media, keeping everyone's accounts
     await removeFamily(event)
     expect(event.context.userId).toBeUndefined()
     expect(performed).toEqual(["cancel", "abort", "delete blob", "delete blob", "delete blob"])
+    expect(cancelSignals).toHaveLength(2)
+    expect(cancelSignals[0]).toBeInstanceOf(AbortSignal)
+    expect(cancelSignals[1]).toBe(cancelSignals[0])
     expect([...media]).toEqual([otherObjectKey])
     expect(await db.select().from(tables.familyInvites)).toEqual([])
     expect(await db.select().from(tables.importJobs)).toEqual([])
@@ -225,9 +234,17 @@ test("deletes only the owner's family and its media, keeping everyone's accounts
     expect(await db.select().from(tables.families)).toHaveLength(2)
 })
 
-test("does not remove the family or its blobs when billing cancellation is unavailable", async () => {
+test("does not remove the family or its blobs when billing cancellation is unavailable or times out", async () => {
     billingUnavailable = true
     const event = request("owner", "Family Archive")
+    await expect(removeFamily(event)).rejects.toMatchObject({statusCode: 502})
+    expect(event.context.userId).toBe("owner")
+    expect(await db.select().from(tables.families)).toHaveLength(2)
+    expect(media.size).toBe(4)
+    expect(performed).toEqual([])
+
+    billingUnavailable = false
+    billingTimedOut = true
     await expect(removeFamily(event)).rejects.toMatchObject({statusCode: 502})
     expect(event.context.userId).toBe("owner")
     expect(await db.select().from(tables.families)).toHaveLength(2)

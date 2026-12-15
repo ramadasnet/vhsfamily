@@ -98,10 +98,11 @@ export async function getCreemSubscription(id: string, signal?: AbortSignal): Pr
 
 /** Stop renewals before deleting the family's local billing records. */
 export async function cancelCreemSubscription(id: string): Promise<void> {
+    const signal = AbortSignal.timeout(10_000)
     try {
-        const subscription = await getCreemSubscription(id)
+        const subscription = await getCreemSubscription(id, signal)
         if (subscription.status !== "canceled" && subscription.status !== "expired") {
-            await creemFetch(`/v1/subscriptions/${encodeURIComponent(id)}/cancel`, {method: "POST", body: {mode: "immediate"}})
+            await creemFetch(`/v1/subscriptions/${encodeURIComponent(id)}/cancel`, {method: "POST", body: {mode: "immediate"}, signal})
         }
     } catch (error) {
         if ((error as {statusCode?: number}).statusCode !== 404) {
