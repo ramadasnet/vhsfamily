@@ -37,7 +37,9 @@ android {
     // points at its keystore properties file (storeFile, storePassword, keyAlias, keyPassword); a relative storeFile is
     // relative to that file. Without it the release is unsigned. The file is read through providers.fileContents so the
     // configuration cache tracks it, and an unreadable or malformed file only fails release builds.
-    val releasePropertiesPath = config("vhsfamily.releaseProperties", "VHSFAMILY_RELEASE_PROPERTIES")
+    val releasePropertiesPath = localProperties.getProperty("vhsfamily.releaseProperties")?.takeIf { it.isNotBlank() }
+        ?: System.getenv("VHSFAMILY_RELEASE_PROPERTIES")?.takeIf { it.isNotBlank() }
+        ?: ""
     val releasePropertiesFile = releasePropertiesPath.takeIf { it.isNotBlank() }?.let { rootProject.file(it) }
     var releasePropertiesError: String? = null
     val releasePropertiesText = releasePropertiesFile?.let { file ->
