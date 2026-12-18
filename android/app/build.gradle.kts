@@ -33,8 +33,76 @@ android {
         generateLocaleConfig = true
     }
 
+    // Release signing uses the shared Ramadas.net upload key: vhsfamily.releaseProperties (or VHSFAMILY_RELEASE_PROPERTIES)
+    // points at its keystore properties file (storeFile, storePassword, keyAlias, keyPassword); a relative storeFile is
+    // relative to that file. Without it the release is unsigned. The file is read through providers.fileContents so the
+    // configuration cache tracks it, and an unreadable or malformed file only fails release builds.
+    val releasePropertiesPath = localProperties.getProperty("vhsfamily.releaseProperties")?.takeIf { it.isNotBlank() }
+        ?: System.getenv("VHSFAMILY_RELEASE_PROPERTIES")?.takeIf { it.isNotBlank() }
+        ?: ""
+    val releasePropertiesFile = releasePropertiesPath.takeIf { it.isNotBlank() }?.let { rootProject.file(it) }
+    var releasePropertiesError: String? = null
+    val releasePropertiesText = releasePropertiesFile?.let { file ->
+        try {
+            providers.fileContents(layout.file(provider { file })).asText.orNull
+        } catch (e: Exception) {
+            releasePropertiesError = "vhsfamily.releaseProperties points to $file, which can't be read: ${e.message ?: e.javaClass.simpleName}"
+            null
+        }
+    }
+    val releaseProperties = Properties().apply {
+        releasePropertiesText?.let { text ->
+            try {
+                load(text.reader())
+            } catch (e: Exception) {
+                releasePropertiesError = "$releasePropertiesFile can't be parsed: ${e.message ?: e.javaClass.simpleName}"
+            }
+        }
+    }
+    val releaseStoreFile = releaseProperties.getProperty("storeFile", "")
+    val resolvedStoreFile = if (releasePropertiesError == null && releaseStoreFile.isNotBlank()) {
+        releasePropertiesFile!!.parentFile.resolve(releaseStoreFile)
+    } else {
+        null
+    }
+    val missingSigningFields = if (releasePropertiesError == null && releasePropertiesFile != null && releasePropertiesText != null) {
+        buildList {
+            if (releaseProperties.getProperty("storePassword").isNullOrEmpty()) add("storePassword")
+            if (releaseProperties.getProperty("keyAlias").isNullOrBlank()) add("keyAlias")
+            if (releaseProperties.getProperty("keyPassword").isNullOrEmpty()) add("keyPassword")
+        }
+    } else {
+        emptyList()
+    }
+    val releaseSigningProblem = when {
+        releasePropertiesError != null -> releasePropertiesError
+        releasePropertiesFile != null && releasePropertiesText == null -> "vhsfamily.releaseProperties points to $releasePropertiesFile, which can't be read"
+        releasePropertiesFile != null && releaseStoreFile.isBlank() -> "$releasePropertiesFile has no storeFile"
+        missingSigningFields.isNotEmpty() -> "$releasePropertiesFile is missing ${missingSigningFields.joinToString(", ")}"
+        else -> null
+    }
+    if (releaseSigningProblem == null && resolvedStoreFile != null) {
+        signingConfigs.create("release") {
+            storeFile = resolvedStoreFile
+            storePassword = releaseProperties.getProperty("storePassword")
+            keyAlias = releaseProperties.getProperty("keyAlias")
+            keyPassword = releaseProperties.getProperty("keyPassword")
+        }
+    }
+    val checkReleaseSigning = tasks.register("checkReleaseSigning") {
+        description = "Fails release builds whose signing settings are unusable."
+        doLast {
+            releaseSigningProblem?.let { throw GradleException(it) }
+            if (resolvedStoreFile != null && !resolvedStoreFile.isFile) {
+                throw GradleException("Release keystore $resolvedStoreFile does not exist or is not a file")
+            }
+        }
+    }
+    tasks.matching { it.name == "preReleaseBuild" }.configureEach { dependsOn(checkReleaseSigning) }
+
     buildTypes {
         release {
+            signingConfigs.findByName("release")?.let { signingConfig = it }
             isMinifyEnabled = true
             isShrinkResources = true
             proguardFiles(getDefaultProguardFile("proguard-android-optimize.txt"), "proguard-rules.pro")
