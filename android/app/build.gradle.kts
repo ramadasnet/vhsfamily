@@ -33,8 +33,37 @@ android {
         generateLocaleConfig = true
     }
 
+    // Release signing uses the shared Ramadas.net upload key: vhsfamily.releaseProperties (or VHSFAMILY_RELEASE_PROPERTIES)
+    // points at its keystore properties file (storeFile, storePassword, keyAlias, keyPassword); a relative storeFile is
+    // relative to that file. Without it the release is unsigned. The file is read through providers.fileContents so the
+    // configuration cache tracks it, and an unreadable file only fails release builds.
+    val releasePropertiesPath = config("vhsfamily.releaseProperties", "VHSFAMILY_RELEASE_PROPERTIES")
+    val releasePropertiesFile = releasePropertiesPath.takeIf { it.isNotBlank() }?.let { rootProject.file(it) }
+    val releasePropertiesText = releasePropertiesFile?.let { providers.fileContents(layout.file(provider { it })).asText.orNull }
+    val releaseProperties = Properties().apply { releasePropertiesText?.let { load(it.reader()) } }
+    val releaseStoreFile = releaseProperties.getProperty("storeFile", "")
+    if (releaseStoreFile.isNotBlank()) {
+        signingConfigs.create("release") {
+            storeFile = releasePropertiesFile!!.parentFile.resolve(releaseStoreFile)
+            storePassword = releaseProperties.getProperty("storePassword")
+            keyAlias = releaseProperties.getProperty("keyAlias")
+            keyPassword = releaseProperties.getProperty("keyPassword")
+        }
+    }
+    val releaseSigningProblem = when {
+        releasePropertiesFile != null && releasePropertiesText == null -> "vhsfamily.releaseProperties points to $releasePropertiesFile, which can't be read"
+        releasePropertiesFile != null && releaseStoreFile.isBlank() -> "$releasePropertiesFile has no storeFile"
+        else -> null
+    }
+    val checkReleaseSigning = tasks.register("checkReleaseSigning") {
+        description = "Fails release builds whose signing settings are unusable."
+        doLast { releaseSigningProblem?.let { throw GradleException(it) } }
+    }
+    tasks.matching { it.name == "preReleaseBuild" }.configureEach { dependsOn(checkReleaseSigning) }
+
     buildTypes {
         release {
+            signingConfigs.findByName("release")?.let { signingConfig = it }
             isMinifyEnabled = true
             isShrinkResources = true
             proguardFiles(getDefaultProguardFile("proguard-android-optimize.txt"), "proguard-rules.pro")

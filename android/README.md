@@ -24,6 +24,9 @@ Nothing secret is committed. Values are read from `android/local.properties` (gi
 | -------------------------------- | ------------------------------------ | ----------------------------------------------------------------------------------------- | ------------------------ |
 | `vhsfamily.googleServerClientId` | `VHSFAMILY_GOOGLE_SERVER_CLIENT_ID`  | Google OAuth **Web** client ID passed to Credential Manager; it becomes the ID token's `aud`. | Empty: the Google button explains it is not configured |
 | `vhsfamily.serverUrl`            | `VHSFAMILY_SERVER_URL`               | API server.                                                                               | `https://vhsfamily.com`  |
+| `vhsfamily.releaseProperties`    | `VHSFAMILY_RELEASE_PROPERTIES`       | Path to the shared Ramadas.net keystore properties file (`storeFile`, `storePassword`, `keyAlias`, `keyPassword`), the Play upload key also used by Caldash and Saidatela. A relative `storeFile` is relative to that file. | Empty: unsigned release |
+
+Release builds: `./gradlew bundleRelease` (Play) writes `app/build/outputs/bundle/release/app-release.aab`. If Gradle can't find JDK 21 (Homebrew `openjdk@21` isn't auto-detected), add `org.gradle.java.installations.paths=/opt/homebrew/opt/openjdk@21/libexec/openjdk.jdk/Contents/Home` to `~/.gradle/gradle.properties`.
 
 The backend accepts the token when its audience is in `NUXT_GOOGLE_AUDIENCE` (comma-separated), which defaults to `NUXT_OAUTH_GOOGLE_CLIENT_ID`. Using the existing web login client therefore needs no backend change, and native and web Google sign-ins resolve to the same account (same `google` provider id, the Google `sub`).
 
