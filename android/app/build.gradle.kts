@@ -60,23 +60,43 @@ android {
         }
     }
     val releaseStoreFile = releaseProperties.getProperty("storeFile", "")
-    if (releasePropertiesError == null && releaseStoreFile.isNotBlank()) {
-        signingConfigs.create("release") {
-            storeFile = releasePropertiesFile!!.parentFile.resolve(releaseStoreFile)
-            storePassword = releaseProperties.getProperty("storePassword")
-            keyAlias = releaseProperties.getProperty("keyAlias")
-            keyPassword = releaseProperties.getProperty("keyPassword")
+    val resolvedStoreFile = if (releasePropertiesError == null && releaseStoreFile.isNotBlank()) {
+        releasePropertiesFile!!.parentFile.resolve(releaseStoreFile)
+    } else {
+        null
+    }
+    val missingSigningFields = if (releasePropertiesError == null && releasePropertiesFile != null && releasePropertiesText != null) {
+        buildList {
+            if (releaseProperties.getProperty("storePassword").isNullOrEmpty()) add("storePassword")
+            if (releaseProperties.getProperty("keyAlias").isNullOrBlank()) add("keyAlias")
+            if (releaseProperties.getProperty("keyPassword").isNullOrEmpty()) add("keyPassword")
         }
+    } else {
+        emptyList()
     }
     val releaseSigningProblem = when {
         releasePropertiesError != null -> releasePropertiesError
         releasePropertiesFile != null && releasePropertiesText == null -> "vhsfamily.releaseProperties points to $releasePropertiesFile, which can't be read"
         releasePropertiesFile != null && releaseStoreFile.isBlank() -> "$releasePropertiesFile has no storeFile"
+        missingSigningFields.isNotEmpty() -> "$releasePropertiesFile is missing ${missingSigningFields.joinToString(", ")}"
         else -> null
+    }
+    if (releaseSigningProblem == null && resolvedStoreFile != null) {
+        signingConfigs.create("release") {
+            storeFile = resolvedStoreFile
+            storePassword = releaseProperties.getProperty("storePassword")
+            keyAlias = releaseProperties.getProperty("keyAlias")
+            keyPassword = releaseProperties.getProperty("keyPassword")
+        }
     }
     val checkReleaseSigning = tasks.register("checkReleaseSigning") {
         description = "Fails release builds whose signing settings are unusable."
-        doLast { releaseSigningProblem?.let { throw GradleException(it) } }
+        doLast {
+            releaseSigningProblem?.let { throw GradleException(it) }
+            if (resolvedStoreFile != null && !resolvedStoreFile.isFile) {
+                throw GradleException("Release keystore $resolvedStoreFile does not exist or is not a file")
+            }
+        }
     }
     tasks.matching { it.name == "preReleaseBuild" }.configureEach { dependsOn(checkReleaseSigning) }
 
