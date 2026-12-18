@@ -36,13 +36,29 @@ android {
     // Release signing uses the shared Ramadas.net upload key: vhsfamily.releaseProperties (or VHSFAMILY_RELEASE_PROPERTIES)
     // points at its keystore properties file (storeFile, storePassword, keyAlias, keyPassword); a relative storeFile is
     // relative to that file. Without it the release is unsigned. The file is read through providers.fileContents so the
-    // configuration cache tracks it, and an unreadable file only fails release builds.
+    // configuration cache tracks it, and an unreadable or malformed file only fails release builds.
     val releasePropertiesPath = config("vhsfamily.releaseProperties", "VHSFAMILY_RELEASE_PROPERTIES")
     val releasePropertiesFile = releasePropertiesPath.takeIf { it.isNotBlank() }?.let { rootProject.file(it) }
-    val releasePropertiesText = releasePropertiesFile?.let { providers.fileContents(layout.file(provider { it })).asText.orNull }
-    val releaseProperties = Properties().apply { releasePropertiesText?.let { load(it.reader()) } }
+    var releasePropertiesError: String? = null
+    val releasePropertiesText = releasePropertiesFile?.let { file ->
+        try {
+            providers.fileContents(layout.file(provider { file })).asText.orNull
+        } catch (e: Exception) {
+            releasePropertiesError = "vhsfamily.releaseProperties points to $file, which can't be read: ${e.message ?: e.javaClass.simpleName}"
+            null
+        }
+    }
+    val releaseProperties = Properties().apply {
+        releasePropertiesText?.let { text ->
+            try {
+                load(text.reader())
+            } catch (e: Exception) {
+                releasePropertiesError = "$releasePropertiesFile can't be parsed: ${e.message ?: e.javaClass.simpleName}"
+            }
+        }
+    }
     val releaseStoreFile = releaseProperties.getProperty("storeFile", "")
-    if (releaseStoreFile.isNotBlank()) {
+    if (releasePropertiesError == null && releaseStoreFile.isNotBlank()) {
         signingConfigs.create("release") {
             storeFile = releasePropertiesFile!!.parentFile.resolve(releaseStoreFile)
             storePassword = releaseProperties.getProperty("storePassword")
@@ -51,6 +67,7 @@ android {
         }
     }
     val releaseSigningProblem = when {
+        releasePropertiesError != null -> releasePropertiesError
         releasePropertiesFile != null && releasePropertiesText == null -> "vhsfamily.releaseProperties points to $releasePropertiesFile, which can't be read"
         releasePropertiesFile != null && releaseStoreFile.isBlank() -> "$releasePropertiesFile has no storeFile"
         else -> null
