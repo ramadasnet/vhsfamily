@@ -1,5 +1,9 @@
 # Changelog
 
+## 26.516.201
+
+- Updated dependencies.
+
 ## 26.512.1335
 
 - NEW! Delete your account from Account settings. Family owners can also delete the shared family library without deleting anyone else's account.
