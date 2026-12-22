@@ -22,8 +22,11 @@ on:
                     - internal
                     - alpha
                     - production
+# Master publishes share play-publish so AUTO cannot hand out the same versionCode twice.
+# A run from any other ref gets its own group: it fails the master check and must not
+# replace a queued master publish.
 concurrency:
-    group: play-publish
+    group: ${{ github.ref == 'refs/heads/master' && 'play-publish' || format('play-publish-{0}', github.run_id) }}
     cancel-in-progress: false
 permissions:
     contents: read
@@ -82,6 +85,7 @@ jobs:
         runs-on: ubuntu-latest
         timeout-minutes: 45
         outputs:
+            published: ${{ steps.decide.outputs.publish }}
             versionName: ${{ steps.published.outputs.versionName }}
             versionCode: ${{ steps.published.outputs.versionCode }}
             tag: ${{ steps.published.outputs.tag }}
@@ -219,7 +223,51 @@ jobs:
                   } >> "$GITHUB_OUTPUT"
                   echo "Resolved $tag from versionName $version_name and versionCode $version_code."
 
+            - name: Decide whether to publish
+              id: decide
+              env:
+                  TAG: ${{ steps.version.outputs.tag }}
+                  EVENT_NAME: ${{ github.event_name }}
+              run: |
+                  set -euo pipefail
+                  if [[ ! "$TAG" =~ ^android-v[0-9]+\.[0-9]+\.[0-9]+-[0-9]+$ ]]; then
+                      echo "Refusing unexpected tag: $TAG" >&2
+                      exit 1
+                  fi
+                  head_sha=$(git rev-parse HEAD)
+                  git fetch origin master '+refs/tags/android-v*:refs/tags/android-v*'
+                  remote=$(git ls-remote --tags origin "refs/tags/${TAG}" "refs/tags/${TAG}^{}")
+                  existing=$(printf '%s\n' "$remote" | awk -v peel="refs/tags/${TAG}^{}" -v plain="refs/tags/${TAG}" '
+                    $2 == peel { peeled = $1 }
+                    $2 == plain { commit = $1 }
+                    END {
+                      if (peeled != "") print peeled
+                      else print commit
+                    }
+                  ')
+                  echo "Tag $TAG on ${existing:-<none>}; HEAD is $head_sha; event is $EVENT_NAME."
+                  if [ -n "$existing" ] && [ "$existing" != "$head_sha" ]; then
+                      echo "Tag $TAG already points at $existing, not $head_sha. Not moving it and not publishing." >&2
+                      exit 1
+                  fi
+                  head_tag=$(git tag --points-at "$head_sha" | grep -E '^android-v[0-9]+\.[0-9]+\.[0-9]+-[0-9]+$' | head -n1 || true)
+                  publish=true
+                  if [ -n "$head_tag" ] && [ "$EVENT_NAME" = "push" ]; then
+                      publish=false
+                      echo "Commit $head_sha is already tagged $head_tag. Skipping Play upload."
+                  elif [ "$EVENT_NAME" = "push" ]; then
+                      master_sha=$(git rev-parse origin/master)
+                      if [ "$head_sha" != "$master_sha" ] && git merge-base --is-ancestor "$head_sha" "$master_sha"; then
+                          if git log --first-parent --pretty=%D "$head_sha".."$master_sha" | grep -Eq 'tag: android-v[0-9]+\.[0-9]+\.[0-9]+-[0-9]+'; then
+                              publish=false
+                              echo "A newer master commit already has an open-testing tag. Skipping this older upload."
+                          fi
+                      fi
+                  fi
+                  echo "publish=$publish" >> "$GITHUB_OUTPUT"
+
             - name: Fetch Google server client ID from Infisical
+              if: success() && steps.decide.outputs.publish == 'true'
               id: infisical
               env:
                   VHS_INFISICAL_CLIENT_ID: ${{ secrets.VHS_INFISICAL_CLIENT_ID }}
@@ -317,6 +365,7 @@ jobs:
                   PY
 
             - name: Publish app bundle
+              if: success() && steps.decide.outputs.publish == 'true'
               working-directory: android
               env:
                   VHSFAMILY_RELEASE_PROPERTIES: ${{ runner.temp }}/vhsfamily/release.properties
@@ -328,6 +377,7 @@ jobs:
                   ./gradlew publishReleaseBundle --track "$PLAY_TRACK"
 
             - name: Record published version
+              if: success() && steps.decide.outputs.publish == 'true'
               id: published
               working-directory: android
               env:
@@ -362,6 +412,7 @@ jobs:
 
     tag:
         needs: publish
+        if: needs.publish.result == 'success' && needs.publish.outputs.published == 'true'
         runs-on: ubuntu-latest
         timeout-minutes: 10
         permissions:
