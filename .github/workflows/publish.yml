@@ -82,9 +82,9 @@ jobs:
         runs-on: ubuntu-latest
         timeout-minutes: 45
         outputs:
-            versionName: ${{ steps.version.outputs.versionName }}
-            versionCode: ${{ steps.version.outputs.versionCode }}
-            tag: ${{ steps.version.outputs.tag }}
+            versionName: ${{ steps.published.outputs.versionName }}
+            versionCode: ${{ steps.published.outputs.versionCode }}
+            tag: ${{ steps.published.outputs.tag }}
             track: ${{ steps.track.outputs.name }}
         steps:
             - name: Checkout
@@ -255,6 +255,12 @@ jobs:
                   if parsed.scheme != "https" and parsed.hostname not in {"localhost", "127.0.0.1", "[::1]"}:
                       fail(f"Infisical siteUrl must use HTTPS: {site_url}")
 
+                  class NoRedirect(urllib.request.HTTPRedirectHandler):
+                      def redirect_request(self, req, fp, code, msg, headers, newurl):
+                          fail(f"Infisical redirected {req.full_url} to {newurl}; refusing to follow redirects.")
+
+                  opener = urllib.request.build_opener(NoRedirect)
+
                   def request(method: str, path: str, body=None, token=None):
                       data = None if body is None else json.dumps(body).encode()
                       headers = {"Content-Type": "application/json"}
@@ -262,7 +268,7 @@ jobs:
                           headers["Authorization"] = f"Bearer {token}"
                       req = urllib.request.Request(site_url + path, data=data, headers=headers, method=method)
                       try:
-                          with urllib.request.urlopen(req, timeout=10) as response:
+                          with opener.open(req, timeout=10) as response:
                               return json.load(response)
                       except urllib.error.HTTPError as error:
                           fail(f"Infisical {method} {path.split('?', 1)[0]} failed: {error.code}")
@@ -301,8 +307,12 @@ jobs:
                   client = values.get("oauth_google_client_id") or ""
                   if not client:
                       fail("Infisical is missing oauth_google_client_id (or VHS_oauth_google_client_id).")
+                  if any(ch in client for ch in "\r\n") or not client.endswith(".apps.googleusercontent.com") or any(ch.isspace() for ch in client):
+                      fail("Infisical oauth_google_client_id is not a single Google OAuth client ID.")
                   with open(os.environ["GITHUB_ENV"], "a", encoding="utf-8") as handle:
-                      handle.write(f"VHSFAMILY_GOOGLE_SERVER_CLIENT_ID={client}\n")
+                      handle.write("VHSFAMILY_GOOGLE_SERVER_CLIENT_ID<<EOF\n")
+                      handle.write(f"{client}\n")
+                      handle.write("EOF\n")
                   print("Fetched oauth_google_client_id from Infisical.")
                   PY
 
@@ -316,6 +326,35 @@ jobs:
                   set -euo pipefail
                   : "${VHSFAMILY_GOOGLE_SERVER_CLIENT_ID:?Infisical did not provide oauth_google_client_id}"
                   ./gradlew publishReleaseBundle --track "$PLAY_TRACK"
+
+            - name: Record published version
+              id: published
+              working-directory: android
+              env:
+                  VERSION_NAME: ${{ steps.version.outputs.versionName }}
+              run: |
+                  set -euo pipefail
+                  codes_file=app/build/intermediates/gpp/release/available-version-codes.txt
+                  if [ ! -s "$codes_file" ]; then
+                      echo "Play Publisher did not write $codes_file after the upload." >&2
+                      exit 1
+                  fi
+                  version_code=$(head -n1 "$codes_file" | tr -d '[:space:]')
+                  if [[ ! "$version_code" =~ ^[0-9]+$ ]] || [ "$version_code" -le 1 ]; then
+                      echo "Unexpected published versionCode: $version_code" >&2
+                      exit 1
+                  fi
+                  tag="android-v${VERSION_NAME}-${version_code}"
+                  if [[ ! "$tag" =~ ^android-v[0-9]+\.[0-9]+\.[0-9]+-[0-9]+$ ]]; then
+                      echo "Unexpected tag: $tag" >&2
+                      exit 1
+                  fi
+                  {
+                      echo "versionName=$VERSION_NAME"
+                      echo "versionCode=$version_code"
+                      echo "tag=$tag"
+                  } >> "$GITHUB_OUTPUT"
+                  echo "Published versionName $VERSION_NAME and versionCode $version_code as $tag."
 
             - name: Remove signing and Play credentials
               if: always()

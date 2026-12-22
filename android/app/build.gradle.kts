@@ -131,7 +131,7 @@ android {
     // Release builds need complete Git history so versionCode stays monotonic for Google Play uploads.
     val releaseVersionProblem = when {
         gitIsShallow -> "Release builds require full Git history to compute a monotonic versionCode (run `git fetch --unshallow`)"
-        gitCommitCount == null || gitCommitCount < 1 -> "Release builds require Git commit history to compute versionCode"
+        gitCommitCount == null || gitCommitCount < 2 -> "Release builds require Git commit history with versionCode greater than 1"
         else -> null
     }
     val checkReleaseVersion = tasks.register("checkReleaseVersion") {
