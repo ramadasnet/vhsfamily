@@ -195,7 +195,7 @@ play {
     track.set(playTrack)
     defaultToAppBundles.set(true)
     if (playAccount.isNotEmpty()) {
-        serviceAccountCredentials.set(file(playAccount))
+        serviceAccountCredentials.set(rootProject.file(playAccount))
         // Keep AUTO so a versionCode that is already higher on Play is left alone and a colliding
         // code is bumped. Do not use FAIL: Play open testing already has versionCode 1.
         // AUTO calls the Play API, so it stays off unless a service account is configured and
