@@ -25,8 +25,24 @@ Nothing secret is committed. Values are read from `android/local.properties` (gi
 | `vhsfamily.googleServerClientId` | `VHSFAMILY_GOOGLE_SERVER_CLIENT_ID`  | Google OAuth **Web** client ID passed to Credential Manager; it becomes the ID token's `aud`. | Empty: the Google button explains it is not configured |
 | `vhsfamily.serverUrl`            | `VHSFAMILY_SERVER_URL`               | API server.                                                                               | `https://vhsfamily.com`  |
 | `vhsfamily.releaseProperties`    | `VHSFAMILY_RELEASE_PROPERTIES`       | Path to the shared Ramadas.net keystore properties file (`storeFile`, `storePassword`, `keyAlias`, `keyPassword`), the Play upload key also used by Caldash and Saidatela. A relative `storeFile` is relative to that file. | Empty: unsigned release |
+| `vhsfamily.playServiceAccountFile` | `VHS_PLAY_SERVICE_ACCOUNT_FILE`    | Path to the Play Console service-account JSON used by Gradle Play Publisher. | Empty: publish tasks need credentials |
+| `vhsfamily.playTrack`            | `PLAY_TRACK` or `VHSFAMILY_PLAY_TRACK` | Play track for `publishReleaseBundle`.                                 | `beta` (open testing)    |
+
+`versionCode` is the first-parent commit count (`git rev-list --first-parent --count HEAD`). `versionName` is `1.<YY>.<WWD>` from the HEAD commit's ISO week-based year, week and weekday (for example `1.26.522`). `./gradlew :app:printAppVersion` prints both values and the `android-v<versionName>-<versionCode>` tag. Release builds need full Git history.
 
 Release builds: `./gradlew bundleRelease` (Play) writes `app/build/outputs/bundle/release/app-release.aab`. If Gradle can't find JDK 21 (Homebrew `openjdk@21` isn't auto-detected), add `org.gradle.java.installations.paths=/opt/homebrew/opt/openjdk@21/libexec/openjdk.jdk/Contents/Home` to `~/.gradle/gradle.properties`.
+
+Pushes to `master` that change `android/**` run `.github/workflows/publish.yml`: unit tests, then a signed `publishReleaseBundle` to Play open testing (`beta`), then the annotated tag `android-v<versionName>-<versionCode>`. **Run workflow** on `master` can publish to `internal`, `alpha`, `beta` or `production`. Android-only pushes do not deploy the website.
+
+| [GitHub Actions secret](https://github.com/ramadasnet/vhsfamily/settings/secrets/actions) | What to set |
+| --- | --- |
+| `VHS_UPLOAD_KEYSTORE_BASE64` | Base64 of the shared Ramadas.net upload keystore. |
+| `VHS_UPLOAD_STORE_PASSWORD` | Upload keystore password. |
+| `VHS_UPLOAD_KEY_PASSWORD` | Password for key alias `upload`. |
+| `VHS_PLAY_SERVICE_ACCOUNT_JSON` | Play Console service-account JSON with permission to publish `com.vhsfamily.app`. |
+| `VHS_INFISICAL_CLIENT_ID`, `VHS_INFISICAL_CLIENT_SECRET`, `VHS_INFISICAL_PROJECT_ID` | Same Infisical Universal Auth credentials as the website deploy. The publish job reads `oauth_google_client_id` (or `VHS_oauth_google_client_id`) and compiles it in as `VHSFAMILY_GOOGLE_SERVER_CLIENT_ID`. |
+
+Optional Actions variables: `VHS_INFISICAL_ENVIRONMENT` (default `prod`), `VHS_INFISICAL_SECRET_PATH` (default `/`), and `VHS_INFISICAL_SITE_URL` (default `https://app.infisical.com`).
 
 The backend accepts the token when its audience is in `NUXT_GOOGLE_AUDIENCE` (comma-separated), which defaults to `NUXT_OAUTH_GOOGLE_CLIENT_ID`. Using the existing web login client therefore needs no backend change, and native and web Google sign-ins resolve to the same account (same `google` provider id, the Google `sub`).
 

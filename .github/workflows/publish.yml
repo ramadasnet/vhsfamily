@@ -1,0 +1,375 @@
+# Pushes to master that change the Android app publish a signed bundle to Play open testing
+# (track "beta") for com.vhsfamily.app. The version tag is created only after that upload
+# succeeds. Tag pushes are not a trigger: a branches filter does not match refs/tags, and this
+# file has no tags filter. The tag is pushed with the job's GITHUB_TOKEN, which GitHub does not
+# allow to start another workflow run.
+name: Publish to Play
+on:
+    push:
+        branches: [master]
+        paths:
+            - "android/**"
+            - ".github/workflows/publish.yml"
+    workflow_dispatch:
+        inputs:
+            track:
+                description: Play Console track (master only; pushes to master always use beta)
+                required: false
+                type: choice
+                default: beta
+                options:
+                    - beta
+                    - internal
+                    - alpha
+                    - production
+concurrency:
+    group: play-publish
+    cancel-in-progress: false
+permissions:
+    contents: read
+jobs:
+    gate:
+        runs-on: ubuntu-latest
+        timeout-minutes: 30
+        steps:
+            - name: Require master
+              env:
+                  REF: ${{ github.ref }}
+              run: |
+                  set -euo pipefail
+                  if [ "$REF" != "refs/heads/master" ]; then
+                      echo "Publishing runs only on master, not $REF. Merge to master first." >&2
+                      exit 1
+                  fi
+
+            - name: Checkout
+              # Full history: versionCode is git rev-list --first-parent --count HEAD.
+              uses: actions/checkout@v7
+              with:
+                  fetch-depth: 0
+
+            - name: Set up JDK 21
+              uses: actions/setup-java@v4
+              with:
+                  distribution: temurin
+                  java-version: "21"
+
+            - name: Set up Gradle
+              uses: gradle/actions/setup-gradle@v4
+
+            - name: Set up Android SDK
+              # v3's default package list includes the removed SDK `tools` package, and
+              # sdkmanager then exits 1 with "Failed to find package 'tools'". v4 installs
+              # platform-tools, skips `tools`, and still puts sdkmanager on PATH.
+              uses: android-actions/setup-android@v4
+
+            - name: Install SDK packages
+              run: |
+                  yes | sdkmanager --licenses >/dev/null || true
+                  sdkmanager --install "platforms;android-37.0" "build-tools;37.0.0"
+
+            - name: Unit tests
+              working-directory: android
+              run: ./gradlew testDebugUnitTest
+
+            - name: Print app version
+              working-directory: android
+              run: ./gradlew -q :app:printAppVersion
+
+    publish:
+        needs: gate
+        if: github.ref == 'refs/heads/master'
+        runs-on: ubuntu-latest
+        timeout-minutes: 45
+        outputs:
+            versionName: ${{ steps.version.outputs.versionName }}
+            versionCode: ${{ steps.version.outputs.versionCode }}
+            tag: ${{ steps.version.outputs.tag }}
+            track: ${{ steps.track.outputs.name }}
+        steps:
+            - name: Checkout
+              # Full history: versionCode counts first-parent commits, and a shallow clone fails
+              # that check in android/app/build.gradle.kts.
+              uses: actions/checkout@v7
+              with:
+                  fetch-depth: 0
+
+            - name: Check publishing secrets
+              env:
+                  VHS_UPLOAD_KEYSTORE_BASE64: ${{ secrets.VHS_UPLOAD_KEYSTORE_BASE64 }}
+                  VHS_UPLOAD_STORE_PASSWORD: ${{ secrets.VHS_UPLOAD_STORE_PASSWORD }}
+                  VHS_UPLOAD_KEY_PASSWORD: ${{ secrets.VHS_UPLOAD_KEY_PASSWORD }}
+                  VHS_PLAY_SERVICE_ACCOUNT_JSON: ${{ secrets.VHS_PLAY_SERVICE_ACCOUNT_JSON }}
+                  VHS_INFISICAL_CLIENT_ID: ${{ secrets.VHS_INFISICAL_CLIENT_ID }}
+                  VHS_INFISICAL_CLIENT_SECRET: ${{ secrets.VHS_INFISICAL_CLIENT_SECRET }}
+                  VHS_INFISICAL_PROJECT_ID: ${{ secrets.VHS_INFISICAL_PROJECT_ID }}
+              run: |
+                  set -euo pipefail
+                  missing=""
+                  for name in VHS_UPLOAD_KEYSTORE_BASE64 VHS_UPLOAD_STORE_PASSWORD VHS_UPLOAD_KEY_PASSWORD VHS_PLAY_SERVICE_ACCOUNT_JSON VHS_INFISICAL_CLIENT_ID VHS_INFISICAL_CLIENT_SECRET VHS_INFISICAL_PROJECT_ID; do
+                      if [ -z "${!name}" ]; then missing="$missing $name"; fi
+                  done
+                  if [ -n "$missing" ]; then
+                      echo "::error::Missing repository secrets:$missing. Add them under Settings > Secrets and variables > Actions."
+                      exit 1
+                  fi
+
+            - name: Set up JDK 21
+              uses: actions/setup-java@v4
+              with:
+                  distribution: temurin
+                  java-version: "21"
+
+            - name: Set up Gradle
+              uses: gradle/actions/setup-gradle@v4
+
+            - name: Set up Android SDK
+              uses: android-actions/setup-android@v4
+
+            - name: Install SDK packages
+              run: |
+                  yes | sdkmanager --licenses >/dev/null || true
+                  sdkmanager --install "platforms;android-37.0" "build-tools;37.0.0"
+
+            - name: Prepare signing and Play credentials
+              env:
+                  KEYSTORE_BASE64: ${{ secrets.VHS_UPLOAD_KEYSTORE_BASE64 }}
+                  STORE_PASSWORD: ${{ secrets.VHS_UPLOAD_STORE_PASSWORD }}
+                  KEY_PASSWORD: ${{ secrets.VHS_UPLOAD_KEY_PASSWORD }}
+                  SERVICE_ACCOUNT_JSON: ${{ secrets.VHS_PLAY_SERVICE_ACCOUNT_JSON }}
+              run: |
+                  set -euo pipefail
+                  umask 077
+                  mkdir -p "$RUNNER_TEMP/vhsfamily"
+                  printf '%s' "$KEYSTORE_BASE64" | base64 --decode > "$RUNNER_TEMP/vhsfamily/upload.keystore"
+                  printf '%s' "$SERVICE_ACCOUNT_JSON" > "$RUNNER_TEMP/vhsfamily/play-service-account.json"
+                  test -s "$RUNNER_TEMP/vhsfamily/upload.keystore"
+                  test -s "$RUNNER_TEMP/vhsfamily/play-service-account.json"
+                  python3 - "$RUNNER_TEMP/vhsfamily/release.properties" "$RUNNER_TEMP/vhsfamily/upload.keystore" "$RUNNER_TEMP/vhsfamily/play-service-account.json" <<'PY'
+                  import json, os, sys
+                  props_path, store_path, sa_path = sys.argv[1], sys.argv[2], sys.argv[3]
+                  def escape(value: str) -> str:
+                      return value.replace("\\", "\\\\").replace("\n", "\\n").replace("\r", "\\r")
+                  with open(props_path, "w", encoding="utf-8") as handle:
+                      handle.write(f"storeFile={escape(store_path)}\n")
+                      handle.write(f"storePassword={escape(os.environ['STORE_PASSWORD'])}\n")
+                      handle.write("keyAlias=upload\n")
+                      handle.write(f"keyPassword={escape(os.environ['KEY_PASSWORD'])}\n")
+                  try:
+                      with open(sa_path, encoding="utf-8") as handle:
+                          service_account = json.load(handle)
+                  except Exception:
+                      sys.exit("VHS_PLAY_SERVICE_ACCOUNT_JSON is not valid JSON.")
+                  if service_account.get("type") != "service_account" or not service_account.get("client_email") or not service_account.get("private_key"):
+                      sys.exit("VHS_PLAY_SERVICE_ACCOUNT_JSON is not a Google service account key.")
+                  PY
+
+            - name: Select Play track
+              id: track
+              env:
+                  EVENT_NAME: ${{ github.event_name }}
+                  INPUT_TRACK: ${{ github.event.inputs.track }}
+              run: |
+                  set -euo pipefail
+                  if [ "$EVENT_NAME" = "workflow_dispatch" ]; then
+                      track=${INPUT_TRACK:-beta}
+                  else
+                      track=beta
+                  fi
+                  case "$track" in
+                      internal|alpha|beta|production) ;;
+                      *)
+                          echo "Unexpected Play track: $track" >&2
+                          exit 1
+                          ;;
+                  esac
+                  echo "name=$track" >> "$GITHUB_OUTPUT"
+                  echo "Publishing to Play track $track."
+
+            - name: Resolve app version
+              id: version
+              working-directory: android
+              run: |
+                  set -euo pipefail
+                  if [ "$(git rev-parse --is-shallow-repository)" = "true" ]; then
+                      echo "Shallow git clone: versionCode would be wrong. Fetch full history." >&2
+                      exit 1
+                  fi
+                  version_out=$(./gradlew -q :app:printAppVersion)
+                  printf '%s\n' "$version_out"
+                  version_name=$(printf '%s\n' "$version_out" | sed -n 's/^versionName=//p' | tail -n1)
+                  version_code=$(printf '%s\n' "$version_out" | sed -n 's/^versionCode=//p' | tail -n1)
+                  tag=$(printf '%s\n' "$version_out" | sed -n 's/^tag=//p' | tail -n1)
+                  if [[ ! "$version_name" =~ ^[0-9]+\.[0-9]+\.[0-9]+$ ]]; then
+                      echo "Unexpected versionName: $version_name" >&2
+                      exit 1
+                  fi
+                  if [[ ! "$version_code" =~ ^[0-9]+$ ]] || [ "$version_code" -le 1 ]; then
+                      echo "Unexpected versionCode: $version_code (Play open testing already has versionCode 1)" >&2
+                      exit 1
+                  fi
+                  if [[ ! "$tag" =~ ^android-v[0-9]+\.[0-9]+\.[0-9]+-[0-9]+$ ]]; then
+                      echo "Unexpected tag: $tag" >&2
+                      exit 1
+                  fi
+                  {
+                      echo "versionName=$version_name"
+                      echo "versionCode=$version_code"
+                      echo "tag=$tag"
+                  } >> "$GITHUB_OUTPUT"
+                  echo "Resolved $tag from versionName $version_name and versionCode $version_code."
+
+            - name: Fetch Google server client ID from Infisical
+              id: infisical
+              env:
+                  VHS_INFISICAL_CLIENT_ID: ${{ secrets.VHS_INFISICAL_CLIENT_ID }}
+                  VHS_INFISICAL_CLIENT_SECRET: ${{ secrets.VHS_INFISICAL_CLIENT_SECRET }}
+                  VHS_INFISICAL_PROJECT_ID: ${{ secrets.VHS_INFISICAL_PROJECT_ID }}
+                  VHS_INFISICAL_ENVIRONMENT: ${{ vars.VHS_INFISICAL_ENVIRONMENT || 'prod' }}
+                  VHS_INFISICAL_SECRET_PATH: ${{ vars.VHS_INFISICAL_SECRET_PATH || '/' }}
+                  VHS_INFISICAL_SITE_URL: ${{ vars.VHS_INFISICAL_SITE_URL || 'https://app.infisical.com' }}
+              run: |
+                  set -euo pipefail
+                  python3 - <<'PY'
+                  import json, os, sys, urllib.error, urllib.parse, urllib.request
+
+                  def fail(message: str) -> None:
+                      print(f"::error::{message}", file=sys.stderr)
+                      sys.exit(1)
+
+                  client_id = os.environ.get("VHS_INFISICAL_CLIENT_ID", "")
+                  client_secret = os.environ.get("VHS_INFISICAL_CLIENT_SECRET", "")
+                  project_id = os.environ.get("VHS_INFISICAL_PROJECT_ID", "")
+                  environment = os.environ.get("VHS_INFISICAL_ENVIRONMENT") or "prod"
+                  secret_path = os.environ.get("VHS_INFISICAL_SECRET_PATH") or "/"
+                  site_url = (os.environ.get("VHS_INFISICAL_SITE_URL") or "https://app.infisical.com").rstrip("/")
+                  missing = [name for name, value in [
+                      ("VHS_INFISICAL_CLIENT_ID", client_id),
+                      ("VHS_INFISICAL_CLIENT_SECRET", client_secret),
+                      ("VHS_INFISICAL_PROJECT_ID", project_id),
+                  ] if not value]
+                  if missing:
+                      fail("Missing Infisical credentials: " + ", ".join(missing) + ". Add them under Settings > Secrets and variables > Actions.")
+
+                  parsed = urllib.parse.urlparse(site_url)
+                  if parsed.scheme != "https" and parsed.hostname not in {"localhost", "127.0.0.1", "[::1]"}:
+                      fail(f"Infisical siteUrl must use HTTPS: {site_url}")
+
+                  def request(method: str, path: str, body=None, token=None):
+                      data = None if body is None else json.dumps(body).encode()
+                      headers = {"Content-Type": "application/json"}
+                      if token:
+                          headers["Authorization"] = f"Bearer {token}"
+                      req = urllib.request.Request(site_url + path, data=data, headers=headers, method=method)
+                      try:
+                          with urllib.request.urlopen(req, timeout=10) as response:
+                              return json.load(response)
+                      except urllib.error.HTTPError as error:
+                          fail(f"Infisical {method} {path.split('?', 1)[0]} failed: {error.code}")
+                      except Exception as error:
+                          fail(f"Infisical {method} {path.split('?', 1)[0]} failed: {error}")
+
+                  login = request("POST", "/api/v1/auth/universal-auth/login", {
+                      "clientId": client_id,
+                      "clientSecret": client_secret,
+                  })
+                  token = (login or {}).get("accessToken") or ""
+                  if not token:
+                      fail("Infisical login did not return an access token.")
+                  print(f"::add-mask::{token}")
+
+                  query = urllib.parse.urlencode({
+                      "projectId": project_id,
+                      "environment": environment,
+                      "secretPath": secret_path,
+                      "expandSecretReferences": "true",
+                      "includeImports": "true",
+                  })
+                  payload = request("GET", f"/api/v4/secrets?{query}", token=token)
+                  imported = [secret for item in (payload.get("imports") or []) for secret in (item.get("secrets") or [])]
+                  folder = list(payload.get("secrets") or [])
+                  # Same order as SetMeUp/web/: imported then folder, unprefixed then VHS_, later values win.
+                  ordered = [secret for secret in imported + folder if not str(secret.get("secretKey") or "").startswith("VHS_")]
+                  ordered += [secret for secret in imported + folder if str(secret.get("secretKey") or "").startswith("VHS_")]
+                  values = {}
+                  for secret in ordered:
+                      key = str(secret.get("secretKey") or "")
+                      if key.startswith("VHS_"):
+                          key = key[4:]
+                      if key:
+                          values[key] = secret.get("secretValue") or ""
+                  client = values.get("oauth_google_client_id") or ""
+                  if not client:
+                      fail("Infisical is missing oauth_google_client_id (or VHS_oauth_google_client_id).")
+                  with open(os.environ["GITHUB_ENV"], "a", encoding="utf-8") as handle:
+                      handle.write(f"VHSFAMILY_GOOGLE_SERVER_CLIENT_ID={client}\n")
+                  print("Fetched oauth_google_client_id from Infisical.")
+                  PY
+
+            - name: Publish app bundle
+              working-directory: android
+              env:
+                  VHSFAMILY_RELEASE_PROPERTIES: ${{ runner.temp }}/vhsfamily/release.properties
+                  VHS_PLAY_SERVICE_ACCOUNT_FILE: ${{ runner.temp }}/vhsfamily/play-service-account.json
+                  PLAY_TRACK: ${{ steps.track.outputs.name }}
+              run: |
+                  set -euo pipefail
+                  : "${VHSFAMILY_GOOGLE_SERVER_CLIENT_ID:?Infisical did not provide oauth_google_client_id}"
+                  ./gradlew publishReleaseBundle --track "$PLAY_TRACK"
+
+            - name: Remove signing and Play credentials
+              if: always()
+              run: rm -rf "$RUNNER_TEMP/vhsfamily"
+
+    tag:
+        needs: publish
+        runs-on: ubuntu-latest
+        timeout-minutes: 10
+        permissions:
+            contents: write
+        steps:
+            - name: Checkout
+              uses: actions/checkout@v7
+              with:
+                  persist-credentials: true
+
+            - name: Tag the published commit
+              env:
+                  TAG: ${{ needs.publish.outputs.tag }}
+                  PLAY_TRACK: ${{ needs.publish.outputs.track }}
+              run: |
+                  set -euo pipefail
+                  if [[ ! "$TAG" =~ ^android-v[0-9]+\.[0-9]+\.[0-9]+-[0-9]+$ ]]; then
+                      echo "Refusing unexpected tag: $TAG" >&2
+                      exit 1
+                  fi
+                  case "$PLAY_TRACK" in
+                      internal|alpha|beta|production) ;;
+                      *)
+                          echo "Unexpected Play track: $PLAY_TRACK" >&2
+                          exit 1
+                          ;;
+                  esac
+                  head_sha=$(git rev-parse HEAD)
+                  remote=$(git ls-remote --tags origin "refs/tags/${TAG}" "refs/tags/${TAG}^{}")
+                  existing=$(printf '%s\n' "$remote" | awk -v peel="refs/tags/${TAG}^{}" -v plain="refs/tags/${TAG}" '
+                    $2 == peel { peeled = $1 }
+                    $2 == plain { commit = $1 }
+                    END {
+                      if (peeled != "") print peeled
+                      else print commit
+                    }
+                  ')
+                  if [ -n "$existing" ]; then
+                      if [ "$existing" = "$head_sha" ]; then
+                          echo "Tag $TAG already points at $head_sha."
+                          exit 0
+                      fi
+                      echo "Tag $TAG points at $existing, not $head_sha. Not moving it." >&2
+                      exit 1
+                  fi
+                  git config user.name "github-actions[bot]"
+                  git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+                  git tag -a "$TAG" -m "Published to Google Play track ${PLAY_TRACK}."
+                  git push origin "refs/tags/${TAG}"
+                  echo "Pushed $TAG at $head_sha."

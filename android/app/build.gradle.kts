@@ -1,3 +1,6 @@
+import com.github.triplet.gradle.androidpublisher.ResolutionStrategy
+import java.time.OffsetDateTime
+import java.time.temporal.IsoFields
 import java.util.Properties
 
 plugins {
@@ -5,6 +8,7 @@ plugins {
     alias(libs.plugins.kotlin.compose)
     alias(libs.plugins.kotlin.serialization)
     alias(libs.plugins.roborazzi)
+    alias(libs.plugins.play.publisher)
 }
 
 // Google OAuth client IDs are configuration, not secrets, but stay out of git: read them from
@@ -13,7 +17,33 @@ val localProperties = Properties().apply {
     rootProject.file("local.properties").takeIf { it.exists() }?.inputStream()?.use(::load)
 }
 fun config(name: String, env: String, default: String = "") =
-    localProperties.getProperty(name) ?: System.getenv(env) ?: default
+    localProperties.getProperty(name) ?: providers.gradleProperty(name).orNull ?: System.getenv(env) ?: default
+
+// Runs a git command in the repository and returns its trimmed output, or null when git is unavailable or fails.
+fun gitOutput(vararg args: String): String? =
+    runCatching {
+        val exec = providers.exec {
+            commandLine("git", *args)
+            isIgnoreExitValue = true
+        }
+        if (exec.result.get().exitValue == 0) exec.standardOutput.asText.get().trim().ifEmpty { null } else null
+    }.getOrNull()
+
+// The version comes from the HEAD commit so rebuilding a commit gives the same version:
+// versionCode is the number of commits on master's main line, versionName is 1.<ISO year>.<ISO week><weekday>.
+// Play open testing already has versionCode 1, so a real commit count must be greater than 1.
+// .github/workflows/publish.yml tags android-v<versionName>-<versionCode> with this same formula. Keep them together.
+val appMajorVersion = 1
+val gitIsShallow = gitOutput("rev-parse", "--is-shallow-repository") == "true"
+val gitCommitCount = gitOutput("rev-list", "--first-parent", "--count", "HEAD")?.toIntOrNull()
+val appVersionCode = gitCommitCount ?: 1
+val appVersionName =
+    gitOutput("log", "-1", "--format=%cI", "HEAD")?.let {
+        val date = OffsetDateTime.parse(it).toLocalDate()
+        val year = date.get(IsoFields.WEEK_BASED_YEAR) % 100
+        val week = date.get(IsoFields.WEEK_OF_WEEK_BASED_YEAR)
+        "$appMajorVersion.$year.$week${date.dayOfWeek.value}"
+    } ?: "$appMajorVersion.0.0"
 
 android {
     namespace = "com.vhsfamily.app"
@@ -23,8 +53,8 @@ android {
         applicationId = "com.vhsfamily.app"
         minSdk = 33
         targetSdk = 37
-        versionCode = 1
-        versionName = "1.0"
+        versionCode = appVersionCode
+        versionName = appVersionName
         buildConfigField("String", "GOOGLE_SERVER_CLIENT_ID", "\"${config("vhsfamily.googleServerClientId", "VHSFAMILY_GOOGLE_SERVER_CLIENT_ID")}\"")
         buildConfigField("String", "DEFAULT_SERVER_URL", "\"${config("vhsfamily.serverUrl", "VHSFAMILY_SERVER_URL", "https://vhsfamily.com")}\"")
     }
@@ -98,7 +128,17 @@ android {
             }
         }
     }
-    tasks.matching { it.name == "preReleaseBuild" }.configureEach { dependsOn(checkReleaseSigning) }
+    // Release builds need complete Git history so versionCode stays monotonic for Google Play uploads.
+    val releaseVersionProblem = when {
+        gitIsShallow -> "Release builds require full Git history to compute a monotonic versionCode (run `git fetch --unshallow`)"
+        gitCommitCount == null || gitCommitCount < 1 -> "Release builds require Git commit history to compute versionCode"
+        else -> null
+    }
+    val checkReleaseVersion = tasks.register("checkReleaseVersion") {
+        description = "Fails release builds when Git history cannot produce a valid versionCode."
+        doLast { releaseVersionProblem?.let { throw GradleException(it) } }
+    }
+    tasks.matching { it.name == "preReleaseBuild" }.configureEach { dependsOn(checkReleaseSigning, checkReleaseVersion) }
 
     buildTypes {
         release {
@@ -134,6 +174,58 @@ android {
 
 kotlin {
     jvmToolchain(21)
+}
+
+// Play Console publishing. Tasks are always registered. Credentials are read only when present,
+// so a machine without them can still configure and build. Master pushes publish to track beta
+// (open testing); workflow_dispatch can override the track with PLAY_TRACK or vhsfamily.playTrack.
+val playTrack = sequenceOf(
+    localProperties.getProperty("vhsfamily.playTrack"),
+    providers.gradleProperty("vhsfamily.playTrack").orNull,
+    System.getenv("VHSFAMILY_PLAY_TRACK"),
+    System.getenv("PLAY_TRACK"),
+).firstOrNull { !it.isNullOrBlank() } ?: "beta"
+val playAccount = sequenceOf(
+    localProperties.getProperty("vhsfamily.playServiceAccountFile"),
+    providers.gradleProperty("vhsfamily.playServiceAccountFile").orNull,
+    System.getenv("VHS_PLAY_SERVICE_ACCOUNT_FILE"),
+    System.getenv("VHSFAMILY_PLAY_SERVICE_ACCOUNT_FILE"),
+).firstOrNull { !it.isNullOrBlank() }.orEmpty()
+play {
+    track.set(playTrack)
+    defaultToAppBundles.set(true)
+    if (playAccount.isNotEmpty()) {
+        serviceAccountCredentials.set(file(playAccount))
+        // Keep AUTO so a versionCode that is already higher on Play is left alone and a colliding
+        // code is bumped. Do not use FAIL: Play open testing already has versionCode 1.
+        // AUTO calls the Play API, so it stays off unless a service account is configured and
+        // local bundleRelease keeps defaultConfig.versionCode.
+        resolutionStrategy.set(ResolutionStrategy.AUTO)
+    }
+}
+
+abstract class PrintAppVersionTask : DefaultTask() {
+    @get:Input
+    abstract val versionName: Property<String>
+
+    @get:Input
+    abstract val versionCode: Property<Int>
+
+    @TaskAction
+    fun printVersion() {
+        val name = versionName.get()
+        val code = versionCode.get()
+        println("versionName=$name")
+        println("versionCode=$code")
+        println("tag=android-v$name-$code")
+    }
+}
+
+tasks.register<PrintAppVersionTask>("printAppVersion") {
+    description = "Prints versionName, versionCode and the Play tag for CI."
+    group = "help"
+    versionName.set(appVersionName)
+    versionCode.set(appVersionCode)
 }
 
 dependencies {

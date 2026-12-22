@@ -1,8 +1,11 @@
 # Deploy the public Worker and publish the VPS admin image on pushes to master.
+# Pushes that only change the Android app (android/**) do not deploy: those publish the Android app instead.
 name: Deploy VHS Family
 on:
     push:
         branches: [master]
+        paths-ignore:
+            - "android/**"
     workflow_dispatch:
 concurrency:
     group: deploy
