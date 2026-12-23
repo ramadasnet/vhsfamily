@@ -1,5 +1,9 @@
 # Changelog
 
+## 26.523.201
+
+- Updated dependencies.
+
 ## 26.516.201
 
 - Updated dependencies.
