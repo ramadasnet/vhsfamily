@@ -76,7 +76,8 @@ class ApiClient(private val context: Context, private val settings: AppSettings)
     private suspend fun send(path: String, method: String, body: String?): String = withContext(Dispatchers.IO) {
         val builder = Request.Builder().url(resolve(path))
             .method(method, body?.toRequestBody(JSON) ?: if (method == "GET") null else ByteArray(0).toRequestBody(JSON))
-        token?.let { builder.header("Authorization", "Bearer $it") }
+        val bearer = token
+        bearer?.let { builder.header("Authorization", "Bearer $it") }
         val response = try {
             http.newCall(builder.build()).execute()
         } catch (error: IOException) {
@@ -84,7 +85,8 @@ class ApiClient(private val context: Context, private val settings: AppSettings)
         }
         response.use {
             val text = it.body.string()
-            if (it.code == 401) {
+            // Without a bearer token a 401 is a rejected sign-in, not an expired session: show the server's reason.
+            if (it.code == 401 && bearer != null) {
                 withContext(Dispatchers.Main) { onUnauthorized?.invoke() }
                 throw ApiException(string(R.string.session_expired), 401)
             }

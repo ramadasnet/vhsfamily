@@ -2,15 +2,17 @@ package com.vhsfamily.app.data
 
 import android.app.Activity
 import android.net.Uri
+import android.util.Log
+import androidx.annotation.StringRes
 import androidx.core.net.toUri
 import androidx.credentials.CredentialManager
 import androidx.credentials.CustomCredential
 import androidx.credentials.GetCredentialRequest
-import androidx.credentials.exceptions.GetCredentialCancellationException
 import androidx.credentials.exceptions.GetCredentialException
 import androidx.credentials.exceptions.NoCredentialException
 import com.google.android.libraries.identity.googleid.GetSignInWithGoogleOption
 import com.google.android.libraries.identity.googleid.GoogleIdTokenCredential
+import com.google.android.libraries.identity.googleid.GoogleIdTokenParsingException
 import java.io.IOException
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
@@ -84,6 +86,7 @@ class Session(private val app: VhsApplication) {
         } catch (_: Exception) {
             throw ApiException(api.string(R.string.could_not_save_sign_in))
         }
+        pendingWebState = null
         api.token = response.token
         remember(response.user, response.family)
         mutable.update { it.copy(user = response.user, family = response.family, error = null) }
@@ -113,6 +116,7 @@ class Session(private val app: VhsApplication) {
     /** Sign in with Google through Credential Manager, then exchange the ID token at /api/auth/google. */
     suspend fun signInWithGoogle(activity: Activity) {
         if (mutable.value.signingIn) return
+        pendingWebState = null
         if (BuildConfig.GOOGLE_SERVER_CLIENT_ID.isBlank()) {
             mutable.update { it.copy(error = api.string(R.string.google_not_configured)) }
             return
@@ -127,11 +131,12 @@ class Session(private val app: VhsApplication) {
             }
             val idToken = GoogleIdTokenCredential.createFrom(credential.data).idToken
             accept(api.request("/api/auth/google", "POST", GoogleBody(idToken)))
-        } catch (_: GetCredentialCancellationException) {
-        } catch (_: NoCredentialException) {
-            mutable.update { it.copy(error = api.string(R.string.google_no_account)) }
         } catch (error: GetCredentialException) {
-            mutable.update { it.copy(error = error.message ?: api.string(R.string.could_not_open_sign_in)) }
+            Log.w(TAG, "Google sign-in failed: ${error.type}", error)
+            mutable.update { it.copy(error = api.string(googleSignInError(error))) }
+        } catch (error: GoogleIdTokenParsingException) {
+            Log.w(TAG, "Google sign-in returned an unreadable token", error)
+            mutable.update { it.copy(error = api.string(R.string.google_no_token)) }
         } catch (error: ApiException) {
             mutable.update { it.copy(error = error.message) }
         } finally {
@@ -150,8 +155,11 @@ class Session(private val app: VhsApplication) {
         return api.resolve("/auth/app?state=$state").toString().toUri()
     }
 
+    /**
+     * The web tab closed. The pending state stays valid: browsers without Auth Tab report a cancelled result
+     * just before the `vhsfamily://auth` deep link arrives, and that link still has to complete the sign-in.
+     */
     fun webSignInEnded(error: String? = null) {
-        pendingWebState = null
         mutable.update { it.copy(signingIn = false, error = error ?: it.error) }
     }
 
@@ -181,4 +189,16 @@ class Session(private val app: VhsApplication) {
 
     @Serializable
     data class CodeBody(val code: String)
+
+    private companion object {
+        const val TAG = "Session"
+    }
 }
+
+/**
+ * Message for a failed Google sign-in. Play Services also reports an unregistered package or signing certificate
+ * as a user cancellation, so cancellations must not be silent.
+ */
+@StringRes
+internal fun googleSignInError(error: GetCredentialException): Int =
+    if (error is NoCredentialException) R.string.google_no_account else R.string.google_not_completed

@@ -13,6 +13,7 @@
     <string name="sign_in_footer">A private home for your family films.</string>
     <string name="google_no_token">Google did not return an identity token.</string>
     <string name="google_not_configured">Sign in with Google is not configured in this build. Use other sign-in options.</string>
+    <string name="google_not_completed">Google sign-in didn\'t complete. Try again or use other sign-in options.</string>
     <string name="callback_invalid">The sign-in callback was invalid.</string>
     <string name="could_not_open_sign_in">Could not open sign-in.</string>
     <string name="could_not_save_sign_in">Could not securely save your sign-in.</string>
