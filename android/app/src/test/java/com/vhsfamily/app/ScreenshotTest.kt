@@ -8,6 +8,7 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.test.junit4.createComposeRule
 import androidx.compose.ui.test.onRoot
 import com.github.takahirom.roborazzi.RobolectricDeviceQualifiers
@@ -66,6 +67,11 @@ class ScreenshotTest {
 
     @Test
     fun signIn() = capture("sign-in") { SignInScreen(SessionState(restoring = false), {}, {}, {}, nativeGoogle = true) }
+
+    @Test
+    fun signInError() = capture("sign-in-error") {
+        SignInScreen(SessionState(restoring = false, error = stringResource(R.string.google_not_completed)), {}, {}, {}, nativeGoogle = true)
+    }
 
     @Test
     @Config(qualifiers = "+pt-rBR")

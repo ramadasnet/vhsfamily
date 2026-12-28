@@ -10,6 +10,7 @@
     <string name="sign_in_footer">Um lar privado para os filmes da sua família.</string>
     <string name="google_no_token">O Google não retornou um token de identidade.</string>
     <string name="google_not_configured">O login com o Google não está configurado nesta versão. Use outras opções de acesso.</string>
+    <string name="google_not_completed">O login com o Google não foi concluído. Tente novamente ou use outras opções de acesso.</string>
     <string name="callback_invalid">O retorno de autenticação era inválido.</string>
     <string name="could_not_open_sign_in">Não foi possível abrir a autenticação.</string>
     <string name="could_not_save_sign_in">Não foi possível salvar seu acesso com segurança.</string>

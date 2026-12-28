@@ -76,6 +76,8 @@ fun SignInScreen(state: SessionState, onGoogle: () -> Unit, onOtherOptions: () -
                 Text(stringResource(R.string.sign_in_subtitle), color = Secondary, lineHeight = 22.sp)
             }
             Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
+                // Above the buttons, so short screens don't push a failed sign-in's message out of view.
+                state.error?.let { ErrorBanner(it) }
                 if (nativeGoogle) Button(
                     onClick = onGoogle,
                     enabled = !state.signingIn,
@@ -94,7 +96,6 @@ fun SignInScreen(state: SessionState, onGoogle: () -> Unit, onOtherOptions: () -
                     Text(stringResource(R.string.other_sign_in), color = Color.White)
                 }
             }
-            state.error?.let { ErrorBanner(it) }
             Text(
                 stringResource(R.string.sign_in_footer),
                 Modifier.fillMaxWidth(),

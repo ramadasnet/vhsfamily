@@ -50,8 +50,12 @@ Debug builds expose a Server URL field in Settings (also before sign-in). Use `h
 
 ### Google Cloud Console
 
-1. In the Google Cloud project that holds the web OAuth client, create an OAuth client of type **Android** for package `com.vhsfamily.app` with the SHA-1 of each signing certificate: the debug keystore (`keytool -list -v -keystore ~/.android/debug.keystore -alias androiddebugkey -storepass android`), the upload key, and the Play App Signing key from Play Console → Setup → App signing. The Android client ID is not used in code; it authorizes the package + certificate.
+1. In the Google Cloud project that holds the web OAuth client, create an OAuth client of type **Android** for package `com.vhsfamily.app` with the SHA-1 of each signing certificate: the debug keystore (`keytool -list -v -keystore ~/.android/debug.keystore -alias androiddebugkey -storepass android`), the upload key, and the Play App Signing key from Play Console → Protected with Play → Play Store protection → Manage Play app signing. The Android client ID is not used in code; it authorizes the package + certificate.
 2. Put the **Web** client ID in `vhsfamily.googleServerClientId`.
+
+An Android client holds one SHA-1, so each signing certificate needs its own client. Installs from Play are signed with the Play App Signing key, not the upload key. With quantum-ready signing Play lists three app signing keys, and all three have to be registered.
+
+If the Google button returns to the sign-in screen with "Google sign-in didn't complete", check the certificate first: Play Services can report an unregistered package or SHA-1 as a user cancellation. `adb logcat -s Session:W` shows the exception, and `adb logcat | grep UNREGISTERED_ON_API_CONSOLE` the Play Services reason.
 
 The package name is the one the Android client is bound to; the OAuth consent screen's authorised domain (currently ramadas.net) only governs the consent-screen homepage and privacy links. Add vhsfamily.com there if the consent screen should describe the app under its own domain.
 
