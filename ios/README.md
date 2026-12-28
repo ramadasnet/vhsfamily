@@ -10,6 +10,18 @@ From the repository root:
 xcodebuild -project ios/VHSFamily.xcodeproj -scheme VHSFamily -destination 'platform=iOS Simulator,name=iPhone 17 Pro,OS=26.5' build
 ```
 
+## Tests
+
+```sh
+xcodebuild test -project ios/VHSFamily.xcodeproj -scheme VHSFamily -destination 'platform=iOS Simulator,name=iPhone 17 Pro'
+```
+
+`VHSFamilyTests` (Swift Testing, inside the app) covers trip detection, the API client and upload preparation. `VHSFamilyUITests` covers cold launch and returning from the background. Tests need no account: the scheme and the UI tests pass `-serverURL http://127.0.0.1:9`, an address with no server behind it, and Debug builds read it as the server setting. Keep that argument in new tests, so they never reach production.
+
+The [iOS workflow](../.github/workflows/ios.yml) runs these tests and an unsigned Release build on a GitHub Mac for non-`master` pushes that change non-Markdown files under `ios/` (or the workflow itself), and it can also be triggered manually. It publishes nothing.
+
+## Server
+
 The server defaults to https://vhsfamily.com. Debug builds expose a Server URL field in Settings (also available before sign-in); use http://localhost:3003 for the simulator. Changing servers signs out. Release builds cannot override the server.
 
 Set `NUXT_APPLE_BUNDLE_ID=com.vhsfamily.app` in the backend environment (or use your build's bundle identifier). The value must match the signed app; the native Apple button is hidden when it is unset. The native flow does not require a Services ID or private key. To enable Apple under **Other sign-in options**, configure the separate [web Sign in with Apple settings](../README.md#sign-in-with-apple).
