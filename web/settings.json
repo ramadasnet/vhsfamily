@@ -41,7 +41,7 @@
     "public": {
         "app": {"name": "VHS Family"},
         "site": {"url": "https://vhsfamily.com"},
-        "ios": {"testflight": {"url": ""}},
+        "ios": {"testflight": {"url": "https://testflight.apple.com/join/R3rrYVXg"}},
         "android": {"apk": {"url": ""}},
         "windows": {"installer": {"url": ""}}
     },
