@@ -18,7 +18,7 @@ xcodebuild test -project ios/VHSFamily.xcodeproj -scheme VHSFamily -destination 
 
 `VHSFamilyTests` (Swift Testing, inside the app) covers trip detection, the API client and upload preparation. `VHSFamilyUITests` covers cold launch and returning from the background. Tests need no account: the scheme and the UI tests pass `-serverURL http://127.0.0.1:9`, an address with no server behind it, and Debug builds read it as the server setting. Keep that argument in new tests, so they never reach production.
 
-The [iOS workflow](../.github/workflows/ios.yml) runs these tests and an unsigned Release build on a GitHub Mac for every branch push that changes `ios/`. It doesn't run on `master` and publishes nothing.
+The [iOS workflow](../.github/workflows/ios.yml) runs these tests and an unsigned Release build on a GitHub Mac for non-`master` pushes that change non-Markdown files under `ios/` (or the workflow itself), and it can also be triggered manually. It publishes nothing.
 
 ## Server
 
