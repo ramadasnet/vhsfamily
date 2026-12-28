@@ -1,5 +1,6 @@
 package com.vhsfamily.app.data
 
+import android.app.Activity
 import android.app.Application
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -24,9 +25,11 @@ import kotlinx.coroutines.test.resetMain
 import kotlinx.coroutines.test.setMain
 import okhttp3.HttpUrl.Companion.toHttpUrl
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertNull
 import org.junit.Rule
 import org.junit.Test
 import org.junit.runner.RunWith
+import org.robolectric.Robolectric
 import org.robolectric.RobolectricTestRunner
 import org.robolectric.annotation.Config
 import java.net.ServerSocket
@@ -90,6 +93,19 @@ class SignInTest {
         session.completeWebSignIn("vhsfamily://auth?state=$state".toUri())
         // The link was processed (it has no code), not ignored.
         assertEquals(context.getString(R.string.callback_invalid), session.state.value.error)
+    }
+
+    @Test
+    @Config(application = VhsApplication::class)
+    fun startingGoogleSignInClearsPendingWebSignIn() = runBlocking {
+        val session = VhsApplication.instance.session
+        val state = session.beginWebSignIn().getQueryParameter("state")
+        session.webSignInEnded()
+        session.signInWithGoogle(Robolectric.buildActivity(Activity::class.java).create().get())
+        session.clearError()
+        session.completeWebSignIn("vhsfamily://auth?state=$state".toUri())
+        // The old browser deep link is ignored once native Google sign-in has started.
+        assertNull(session.state.value.error)
     }
 
     @Test

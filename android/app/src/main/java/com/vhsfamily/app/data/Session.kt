@@ -86,6 +86,7 @@ class Session(private val app: VhsApplication) {
         } catch (_: Exception) {
             throw ApiException(api.string(R.string.could_not_save_sign_in))
         }
+        pendingWebState = null
         api.token = response.token
         remember(response.user, response.family)
         mutable.update { it.copy(user = response.user, family = response.family, error = null) }
@@ -115,6 +116,7 @@ class Session(private val app: VhsApplication) {
     /** Sign in with Google through Credential Manager, then exchange the ID token at /api/auth/google. */
     suspend fun signInWithGoogle(activity: Activity) {
         if (mutable.value.signingIn) return
+        pendingWebState = null
         if (BuildConfig.GOOGLE_SERVER_CLIENT_ID.isBlank()) {
             mutable.update { it.copy(error = api.string(R.string.google_not_configured)) }
             return
