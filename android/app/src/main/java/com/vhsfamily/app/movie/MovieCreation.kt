@@ -45,16 +45,28 @@ data class CreateMovieUiState(
     val movie: File? = null,
     val title: String = "",
     val error: String? = null,
+    /** Set while another album's film renders, which blocks starting this one. */
+    val busyAlbum: String? = null,
     val saving: Boolean = false,
+    val uploading: Boolean = false,
     val saved: Boolean = false,
     val queued: Boolean = false,
 ) {
     val totalCount: Int get() = onDeviceCount + missingCount
+
+    /** The state as seen from [id]: a film, its progress and its errors only show in the album that started them. */
+    fun forAlbum(id: String, name: String): CreateMovieUiState = if (albumId == id) copy(albumName = name) else CreateMovieUiState(
+        albumId = id,
+        albumName = name,
+        mood = mood,
+        length = length,
+        busyAlbum = albumName.takeIf { stage != null || saving || uploading },
+    )
 }
 
 /**
  * App-wide movie creation scoped to an album, so a film keeps rendering even if the sheet is closed. Working files live
- * in the cache; only the finished movie is kept until "Make another movie" or opening another album.
+ * in the cache; only the finished movie is kept, until "Make another movie" or a new creation.
  */
 class MovieCreation(private val app: VhsApplication) {
     // Anything left here belongs to a process that died mid-creation.
@@ -64,39 +76,24 @@ class MovieCreation(private val app: VhsApplication) {
     private var work: Job? = null
     private var folder: File? = null
 
-    /** Prepares state for [albumId]; clears a finished movie from a different album unless a render is active. */
-    fun bindAlbum(albumId: String, albumName: String) {
-        val current = mutableState.value
-        if (work != null && current.albumId != albumId) return
-        if (current.albumId != albumId && current.movie != null) {
-            folder?.deleteRecursively()
-            folder = null
-            mutableState.update {
-                it.copy(albumId = albumId, albumName = albumName, movie = null, title = "", saved = false, queued = false, error = null)
-            }
-        } else {
-            mutableState.update { it.copy(albumId = albumId, albumName = albumName, error = null) }
-        }
-    }
-
     fun setMood(mood: MovieMood) = mutableState.update { it.copy(mood = mood) }
 
     fun setLength(seconds: Int) = mutableState.update { it.copy(length = seconds) }
 
     fun setTitle(title: String) = mutableState.update { it.copy(title = title) }
 
-    fun setError(error: String?) = mutableState.update { it.copy(error = error) }
-
-    fun markQueued() = mutableState.update { it.copy(queued = true, error = null) }
-
     fun create(albumId: String, albumName: String, sources: List<MovieSource>) {
-        if (work != null) return
         val request = state.value
+        if (work != null || request.saving || request.uploading) return
+        folder?.deleteRecursively()
         val target = request.length.toDouble()
         val directory = File(root, UUID.randomUUID().toString())
         folder = directory
         mutableState.update {
-            it.copy(albumId = albumId, albumName = albumName, error = null, progress = 0.0, stage = MovieStage.Picking)
+            it.copy(
+                albumId = albumId, albumName = albumName, error = null, progress = 0.0, stage = MovieStage.Picking,
+                movie = null, title = "", saved = false, queued = false,
+            )
         }
         work = app.scope.launch {
             var movie: File? = null
@@ -139,6 +136,24 @@ class MovieCreation(private val app: VhsApplication) {
         folder?.deleteRecursively()
         folder = null
         mutableState.update { it.copy(movie = null, title = "", saved = false, queued = false, error = null) }
+    }
+
+    /** Queues the film for the album it was made from; the upload queue copies it before this finishes. */
+    fun upload() {
+        val current = state.value
+        val movie = current.movie ?: return
+        if (current.uploading || current.queued) return
+        mutableState.update { it.copy(uploading = true, error = null) }
+        app.scope.launch {
+            try {
+                withContext(Dispatchers.IO) { app.uploads.enqueue(localFiles = listOf(movie), albumId = current.albumId, title = current.title.trim()) }
+                mutableState.update { it.copy(queued = true) }
+            } catch (error: Exception) {
+                mutableState.update { it.copy(error = error.message ?: error.toString()) }
+            } finally {
+                mutableState.update { it.copy(uploading = false) }
+            }
+        }
     }
 
     /** Copies the film into Movies/VHS Family through MediaStore; no permission is needed for the app's own files. */

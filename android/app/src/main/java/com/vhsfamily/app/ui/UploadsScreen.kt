@@ -5,15 +5,16 @@ import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
-import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.shape.RoundedCornerShape
-import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.outlined.Close
 import androidx.compose.material.icons.outlined.ErrorOutline
@@ -131,26 +132,27 @@ fun UploadsSheetContent(
     onDismiss: () -> Unit,
 ) {
     val hasFinished = jobs.any { it.terminal }
-    Column(
-        Modifier.verticalScroll(rememberScrollState()).padding(horizontal = 22.dp).navigationBarsPadding(),
+    LazyColumn(
+        Modifier.padding(horizontal = 22.dp).navigationBarsPadding(),
+        contentPadding = PaddingValues(bottom = 34.dp),
         verticalArrangement = Arrangement.spacedBy(18.dp),
     ) {
-        Row(verticalAlignment = Alignment.CenterVertically) {
-            Text(stringResource(R.string.uploads_title), Modifier.weight(1f), style = MaterialTheme.typography.titleLarge, fontWeight = FontWeight.Bold)
-            if (hasFinished) {
-                TextButton(onClick = onClearFinished) { Text(stringResource(R.string.uploads_clear_finished)) }
+        item {
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                Text(stringResource(R.string.uploads_title), Modifier.weight(1f), style = MaterialTheme.typography.titleLarge, fontWeight = FontWeight.Bold)
+                if (hasFinished) {
+                    TextButton(onClick = onClearFinished) { Text(stringResource(R.string.uploads_clear_finished)) }
+                }
+                TextButton(onClick = onDismiss) { Text(stringResource(R.string.done)) }
             }
-            TextButton(onClick = onDismiss) { Text(stringResource(R.string.done)) }
         }
-        storageError?.let { ErrorBanner(it) }
+        storageError?.let { item { ErrorBanner(it) } }
         if (jobs.isEmpty()) {
-            CollectionEmpty(stringResource(R.string.uploads_empty_title), stringResource(R.string.uploads_empty_subtitle))
-        } else {
-            jobs.forEach { job ->
-                UploadCard(job, status(job), { onRetry(job) }, { onCancel(job) })
-            }
+            item { CollectionEmpty(stringResource(R.string.uploads_empty_title), stringResource(R.string.uploads_empty_subtitle)) }
         }
-        Spacer(Modifier.size(16.dp))
+        items(jobs, key = { it.id }) { job ->
+            UploadCard(job, status(job), { onRetry(job) }, { onCancel(job) })
+        }
     }
 }
 

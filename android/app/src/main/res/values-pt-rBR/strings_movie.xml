@@ -22,11 +22,8 @@
         <item quantity="many">%1$d de %2$d itens neste dispositivo</item>
         <item quantity="other">%1$d de %2$d itens neste dispositivo</item>
     </plurals>
-    <plurals name="movie_partial_on_device_body">
-        <item quantity="one">Por padrão, seu vídeo de destaques usa os %1$d itens já presentes neste dispositivo. Baixe o %2$d item restante para incluir tudo.</item>
-        <item quantity="many">Por padrão, seu vídeo de destaques usa os %1$d itens já presentes neste dispositivo. Baixe os %2$d itens restantes para incluir tudo.</item>
-        <item quantity="other">Por padrão, seu vídeo de destaques usa os %1$d itens já presentes neste dispositivo. Baixe os %2$d itens restantes para incluir tudo.</item>
-    </plurals>
+    <string name="movie_partial_on_device_body">Por padrão, seu vídeo de destaques usa só a mídia já presente neste dispositivo. Baixe os itens que faltam para incluir tudo.</string>
+    <string name="movie_busy_other_album">Um vídeo de destaques de %1$s está em andamento. Você pode criar este quando ele terminar.</string>
     <plurals name="movie_download_missing">
         <item quantity="one">Baixar %d item faltando</item>
         <item quantity="many">Baixar %d itens faltando</item>

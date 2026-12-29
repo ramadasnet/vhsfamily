@@ -206,7 +206,10 @@ class UploadQueue(private val app: VhsApplication) {
 
     /** Removes completed and cancelled jobs of the current account from the queue list. */
     fun clearFinished() = synchronized(lock) {
-        persist(mutableJobs.value.filterNot { it.terminal && owns(it) })
+        val (finished, rest) = mutableJobs.value.partition { it.terminal && owns(it) }
+        // Usually gone already, unless the process died right after the job finished.
+        finished.forEach { folder(it.id).deleteRecursively() }
+        persist(rest)
     }
 
     /** Re-drives owned jobs after sign-in; jobs of another account or server wait without being discarded. */

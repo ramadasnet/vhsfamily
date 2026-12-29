@@ -44,7 +44,8 @@ class AlbumMediaStore(
     private val json = Json { ignoreUnknownKeys = true }
     private val mapSerializer = MapSerializer(String.serializer(), String.serializer())
     private val lock = Any()
-    private var uploadedIndex: MutableMap<String, String> = loadIndex()
+    // Lazy so the file is read by the background callers, not by whoever creates the store.
+    private val uploadedIndex: MutableMap<String, String> by lazy { loadIndex() }
 
     private fun loadIndex(): MutableMap<String, String> = runCatching {
         if (indexFile.exists()) json.decodeFromString(mapSerializer, indexFile.readText()).toMutableMap() else mutableMapOf()
@@ -182,16 +183,18 @@ class AlbumMediaStore(
         for (item in items) {
             val recorded = item.recordedAt?.toLong() ?: continue
             val expectedSize = item.sizeBytes.toLong()
-            val hit = entries.firstOrNull { (_, taken, size) ->
-                size == expectedSize && abs(taken - recorded) <= DATE_TOLERANCE_MS
-            }
-            if (hit != null) matches += item to hit.first
+            // Closest capture time first, and each local file stands for one album item only.
+            val hit = entries.filter { (_, taken, size) -> size == expectedSize && abs(taken - recorded) <= DATE_TOLERANCE_MS }
+                .minByOrNull { (_, taken, _) -> abs(taken - recorded) } ?: continue
+            entries -= hit
+            matches += item to hit.first
         }
         return matches
     }
 
-    private fun hasPermission(permission: String): Boolean =
-        ContextCompat.checkSelfPermission(context, permission) == PackageManager.PERMISSION_GRANTED
+    /** Full read access, or the user's "selected photos and videos" grant, which limits what MediaStore returns. */
+    private fun hasPermission(permission: String): Boolean = listOf(permission, Manifest.permission.READ_MEDIA_VISUAL_USER_SELECTED)
+        .any { ContextCompat.checkSelfPermission(context, it) == PackageManager.PERMISSION_GRANTED }
 
     private fun persistIndex() {
         try {

@@ -120,7 +120,6 @@ fun CreateMovieRoute(
     }
 
     LaunchedEffect(album.id, media) {
-        movies.bindAlbum(album.id, album.name)
         refreshAvailability()
     }
 
@@ -135,9 +134,8 @@ fun CreateMovieRoute(
         onDispose { view.keepScreenOn = false }
     }
 
-    val uiState = baseState.copy(
-        albumId = album.id,
-        albumName = album.name,
+    val albumState = baseState.forAlbum(album.id, album.name)
+    val uiState = albumState.copy(
         onDeviceCount = availability.onDeviceCount,
         missingCount = availability.missingCount,
         checkingMedia = checkingMedia,
@@ -145,7 +143,7 @@ fun CreateMovieRoute(
         downloadedCount = downloadedCount,
         downloadTotal = downloadTotal,
         downloadProgress = downloadProgress,
-        error = downloadError ?: baseState.error,
+        error = downloadError ?: albumState.error,
     )
 
     CreateMovieScreen(
@@ -183,23 +181,7 @@ fun CreateMovieRoute(
         },
         onCancel = movies::cancel,
         onTitle = movies::setTitle,
-        onUpload = {
-            val movie = baseState.movie ?: return@CreateMovieScreen
-            scope.launch {
-                try {
-                    withContext(Dispatchers.IO) {
-                        app.uploads.enqueue(
-                            localFiles = listOf(movie),
-                            albumId = album.id,
-                            title = baseState.title.trim(),
-                        )
-                    }
-                    movies.markQueued()
-                } catch (error: ApiException) {
-                    movies.setError(error.message)
-                }
-            }
-        },
+        onUpload = movies::upload,
         onSave = movies::save,
         onAnother = movies::reset,
         onClose = onClose,
@@ -298,13 +280,14 @@ private fun SetupSection(
         Text(stringResource(R.string.movie_short_selection), style = MaterialTheme.typography.bodySmall, color = Secondary)
         Button(
             onClick = onMake,
-            enabled = state.onDeviceCount > 0 && !state.downloading && !state.checkingMedia,
+            enabled = state.onDeviceCount > 0 && !state.downloading && !state.checkingMedia && state.busyAlbum == null,
             modifier = Modifier.fillMaxWidth(),
         ) {
             Icon(Icons.Outlined.AutoFixHigh, null, Modifier.size(18.dp))
             Spacer(Modifier.size(8.dp))
             Text(stringResource(R.string.movie_make), Modifier.padding(vertical = 8.dp))
         }
+        state.busyAlbum?.let { Text(stringResource(R.string.movie_busy_other_album, it), style = MaterialTheme.typography.bodySmall, color = Secondary) }
     }
 }
 
@@ -375,7 +358,7 @@ private fun MediaAvailabilityCard(
                         color = Tape,
                     )
                     Text(
-                        pluralStringResource(R.plurals.movie_partial_on_device_body, state.missingCount, state.onDeviceCount, state.missingCount),
+                        stringResource(R.string.movie_partial_on_device_body),
                         style = MaterialTheme.typography.bodySmall,
                         color = Secondary,
                     )
@@ -415,7 +398,7 @@ private fun ResultSection(state: CreateMovieUiState, movie: File, onTitle: (Stri
         MoviePreview(movie, Modifier.fillMaxWidth().height(270.dp).clip(RoundedCornerShape(22.dp)))
         Text(stringResource(R.string.movie_premiere), style = SerifTitle)
         OutlinedTextField(state.title, onTitle, Modifier.fillMaxWidth(), label = { Text(stringResource(R.string.movie_title)) }, singleLine = true)
-        Button(onClick = onUpload, enabled = state.title.isNotBlank() && !state.queued, modifier = Modifier.fillMaxWidth()) {
+        Button(onClick = onUpload, enabled = state.title.isNotBlank() && !state.queued && !state.uploading, modifier = Modifier.fillMaxWidth()) {
             Icon(Icons.Outlined.Upload, null, Modifier.size(18.dp))
             Spacer(Modifier.size(8.dp))
             Text(
@@ -434,7 +417,7 @@ private fun ResultSection(state: CreateMovieUiState, movie: File, onTitle: (Stri
             Spacer(Modifier.size(8.dp))
             Text(stringResource(if (state.saved) R.string.movie_saved_to_device else R.string.movie_save_to_device))
         }
-        OutlinedButton(onClick = onAnother, enabled = !state.saving, modifier = Modifier.fillMaxWidth()) {
+        OutlinedButton(onClick = onAnother, enabled = !state.saving && !state.uploading, modifier = Modifier.fillMaxWidth()) {
             Icon(Icons.Outlined.Replay, null, Modifier.size(18.dp))
             Spacer(Modifier.size(8.dp))
             Text(stringResource(R.string.movie_make_another))

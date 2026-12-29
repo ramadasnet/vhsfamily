@@ -179,13 +179,10 @@ class UploadWorker(context: Context, params: WorkerParameters) : CoroutineWorker
             .addFormDataPart("file", "poster.jpg", poster.asRequestBody("image/jpeg".toMediaType()))
             .build()
         send(Request.Builder().url(api.resolve("/api/upload/poster?videoId=${job.videoId}")).post(body))
+        // Before the job turns terminal: a finished job isn't picked up again if the process dies in between.
+        job.sourceUri?.let { app.albumMedia.recordUploaded(job.videoId!!, it) }
         val done = queue.update(job.id) { it.copy(phase = UploadPhase.Done, progress = 1.0, attempts = 0) } ?: return
-        val uploadedId = done.videoId
-        val sourceUri = done.sourceUri
-        if (uploadedId != null && sourceUri != null) {
-            app.albumMedia.recordUploaded(uploadedId, sourceUri)
-        }
-        queue.cleanup(done, releasePermission = sourceUri == null)
+        queue.cleanup(done, releasePermission = false)
         queue.finished()
     }
 

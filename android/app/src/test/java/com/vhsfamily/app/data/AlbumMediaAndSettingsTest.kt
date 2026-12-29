@@ -9,10 +9,12 @@ import androidx.compose.ui.test.assertIsNotEnabled
 import androidx.compose.ui.test.junit4.createComposeRule
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performScrollTo
+import androidx.exifinterface.media.ExifInterface
 import androidx.test.core.app.ApplicationProvider
 import com.vhsfamily.app.R
 import com.vhsfamily.app.movie.CreateMovieScreen
 import com.vhsfamily.app.movie.CreateMovieUiState
+import com.vhsfamily.app.movie.MovieStage
 import com.vhsfamily.app.ui.AlbumDetailScreen
 import com.vhsfamily.app.ui.AlbumDetailState
 import com.vhsfamily.app.ui.FamilySettingsContent
@@ -24,10 +26,13 @@ import com.vhsfamily.app.upload.UploadPreparation
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.ExperimentalCoroutinesApi
+import kotlinx.coroutines.cancelAndJoin
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.runBlocking
 import kotlinx.coroutines.test.resetMain
 import kotlinx.coroutines.test.setMain
+import kotlinx.coroutines.withContext
+import kotlinx.coroutines.withTimeout
 import kotlinx.serialization.json.Json
 import okhttp3.HttpUrl.Companion.toHttpUrl
 import org.junit.Assert.assertEquals
@@ -350,6 +355,54 @@ class AlbumMediaAndSettingsTest {
             }
         }
         compose.onNodeWithText(context.getString(R.string.family_owner_only_rename)).assertIsDisplayed()
-        assertFalse(false)
+        compose.onNodeWithText(context.getString(R.string.family_save)).assertDoesNotExist()
+    }
+
+    @Test
+    fun finishedFilmStaysWithTheAlbumThatMadeIt() {
+        val film = CreateMovieUiState(albumId = "a1", albumName = "Lisbon", movie = File("film.mp4"), title = "Lisbon")
+        assertEquals(film, film.forAlbum("a1", "Lisbon"))
+        val other = film.forAlbum("a2", "Berlin")
+        assertNull(other.movie)
+        assertNull(other.busyAlbum)
+        val rendering = film.copy(movie = null, stage = MovieStage.Rendering).forAlbum("a2", "Berlin")
+        assertNull(rendering.stage)
+        assertEquals("Lisbon", rendering.busyAlbum)
+    }
+
+    @Test
+    fun cancellingAStalledDownloadStopsPromptly() = runBlocking {
+        val dir = File(context.cacheDir, "test-stall-${UUID.randomUUID()}").apply { mkdirs() }
+        try {
+            ServerSocket(0).use { server ->
+                val settings = AppSettings(context)
+                settings.setServerUrl("http://127.0.0.1:${server.localPort}".toHttpUrl())
+                val api = ApiClient(context, settings)
+                val target = File(dir, "v1.mp4")
+                val job = launch(Dispatchers.IO) { api.downloadToFile("/media/v1.mp4", target) }
+                // Accepts the connection and never answers.
+                withContext(Dispatchers.IO) { server.accept() }.use {
+                    withTimeout(5_000) { job.cancelAndJoin() }
+                }
+                assertTrue(job.isCancelled)
+                assertFalse(target.exists())
+            }
+        } finally {
+            dir.deleteRecursively()
+        }
+    }
+
+    @Test
+    fun rotatedPhotoReportsDisplayedSize() = runBlocking {
+        val dir = File(context.cacheDir, "test-exif-${UUID.randomUUID()}").apply { mkdirs() }
+        try {
+            val file = File(dir, "original.jpg")
+            file.outputStream().use { Bitmap.createBitmap(40, 20, Bitmap.Config.ARGB_8888).compress(Bitmap.CompressFormat.JPEG, 90, it) }
+            ExifInterface(file).apply { setAttribute(ExifInterface.TAG_ORIENTATION, "6"); saveAttributes() }
+            val metadata = UploadPreparation.metadata(context, file, null, dir)
+            assertEquals(20 to 40, metadata.width to metadata.height)
+        } finally {
+            dir.deleteRecursively()
+        }
     }
 }

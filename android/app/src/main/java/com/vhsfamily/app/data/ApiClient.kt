@@ -3,8 +3,11 @@ package com.vhsfamily.app.data
 import android.content.Context
 import androidx.annotation.StringRes
 import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.CoroutineStart
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.awaitCancellation
 import kotlinx.coroutines.ensureActive
+import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import kotlinx.serialization.KSerializer
 import kotlinx.serialization.Serializable
@@ -87,9 +90,12 @@ class ApiClient(private val context: Context, private val settings: AppSettings)
         val bearer = token
         bearer?.let { builder.header("Authorization", "Bearer $it") }
         val call = downloadHttp.newCall(builder.build())
+        // Blocking reads don't notice cancellation, so closing the call is what stops a stalled transfer.
+        val watcher = launch(start = CoroutineStart.UNDISPATCHED) { try { awaitCancellation() } finally { call.cancel() } }
         val response = try {
             call.execute()
         } catch (_: IOException) {
+            coroutineContext.ensureActive()
             throw ApiException(string(R.string.network_error))
         }
         response.use { res ->
@@ -124,11 +130,12 @@ class ApiClient(private val context: Context, private val settings: AppSettings)
                 if (!temp.renameTo(destination)) throw IOException("Could not save downloaded media")
             } catch (error: Exception) {
                 temp.delete()
-                if (error is CancellationException) throw error
-                if (error is ApiException) throw error
+                coroutineContext.ensureActive()
+                if (error is CancellationException || error is ApiException) throw error
                 throw ApiException(error.message ?: string(R.string.network_error))
             }
         }
+        watcher.cancel()
     }
 
     private val downloadHttp: OkHttpClient by lazy {

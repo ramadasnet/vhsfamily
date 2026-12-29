@@ -7,7 +7,7 @@
     <string name="movie_downloading_progress">Downloading %1$d of %2$d…</string>
     <string name="movie_album_empty">Add photos or videos to this album first to create a highlights video.</string>
     <plurals name="movie_all_on_device">
-        <item quantity="one">All %d item ready on this device</item>
+        <item quantity="one">%d item ready on this device</item>
         <item quantity="other">All %d items ready on this device</item>
     </plurals>
     <plurals name="movie_none_on_device_title">
@@ -19,10 +19,8 @@
         <item quantity="one">%1$d of %2$d item on this device</item>
         <item quantity="other">%1$d of %2$d items on this device</item>
     </plurals>
-    <plurals name="movie_partial_on_device_body">
-        <item quantity="one">By default, your highlights video uses the %1$d items already on this device. Download the remaining %2$d item to include everything.</item>
-        <item quantity="other">By default, your highlights video uses the %1$d items already on this device. Download the remaining %2$d items to include everything.</item>
-    </plurals>
+    <string name="movie_partial_on_device_body">By default, your highlights video uses only the media already on this device. Download the missing items to include everything.</string>
+    <string name="movie_busy_other_album">A highlights video for %1$s is in progress. You can make this one when it finishes.</string>
     <plurals name="movie_download_missing">
         <item quantity="one">Download %d missing item</item>
         <item quantity="other">Download %d missing items</item>
