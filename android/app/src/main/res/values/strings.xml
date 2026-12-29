@@ -117,6 +117,7 @@
     <string name="status_preparing">Preparing</string>
     <string name="status_uploading">Uploading</string>
     <string name="preparing_your_media">Preparing your media</string>
+    <string name="upload_error_queue">Could not add this to your uploads. Check that your device has free space, then try again.</string>
     <string name="choose_album_for_films">Choose an album for this media.</string>
     <string name="video_unavailable">This media item is no longer available. Choose it again.</string>
     <string name="not_playable">This file cannot be uploaded as a photo or video.</string>

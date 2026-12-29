@@ -142,7 +142,7 @@ class AlbumMediaStore(
             coroutineContext.ensureActive()
             if (cachedFile(item.id) == null) {
                 val destination = targetFile(item)
-                api.downloadToFile(item.streamUrl, destination) { copied, expected ->
+                api.downloadToFile(item.streamUrl, destination, item.sizeBytes.toLong()) { copied, expected ->
                     val itemFraction = if (expected > 0) (copied.toDouble() / expected).coerceIn(0.0, 1.0) else 0.0
                     onProgress(index, total, (index + itemFraction) / total)
                 }

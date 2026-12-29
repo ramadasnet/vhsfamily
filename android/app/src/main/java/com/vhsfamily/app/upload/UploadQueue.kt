@@ -6,6 +6,7 @@ import android.net.Network
 import android.net.NetworkCapabilities
 import android.net.NetworkRequest
 import android.net.Uri
+import android.util.Log
 import androidx.core.net.toUri
 import androidx.work.BackoffPolicy
 import androidx.work.Constraints
@@ -191,7 +192,9 @@ class UploadQueue(private val app: VhsApplication) {
             synchronized(lock) { persist(mutableJobs.value + added) }
         } catch (error: Exception) {
             added.forEach { cleanup(it) }
-            throw error as? ApiException ?: ApiException(error.message ?: error.toString())
+            if (error is ApiException) throw error
+            Log.w("UploadQueue", "Could not queue uploads", error)
+            throw ApiException(app.getString(R.string.upload_error_queue))
         }
         added.forEach { schedule(it.id) }
     }

@@ -52,6 +52,8 @@
     <string name="movie_error_unavailable">Algumas memórias não estão disponíveis neste dispositivo. Baixe-as novamente e tente de novo.</string>
     <string name="movie_error_utility">Tente outras fotos ou vídeos. Estas imagens parecem ser utilitárias.</string>
     <string name="movie_error_encoder">Este dispositivo não conseguiu iniciar a criação do filme.</string>
+    <string name="movie_error_download">Não foi possível baixar toda a mídia deste álbum. Verifique sua conexão e o espaço livre e tente de novo.</string>
+    <string name="movie_error_create">Não foi possível criar seu filme. Verifique se o dispositivo tem espaço livre e tente de novo.</string>
     <string name="movie_error_save">Não foi possível salvar seu filme neste dispositivo.</string>
     <string name="movie_card_family_original">UM ORIGINAL DE FAMÍLIA</string>
     <string name="movie_card_moments">FEITO PARA OS MOMENTOS QUE IMPORTAM</string>

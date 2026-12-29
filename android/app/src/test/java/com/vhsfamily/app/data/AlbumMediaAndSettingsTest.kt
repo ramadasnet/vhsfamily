@@ -17,6 +17,7 @@ import com.vhsfamily.app.R
 import com.vhsfamily.app.movie.CreateMovieScreen
 import com.vhsfamily.app.movie.CreateMovieUiState
 import com.vhsfamily.app.movie.MovieStage
+import com.vhsfamily.app.movie.movieError
 import com.vhsfamily.app.ui.AlbumDetailScreen
 import com.vhsfamily.app.ui.AlbumDetailState
 import com.vhsfamily.app.ui.FamilySettingsContent
@@ -378,6 +379,50 @@ class AlbumMediaAndSettingsTest {
         val rendering = film.copy(movie = null, stage = MovieStage.Rendering).forAlbum("a2", "Berlin")
         assertNull(rendering.stage)
         assertEquals("Lisbon", rendering.busyAlbum)
+    }
+
+    @Test
+    fun partialAndFailedDownloadsNeverCountAsOnDevice() = runBlocking {
+        val body = "a".repeat(1000)
+        // The item says 1024 bytes: a short body with no Content-Length, one cut off before its Content-Length, an empty file and an error page.
+        val responses = listOf(
+            "HTTP/1.1 200 OK\r\nConnection: close\r\n\r\n$body",
+            "HTTP/1.1 200 OK\r\nContent-Length: 1024\r\nConnection: close\r\n\r\n$body",
+            "HTTP/1.1 200 OK\r\nContent-Length: 0\r\nConnection: close\r\n\r\n",
+            "HTTP/1.1 502 Bad Gateway\r\nContent-Length: 1000\r\nConnection: close\r\n\r\n$body",
+        )
+        for (response in responses) {
+            val dir = File(context.cacheDir, "test-partial-${UUID.randomUUID()}")
+            ServerSocket(0).use { server ->
+                val answering = thread {
+                    server.accept().use { socket ->
+                        val reader = socket.getInputStream().bufferedReader()
+                        while (!reader.readLine().isNullOrEmpty()) Unit
+                        socket.getOutputStream().apply { write(response.toByteArray()); flush() }
+                    }
+                }
+                try {
+                    val settings = AppSettings(context).apply { setServerUrl("http://127.0.0.1:${server.localPort}".toHttpUrl()) }
+                    val store = AlbumMediaStore(context, ApiClient(context, settings), File(dir, "downloads"), File(dir, "index.json"))
+                    val item = sampleItem("v1")
+                    val error = runCatching { store.downloadMissing(listOf(item)) }.exceptionOrNull()
+                    assertTrue("$error", error is ApiException)
+                    if (" 200 " in response) assertEquals(context.getString(R.string.movie_error_download), error!!.message)
+                    assertEquals(1, store.resolve(listOf(item)).missingCount)
+                    assertTrue(File(dir, "downloads").listFiles().orEmpty().isEmpty())
+                } finally {
+                    answering.join(2_000)
+                    dir.deleteRecursively()
+                }
+            }
+        }
+    }
+
+    @Test
+    fun movieErrorsHideTechnicalDetails() {
+        val fallback = context.getString(R.string.movie_error_create)
+        assertEquals(fallback, context.movieError(NullPointerException("Attempt to read from field 'java.util.HashMap pj2.a'"), R.string.movie_error_create))
+        assertEquals("Ready to show", context.movieError(ApiException("Ready to show"), R.string.movie_error_create))
     }
 
     @Test

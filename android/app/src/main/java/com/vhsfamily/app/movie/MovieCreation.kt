@@ -1,9 +1,11 @@
 package com.vhsfamily.app.movie
 
 import android.content.ContentValues
+import android.content.Context
 import android.net.Uri
 import android.os.Environment
 import android.provider.MediaStore
+import android.util.Log
 import androidx.annotation.StringRes
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
@@ -17,6 +19,7 @@ import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import com.vhsfamily.app.R
 import com.vhsfamily.app.VhsApplication
+import com.vhsfamily.app.data.ApiException
 import java.io.File
 import java.io.IOException
 import java.util.UUID
@@ -25,6 +28,13 @@ enum class MovieStage(@param:StringRes val label: Int) {
     Picking(R.string.movie_stage_picking),
     Writing(R.string.movie_stage_writing),
     Rendering(R.string.movie_stage_rendering),
+}
+
+/** Text to show for [error]: ours when it was written for people, else [fallback], with the technical detail only in the log. */
+internal fun Context.movieError(error: Exception, @StringRes fallback: Int): String {
+    if (error is ApiException) error.message?.let { return it }
+    Log.e("MovieCreation", "Highlights video failed", error)
+    return getString(fallback)
 }
 
 /** Everything the album highlights screen shows: the setup choices, a running creation, or the finished [movie]. */
@@ -115,7 +125,7 @@ class MovieCreation(private val app: VhsApplication) {
                 movie = result
                 mutableState.update { it.copy(title = story.title, movie = result) }
             } catch (error: Exception) {
-                if (error !is CancellationException) mutableState.update { it.copy(error = error.message ?: error.toString()) }
+                if (error !is CancellationException) mutableState.update { it.copy(error = app.movieError(error, R.string.movie_error_create)) }
             } finally {
                 if (movie == null) {
                     directory.deleteRecursively()
@@ -149,7 +159,7 @@ class MovieCreation(private val app: VhsApplication) {
                 withContext(Dispatchers.IO) { app.uploads.enqueue(localFiles = listOf(movie), albumId = current.albumId, title = current.title.trim()) }
                 mutableState.update { it.copy(queued = true) }
             } catch (error: Exception) {
-                mutableState.update { it.copy(error = error.message ?: error.toString()) }
+                mutableState.update { it.copy(error = app.movieError(error, R.string.upload_error_queue)) }
             } finally {
                 mutableState.update { it.copy(uploading = false) }
             }
@@ -183,7 +193,7 @@ class MovieCreation(private val app: VhsApplication) {
                 }
                 mutableState.update { it.copy(saved = true) }
             } catch (error: Exception) {
-                mutableState.update { it.copy(error = error.message ?: error.toString()) }
+                mutableState.update { it.copy(error = app.movieError(error, R.string.movie_error_save)) }
             } finally {
                 mutableState.update { it.copy(saving = false) }
             }

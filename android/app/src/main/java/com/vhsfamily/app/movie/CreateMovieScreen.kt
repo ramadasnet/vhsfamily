@@ -164,7 +164,7 @@ fun CreateMovieRoute(
                     }
                 } catch (error: Exception) {
                     if (error !is CancellationException) {
-                        downloadError = error.message ?: error.toString()
+                        downloadError = app.movieError(error, R.string.movie_error_download)
                     }
                 } finally {
                     downloadJob = null

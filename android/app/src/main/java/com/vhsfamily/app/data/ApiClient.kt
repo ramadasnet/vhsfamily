@@ -1,6 +1,7 @@
 package com.vhsfamily.app.data
 
 import android.content.Context
+import android.util.Log
 import androidx.annotation.StringRes
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineStart
@@ -84,8 +85,11 @@ class ApiClient(private val context: Context, private val settings: AppSettings)
         send(path, method, body)
     }
 
-    /** Streams a same-origin media path into [destination] atomically via a temporary file. */
-    suspend fun downloadToFile(path: String, destination: File, onProgress: (Long, Long) -> Unit = { _, _ -> }) = withContext(Dispatchers.IO) {
+    /**
+     * Streams a same-origin media path into [destination] atomically via a temporary file. OkHttp fails a body shorter than
+     * its Content-Length; without that header the size must match [expectedBytes], when given, so a partial file never counts.
+     */
+    suspend fun downloadToFile(path: String, destination: File, expectedBytes: Long = 0, onProgress: (Long, Long) -> Unit = { _, _ -> }) = withContext(Dispatchers.IO) {
         val builder = Request.Builder().url(resolve(path)).get()
         val bearer = token
         bearer?.let { builder.header("Authorization", "Bearer $it") }
@@ -109,7 +113,8 @@ class ApiClient(private val context: Context, private val settings: AppSettings)
             }
             destination.parentFile?.mkdirs()
             val temp = File(destination.parentFile, "${destination.name}.tmp")
-            val total = res.body.contentLength()
+            val length = res.body.contentLength()
+            val total = if (length >= 0) length else expectedBytes
             var copied = 0L
             try {
                 res.body.byteStream().use { input ->
@@ -125,14 +130,15 @@ class ApiClient(private val context: Context, private val settings: AppSettings)
                         }
                     }
                 }
-                if (copied <= 0L) throw IOException("Empty download")
+                if (copied <= 0L || (total > 0 && copied != total)) throw IOException("Incomplete download: $copied of $total bytes")
                 if (destination.exists()) destination.delete()
                 if (!temp.renameTo(destination)) throw IOException("Could not save downloaded media")
             } catch (error: Exception) {
                 temp.delete()
                 coroutineContext.ensureActive()
                 if (error is CancellationException || error is ApiException) throw error
-                throw ApiException(error.message ?: string(R.string.network_error))
+                Log.w(TAG, "Media download failed", error)
+                throw ApiException(string(R.string.movie_error_download))
             }
         }
         watcher.cancel()
@@ -172,5 +178,6 @@ class ApiClient(private val context: Context, private val settings: AppSettings)
 
     companion object {
         val JSON = "application/json".toMediaType()
+        private const val TAG = "ApiClient"
     }
 }
