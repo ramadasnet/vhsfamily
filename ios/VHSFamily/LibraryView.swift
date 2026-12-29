@@ -91,7 +91,7 @@ struct AlbumsView: View {
             .navigationDestination(for: AlbumDTO.self) { AlbumDetailView(album: $0) }
             .toolbar {
                 ToolbarItem(placement: .topBarLeading) {
-                    Text("VHS").font(.system(.headline, design: .rounded).weight(.black)).foregroundStyle(Color.brand).fixedSize().accessibilityLabel("VHS Family")
+                    Image("BrandMark").resizable().frame(width: 32, height: 32).accessibilityLabel("VHS Family")
                 }.sharedBackgroundVisibility(.hidden)
                 ToolbarItemGroup(placement: .topBarTrailing) {
                     if !userJobs.isEmpty || uploads.storageError != nil {
