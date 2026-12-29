@@ -47,7 +47,8 @@ final class AlbumMediaStore {
         try? FileManager.default.removeItem(at: indexFile)
     }
 
-    /// Returns the downloaded file for `item` if it is whole: a file of another size is partial and gets downloaded again.
+    /// Returns the downloaded file for `item` if it is whole. A file of another size is partial and gets downloaded again,
+    /// unless its name has the size: the server confirmed that one, and the size on record is wrong (possible for old uploads).
     func cachedFile(for item: VideoDTO) -> URL? {
         guard let entries = try? FileManager.default.contentsOfDirectory(at: downloadDir, includingPropertiesForKeys: [.fileSizeKey]) else {
             return nil
@@ -58,7 +59,7 @@ final class AlbumMediaStore {
             let name = url.lastPathComponent
             guard name.hasPrefix(prefix), !name.hasSuffix(".tmp") else { return false }
             let size = (try? url.resourceValues(forKeys: [.fileSizeKey]).fileSize) ?? 0
-            return size > 0 && (expected <= 0 || size == expected)
+            return size > 0 && (expected <= 0 || size == expected || name.hasPrefix("\(prefix)\(size)."))
         }
     }
 
@@ -113,7 +114,13 @@ final class AlbumMediaStore {
         for (index, item) in items.enumerated() {
             try Task.checkCancellation()
             if cachedFile(for: item) == nil {
-                try await api.download(item.streamUrl, to: targetFile(for: item), expectedBytes: Int(item.sizeBytes))
+                let file = targetFile(for: item)
+                let size = try await api.download(item.streamUrl, to: file, expectedBytes: Int(item.sizeBytes))
+                if size != Int(item.sizeBytes) {
+                    let confirmed = downloadDir.appendingPathComponent("\(item.id).\(size).\(file.pathExtension)")
+                    try? FileManager.default.removeItem(at: confirmed)
+                    try FileManager.default.moveItem(at: file, to: confirmed)
+                }
             }
             onProgress(index + 1, total, Double(index + 1) / Double(total))
         }

@@ -86,16 +86,17 @@ class ApiClient(private val context: Context, private val settings: AppSettings)
     }
 
     /**
-     * Streams a same-origin media path into [destination] atomically via a temporary file. The size must match
-     * [expectedBytes] when given, else the Content-Length, so a partial file never counts.
+     * Streams a same-origin media path into [destination] atomically via a temporary file and returns its size.
+     * That has to be the Content-Length or [expectedBytes], when either is known, so a partial file never counts.
      */
-    suspend fun downloadToFile(path: String, destination: File, expectedBytes: Long = 0, onProgress: (Long, Long) -> Unit = { _, _ -> }) = withContext(Dispatchers.IO) {
+    suspend fun downloadToFile(path: String, destination: File, expectedBytes: Long = 0, onProgress: (Long, Long) -> Unit = { _, _ -> }): Long = withContext(Dispatchers.IO) {
         val builder = Request.Builder().url(resolve(path)).get()
         val bearer = token
         bearer?.let { builder.header("Authorization", "Bearer $it") }
         val call = downloadHttp.newCall(builder.build())
         // Blocking reads don't notice cancellation, so closing the call is what stops a stalled transfer.
         val watcher = launch(start = CoroutineStart.UNDISPATCHED) { try { awaitCancellation() } finally { call.cancel() } }
+        var copied = 0L
         val response = try {
             call.execute()
         } catch (_: IOException) {
@@ -114,8 +115,8 @@ class ApiClient(private val context: Context, private val settings: AppSettings)
             }
             destination.parentFile?.mkdirs()
             val temp = File(destination.parentFile, "${destination.name}.tmp")
-            val total = if (expectedBytes > 0) expectedBytes else res.body.contentLength()
-            var copied = 0L
+            val length = res.body.contentLength()
+            val total = if (length >= 0) length else expectedBytes
             try {
                 res.body.byteStream().use { input ->
                     temp.outputStream().use { output ->
@@ -130,7 +131,7 @@ class ApiClient(private val context: Context, private val settings: AppSettings)
                         }
                     }
                 }
-                if (copied <= 0L || (total > 0 && copied != total)) throw IOException("Incomplete download: $copied of $total bytes")
+                if (copied <= 0L || (total > 0 && copied != total && copied != expectedBytes)) throw IOException("Incomplete download: $copied of $total bytes")
                 if (destination.exists()) destination.delete()
                 if (!temp.renameTo(destination)) throw IOException("Could not save downloaded media")
             } catch (error: Exception) {
@@ -142,6 +143,7 @@ class ApiClient(private val context: Context, private val settings: AppSettings)
             }
         }
         watcher.cancel()
+        copied
     }
 
     private val downloadHttp: OkHttpClient by lazy {

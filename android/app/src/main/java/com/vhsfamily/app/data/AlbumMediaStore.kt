@@ -79,14 +79,17 @@ class AlbumMediaStore(
         indexFile.delete()
     }
 
-    /** Returns the downloaded file for [item] if it is whole: a file of another size is partial and gets downloaded again. */
+    /**
+     * Returns the downloaded file for [item] if it is whole. A file of another size is partial and gets downloaded again,
+     * unless its name has the size: the server confirmed that one, and the size on record is wrong (possible for old uploads).
+     */
     fun cachedFile(item: VideoDTO): File? {
         if (!downloadDir.isDirectory) return null
         val prefix = "${item.id}."
         val expected = item.sizeBytes.toLong()
         return downloadDir.listFiles()?.firstOrNull { file ->
             file.isFile && !file.name.endsWith(".tmp") && file.name.startsWith(prefix) &&
-                file.length() > 0 && (expected <= 0 || file.length() == expected)
+                file.length() > 0 && (expected <= 0 || file.length() == expected || file.name.startsWith("$prefix${file.length()}."))
         }
     }
 
@@ -144,10 +147,11 @@ class AlbumMediaStore(
             coroutineContext.ensureActive()
             if (cachedFile(item) == null) {
                 val destination = targetFile(item)
-                api.downloadToFile(item.streamUrl, destination, item.sizeBytes.toLong()) { copied, expected ->
+                val size = api.downloadToFile(item.streamUrl, destination, item.sizeBytes.toLong()) { copied, expected ->
                     val itemFraction = if (expected > 0) (copied.toDouble() / expected).coerceIn(0.0, 1.0) else 0.0
                     onProgress(index, total, (index + itemFraction) / total)
                 }
+                if (size != item.sizeBytes.toLong()) destination.renameTo(File(downloadDir, "${item.id}.$size.${destination.extension}"))
             }
             onProgress(index + 1, total, (index + 1.0) / total)
         }

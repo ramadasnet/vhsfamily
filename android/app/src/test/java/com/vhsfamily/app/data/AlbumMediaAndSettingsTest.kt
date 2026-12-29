@@ -422,6 +422,34 @@ class AlbumMediaAndSettingsTest {
     }
 
     @Test
+    fun aWholeFileCountsWhenTheSizeOnRecordIsWrong() = runBlocking {
+        val dir = File(context.cacheDir, "test-old-size-${UUID.randomUUID()}")
+        ServerSocket(0).use { server ->
+            // Answers once: a second download would fail.
+            val answering = thread {
+                server.accept().use { socket ->
+                    val reader = socket.getInputStream().bufferedReader()
+                    while (!reader.readLine().isNullOrEmpty()) Unit
+                    socket.getOutputStream().apply { write("HTTP/1.1 200 OK\r\nContent-Length: 1000\r\nConnection: close\r\n\r\n${"a".repeat(1000)}".toByteArray()); flush() }
+                }
+                server.close()
+            }
+            try {
+                val settings = AppSettings(context).apply { setServerUrl("http://127.0.0.1:${server.localPort}".toHttpUrl()) }
+                val store = AlbumMediaStore(context, ApiClient(context, settings), File(dir, "downloads"), File(dir, "index.json"))
+                val item = sampleItem("v1")
+                store.downloadMissing(listOf(item))
+                answering.join(2_000)
+                assertEquals(1, store.resolve(listOf(item)).onDeviceCount)
+                store.downloadMissing(listOf(item))
+                assertEquals(1000L, store.cachedFile(item)!!.length())
+            } finally {
+                dir.deleteRecursively()
+            }
+        }
+    }
+
+    @Test
     fun movieErrorsHideTechnicalDetails() {
         val fallback = context.getString(R.string.movie_error_create)
         assertEquals(fallback, context.movieError(NullPointerException("Attempt to read from field 'java.util.HashMap pj2.a'"), R.string.movie_error_create))

@@ -104,6 +104,37 @@ struct APIClientTests {
         await #expect(throws: URLError.self) { try await store.downloadMissing(detail.allMedia, api: client) }
         #expect(await store.resolve(detail.allMedia).missingCount == 2)
     }
+
+    @Test func aPartialFileFromAnEarlierVersionIsDownloadedAgain() async throws {
+        let detail: AlbumDetail = try await client.request("/stub/album")
+        let dir = URL.temporaryDirectory.appendingPathComponent(UUID().uuidString)
+        defer { try? FileManager.default.removeItem(at: dir) }
+        let store = AlbumMediaStore(downloadDir: dir.appendingPathComponent("downloads"), indexFile: dir.appendingPathComponent("index.json"))
+        let file = store.targetFile(for: detail.videos[0])
+        try FileManager.default.createDirectory(at: file.deletingLastPathComponent(), withIntermediateDirectories: true)
+        try Data("binary".utf8).write(to: file)
+        #expect(await store.resolve(detail.videos).missingCount == 1)
+        try await store.downloadMissing(detail.videos, api: client)
+        #expect(await store.resolve(detail.videos).onDeviceCount == 1)
+        #expect(try Data(contentsOf: file) == Data("binary-media-bytes".utf8))
+    }
+
+    @Test func aWholeFileCountsWhenTheSizeOnRecordIsWrong() async throws {
+        let detail: AlbumDetail = try await client.request("/stub/old-album")
+        let dir = URL.temporaryDirectory.appendingPathComponent(UUID().uuidString)
+        defer { try? FileManager.default.removeItem(at: dir) }
+        let store = AlbumMediaStore(downloadDir: dir.appendingPathComponent("downloads"), indexFile: dir.appendingPathComponent("index.json"))
+        try await store.downloadMissing(detail.allMedia, api: client)
+        #expect(await store.resolve(detail.allMedia).onDeviceCount == 2)
+    }
+
+    @Test func aFailedDownloadShowsOurOwnText() async {
+        let file = URL.temporaryDirectory.appendingPathComponent(UUID().uuidString)
+        var text = ""
+        do { try await client.download("/stub/broken.mp4", to: file) } catch { text = MovieCreation.message(for: error, fallback: "fallback") }
+        #expect(text == String(localized: "Could not download all of this album's media. Check your connection and free space, then try again."))
+        #expect(MovieCreation.message(for: URLError(.networkConnectionLost), fallback: "fallback") == "fallback")
+    }
 }
 
 /// Answers the /stub/ paths inside the app, so nothing goes over the network.
@@ -158,9 +189,11 @@ private final class StubServer: URLProtocol {
             else if method == "DELETE" && ["/stub/family/invites/i1", "/stub/family/members/u2"].contains(path) { (204, "") }
             else if path == "/stub/album" { (200, Self.album) }
             else if path == "/stub/bigger-album" { (200, Self.album.replacingOccurrences(of: "\"sizeBytes\":18", with: "\"sizeBytes\":99")) }
-            else if path.hasPrefix("/stub/media/") { (200, "binary-media-bytes") }
+            else if path == "/stub/old-album" { (200, Self.album.replacingOccurrences(of: "\"sizeBytes\":18", with: "\"sizeBytes\":99").replacingOccurrences(of: "/stub/media/", with: "/stub/sized/")) }
+            else if path == "/stub/broken.mp4" { (502, "<html>Bad gateway</html>") }
+            else if path.hasPrefix("/stub/media/") || path.hasPrefix("/stub/sized/") { (200, "binary-media-bytes") }
             else { (409, #"{"statusMessage":"Album limit reached"}"#) }
-        client?.urlProtocol(self, didReceive: HTTPURLResponse(url: request.url!, statusCode: status, httpVersion: nil, headerFields: nil)!, cacheStoragePolicy: .notAllowed)
+        client?.urlProtocol(self, didReceive: HTTPURLResponse(url: request.url!, statusCode: status, httpVersion: nil, headerFields: path.hasPrefix("/stub/sized/") ? ["Content-Length": "\(body.utf8.count)"] : nil)!, cacheStoragePolicy: .notAllowed)
         if !body.isEmpty { client?.urlProtocol(self, didLoad: Data(body.utf8)) }
         client?.urlProtocolDidFinishLoading(self)
     }
