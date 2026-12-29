@@ -112,7 +112,7 @@ final class AlbumMediaStore {
         for (index, item) in items.enumerated() {
             try Task.checkCancellation()
             if cachedFile(videoId: item.id) == nil {
-                try await api.download(item.streamUrl, to: targetFile(for: item))
+                try await api.download(item.streamUrl, to: targetFile(for: item), expectedBytes: Int(item.sizeBytes))
             }
             onProgress(index + 1, total, Double(index + 1) / Double(total))
         }

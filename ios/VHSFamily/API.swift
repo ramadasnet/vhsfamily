@@ -197,7 +197,8 @@ final class APIClient {
     }
 
     /// Downloads a same-origin media path with bearer auth into [destination] atomically.
-    func download(_ path: String, to destination: URL) async throws {
+    /// Saves a media file. Without a Content-Length, a partial body looks complete, so its size must match `expectedBytes`.
+    func download(_ path: String, to destination: URL, expectedBytes: Int = 0) async throws {
         guard let url = URL(string: path, relativeTo: baseURL)?.absoluteURL,
               url.scheme == baseURL.scheme, url.host == baseURL.host, url.port == baseURL.port else {
             throw APIError.invalidURL
@@ -221,6 +222,7 @@ final class APIClient {
         }
         let size = (try? tempURL.resourceValues(forKeys: [.fileSizeKey]).fileSize) ?? 0
         guard size > 0 else { throw URLError(.zeroByteResource) }
+        guard response.expectedContentLength >= 0 || expectedBytes <= 0 || size == expectedBytes else { throw URLError(.networkConnectionLost) }
         try FileManager.default.createDirectory(at: destination.deletingLastPathComponent(), withIntermediateDirectories: true)
         let staged = destination.deletingLastPathComponent().appendingPathComponent("\(destination.lastPathComponent).tmp")
         try? FileManager.default.removeItem(at: staged)

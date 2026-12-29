@@ -685,6 +685,38 @@
         }
       }
     },
+    "Could not make your movie. Check that your device has free space, then try again.": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Could not make your movie. Check that your device has free space, then try again."
+          }
+        },
+        "pt-BR": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Não foi possível criar seu filme. Verifique se o dispositivo tem espaço livre e tente de novo."
+          }
+        }
+      }
+    },
+    "Could not save your film to this device.": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Could not save your film to this device."
+          }
+        },
+        "pt-BR": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Não foi possível salvar seu filme neste dispositivo."
+          }
+        }
+      }
+    },
     "A FAMILY ORIGINAL": {
       "localizations": {
         "en": {
