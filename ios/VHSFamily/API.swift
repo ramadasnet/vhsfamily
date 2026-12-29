@@ -1,5 +1,6 @@
 import AVFoundation
 import Foundation
+import OSLog
 import Security
 import UIKit
 
@@ -196,8 +197,10 @@ final class APIClient {
         _ = try await data(from: baseURL.appending(path: path), method: method, body: body)
     }
 
-    /// Downloads a same-origin media path with bearer auth into [destination] atomically.
-    func download(_ path: String, to destination: URL) async throws {
+    /// Downloads a same-origin media path with bearer auth into [destination] atomically and returns its size.
+    /// That has to be the Content-Length or `expectedBytes`, when either is known, so a partial file never counts.
+    @discardableResult
+    func download(_ path: String, to destination: URL, expectedBytes: Int = 0) async throws -> Int {
         guard let url = URL(string: path, relativeTo: baseURL)?.absoluteURL,
               url.scheme == baseURL.scheme, url.host == baseURL.host, url.port == baseURL.port else {
             throw APIError.invalidURL
@@ -217,10 +220,13 @@ final class APIClient {
             let bodyData = (try? Data(contentsOf: tempURL)) ?? Data()
             struct ServerError: Decodable { let statusMessage: String? }
             let message = (try? JSONDecoder().decode(ServerError.self, from: bodyData))?.statusMessage
-            throw APIError.http(response.statusCode, message ?? HTTPURLResponse.localizedString(forStatusCode: response.statusCode))
+            Logger(subsystem: "com.vhsfamily.app", category: "api").error("Media download failed: HTTP \(response.statusCode)")
+            throw APIError.http(response.statusCode, message ?? String(localized: "Could not download all of this album's media. Check your connection and free space, then try again."))
         }
         let size = (try? tempURL.resourceValues(forKeys: [.fileSizeKey]).fileSize) ?? 0
         guard size > 0 else { throw URLError(.zeroByteResource) }
+        let length = Int(response.expectedContentLength)
+        guard size == length || size == expectedBytes || (length < 0 && expectedBytes <= 0) else { throw URLError(.networkConnectionLost) }
         try FileManager.default.createDirectory(at: destination.deletingLastPathComponent(), withIntermediateDirectories: true)
         let staged = destination.deletingLastPathComponent().appendingPathComponent("\(destination.lastPathComponent).tmp")
         try? FileManager.default.removeItem(at: staged)
@@ -235,6 +241,7 @@ final class APIClient {
             try? FileManager.default.removeItem(at: staged)
             throw error
         }
+        return size
     }
 
     private func data(from url: URL, method: String = "GET", body: Data? = nil) async throws -> Data {

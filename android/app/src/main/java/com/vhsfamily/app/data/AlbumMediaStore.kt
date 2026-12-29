@@ -79,12 +79,17 @@ class AlbumMediaStore(
         indexFile.delete()
     }
 
-    /** Returns the cached local file for [videoId] if it has been downloaded and is non-empty. */
-    fun cachedFile(videoId: String): File? {
+    /**
+     * Returns the downloaded file for [item] if it is whole. A file of another size is partial and gets downloaded again,
+     * unless its name has the size: the server confirmed that one, and the size on record is wrong (possible for old uploads).
+     */
+    fun cachedFile(item: VideoDTO): File? {
         if (!downloadDir.isDirectory) return null
-        val prefix = "$videoId."
+        val prefix = "${item.id}."
+        val expected = item.sizeBytes.toLong()
         return downloadDir.listFiles()?.firstOrNull { file ->
-            file.isFile && !file.name.endsWith(".tmp") && file.name.startsWith(prefix) && file.length() > 0
+            file.isFile && !file.name.endsWith(".tmp") && file.name.startsWith(prefix) &&
+                file.length() > 0 && (expected <= 0 || file.length() == expected || file.name.startsWith("$prefix${file.length()}."))
         }
     }
 
@@ -105,7 +110,7 @@ class AlbumMediaStore(
 
         for (item in ready) {
             coroutineContext.ensureActive()
-            val cached = cachedFile(item.id)
+            val cached = cachedFile(item)
             if (cached != null) {
                 found[item.id] = item to movieSource(item, Uri.fromFile(cached))
                 continue
@@ -140,12 +145,13 @@ class AlbumMediaStore(
         onProgress(0, total, 0.0)
         for ((index, item) in items.withIndex()) {
             coroutineContext.ensureActive()
-            if (cachedFile(item.id) == null) {
+            if (cachedFile(item) == null) {
                 val destination = targetFile(item)
-                api.downloadToFile(item.streamUrl, destination) { copied, expected ->
+                val size = api.downloadToFile(item.streamUrl, destination, item.sizeBytes.toLong()) { copied, expected ->
                     val itemFraction = if (expected > 0) (copied.toDouble() / expected).coerceIn(0.0, 1.0) else 0.0
                     onProgress(index, total, (index + itemFraction) / total)
                 }
+                if (size != item.sizeBytes.toLong()) destination.renameTo(File(downloadDir, "${item.id}.$size.${destination.extension}"))
             }
             onProgress(index + 1, total, (index + 1.0) / total)
         }

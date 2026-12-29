@@ -2,6 +2,7 @@ import SwiftUI
 import Photos
 import AVKit
 import Observation
+import OSLog
 
 struct CreateMovieView: View {
     let album: AlbumDTO
@@ -77,7 +78,7 @@ struct CreateMovieView: View {
                     downloadProgress = fraction
                 }
             } catch {
-                if !Task.isCancelled { downloadError = error.localizedDescription }
+                if !Task.isCancelled { downloadError = MovieCreation.message(for: error, fallback: String(localized: "Could not download all of this album's media. Check your connection and free space, then try again.")) }
             }
             downloadTask = nil
             // Its own task, because a cancelled download still needs the new counts.
@@ -207,7 +208,7 @@ struct CreateMovieView: View {
                     job.queued = true
                     job.error = nil
                 } catch {
-                    job.error = error.localizedDescription
+                    job.error = MovieCreation.message(for: error, fallback: String(localized: "Could not save this to your uploads. Check that your device has free space, then try again."))
                 }
             } label: {
                 Label("Upload to \(album.name)", systemImage: "arrow.up.circle")
@@ -288,7 +289,7 @@ final class MovieCreation {
                     try? FileManager.default.removeItem(at: url)
                 }
             } catch {
-                if !Task.isCancelled { self.error = error.localizedDescription }
+                if !Task.isCancelled { self.error = Self.message(for: error, fallback: String(localized: "Something went wrong while making your movie. Please try again.")) }
                 try? FileManager.default.removeItem(at: directory)
             }
             stage = nil
@@ -307,7 +308,14 @@ final class MovieCreation {
                 guard status == .authorized || status == .limited else { throw APIError.server(String(localized: "Allow Photos access in Settings to save your film.")) }
                 try await PHPhotoLibrary.shared().performChanges { @Sendable in PHAssetChangeRequest.creationRequestForAssetFromVideo(atFileURL: url) }
                 saved = true
-            } catch { self.error = error.localizedDescription }
+            } catch { self.error = Self.message(for: error, fallback: String(localized: "Could not save your film to this device.")) }
         }
+    }
+
+    /// Our own messages are written for people. System errors only name a code, so they go to the log.
+    static func message(for error: any Error, fallback: String) -> String {
+        if let error = error as? APIError { return error.localizedDescription }
+        Logger(subsystem: "com.vhsfamily.app", category: "movie").error("Highlights video failed: \(String(describing: error))")
+        return fallback
     }
 }

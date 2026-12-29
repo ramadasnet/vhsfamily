@@ -1,6 +1,7 @@
 package com.vhsfamily.app.data
 
 import android.content.Context
+import android.util.Log
 import androidx.annotation.StringRes
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineStart
@@ -84,14 +85,18 @@ class ApiClient(private val context: Context, private val settings: AppSettings)
         send(path, method, body)
     }
 
-    /** Streams a same-origin media path into [destination] atomically via a temporary file. */
-    suspend fun downloadToFile(path: String, destination: File, onProgress: (Long, Long) -> Unit = { _, _ -> }) = withContext(Dispatchers.IO) {
+    /**
+     * Streams a same-origin media path into [destination] atomically via a temporary file and returns its size.
+     * That has to be the Content-Length or [expectedBytes], when either is known, so a partial file never counts.
+     */
+    suspend fun downloadToFile(path: String, destination: File, expectedBytes: Long = 0, onProgress: (Long, Long) -> Unit = { _, _ -> }): Long = withContext(Dispatchers.IO) {
         val builder = Request.Builder().url(resolve(path)).get()
         val bearer = token
         bearer?.let { builder.header("Authorization", "Bearer $it") }
         val call = downloadHttp.newCall(builder.build())
         // Blocking reads don't notice cancellation, so closing the call is what stops a stalled transfer.
         val watcher = launch(start = CoroutineStart.UNDISPATCHED) { try { awaitCancellation() } finally { call.cancel() } }
+        var copied = 0L
         val response = try {
             call.execute()
         } catch (_: IOException) {
@@ -105,12 +110,13 @@ class ApiClient(private val context: Context, private val settings: AppSettings)
             }
             if (!res.isSuccessful) {
                 val text = res.body.string()
-                throw ApiException(errorMessage(text) ?: res.message.ifEmpty { "HTTP ${res.code}" }, res.code)
+                Log.w(TAG, "Media download failed: HTTP ${res.code}")
+                throw ApiException(errorMessage(text) ?: string(R.string.movie_error_download), res.code)
             }
             destination.parentFile?.mkdirs()
             val temp = File(destination.parentFile, "${destination.name}.tmp")
-            val total = res.body.contentLength()
-            var copied = 0L
+            val length = res.body.contentLength()
+            val total = if (length >= 0) length else expectedBytes
             try {
                 res.body.byteStream().use { input ->
                     temp.outputStream().use { output ->
@@ -125,17 +131,19 @@ class ApiClient(private val context: Context, private val settings: AppSettings)
                         }
                     }
                 }
-                if (copied <= 0L) throw IOException("Empty download")
+                if (copied <= 0L || (total > 0 && copied != total && copied != expectedBytes)) throw IOException("Incomplete download: $copied of $total bytes")
                 if (destination.exists()) destination.delete()
                 if (!temp.renameTo(destination)) throw IOException("Could not save downloaded media")
             } catch (error: Exception) {
                 temp.delete()
                 coroutineContext.ensureActive()
                 if (error is CancellationException || error is ApiException) throw error
-                throw ApiException(error.message ?: string(R.string.network_error))
+                Log.w(TAG, "Media download failed", error)
+                throw ApiException(string(R.string.movie_error_download))
             }
         }
         watcher.cancel()
+        copied
     }
 
     private val downloadHttp: OkHttpClient by lazy {
@@ -172,5 +180,6 @@ class ApiClient(private val context: Context, private val settings: AppSettings)
 
     companion object {
         val JSON = "application/json".toMediaType()
+        private const val TAG = "ApiClient"
     }
 }

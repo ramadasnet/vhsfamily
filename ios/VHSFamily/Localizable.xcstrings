@@ -685,6 +685,70 @@
         }
       }
     },
+    "Something went wrong while making your movie. Please try again.": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Something went wrong while making your movie. Please try again."
+          }
+        },
+        "pt-BR": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Algo deu errado ao criar seu filme. Tente de novo."
+          }
+        }
+      }
+    },
+    "Could not save your film to this device.": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Could not save your film to this device."
+          }
+        },
+        "pt-BR": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Não foi possível salvar seu filme neste dispositivo."
+          }
+        }
+      }
+    },
+    "Could not download all of this album's media. Check your connection and free space, then try again.": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Could not download all of this album's media. Check your connection and free space, then try again."
+          }
+        },
+        "pt-BR": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Não foi possível baixar toda a mídia deste álbum. Verifique sua conexão e o espaço livre e tente de novo."
+          }
+        }
+      }
+    },
+    "Could not save this to your uploads. Check that your device has free space, then try again.": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Could not save this to your uploads. Check that your device has free space, then try again."
+          }
+        },
+        "pt-BR": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Não foi possível salvar isto nos seus envios. Verifique se o dispositivo tem espaço livre e tente de novo."
+          }
+        }
+      }
+    },
     "A FAMILY ORIGINAL": {
       "localizations": {
         "en": {

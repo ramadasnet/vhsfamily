@@ -12,6 +12,7 @@ import android.net.Uri
 import android.text.Layout
 import android.text.StaticLayout
 import android.text.TextPaint
+import android.util.Log
 import androidx.annotation.OptIn
 import androidx.core.graphics.createBitmap
 import androidx.core.graphics.withClip
@@ -122,7 +123,8 @@ object MovieRenderer {
                 override fun onError(composition: Composition, exportResult: ExportResult, exportException: ExportException) {
                     val encoder = exportException.errorCode == ExportException.ERROR_CODE_ENCODER_INIT_FAILED ||
                         exportException.errorCode == ExportException.ERROR_CODE_ENCODING_FORMAT_UNSUPPORTED
-                    result.completeExceptionally(ApiException(if (encoder) context.getString(R.string.movie_error_encoder) else exportException.message ?: exportException.errorCodeName))
+                    Log.e("MovieRenderer", "Export failed: ${exportException.errorCodeName}", exportException)
+                    result.completeExceptionally(ApiException(context.getString(if (encoder) R.string.movie_error_encoder else R.string.movie_error_create)))
                 }
             })
             .build()

@@ -2,6 +2,7 @@ import BackgroundTasks
 import Foundation
 import Network
 import Observation
+import OSLog
 import Photos
 import CoreLocation
 import UIKit
@@ -43,6 +44,8 @@ final class UploadQueue {
     static let shared = UploadQueue()
     private(set) var jobs: [UploadJob] = []
     private(set) var storageError: String?
+    /// The saved queue could not be read, so writing a new one would lose its uploads.
+    @ObservationIgnored private var unreadable = false
     private(set) var revision = 0
     private(set) var wifiAvailable = true
     private(set) var waitingIDs = Set<UUID>()
@@ -70,7 +73,16 @@ final class UploadQueue {
             if FileManager.default.fileExists(atPath: queueFile.path) {
                 jobs = try JSONDecoder().decode([UploadJob].self, from: Data(contentsOf: queueFile))
             }
-        } catch { storageError = error.localizedDescription }
+        } catch {
+            unreadable = true
+            storageFailed(error)
+        }
+    }
+
+    /// The reason goes to the log; the screens show what to do about it.
+    private func storageFailed(_ error: any Error) {
+        Logger(subsystem: "com.vhsfamily.app", category: "uploads").error("Upload queue storage failed: \(String(describing: error))")
+        storageError = String(localized: "Could not save this to your uploads. Check that your device has free space, then try again.")
     }
 
     func connect() {
@@ -124,7 +136,7 @@ final class UploadQueue {
 
     /// Copies local inputs before returning so callers may delete their original files.
     func enqueue(assets: [PHAsset] = [], localFileURLs: [URL] = [], albumId: String? = nil, newAlbumName: String? = nil, title: String? = nil) throws {
-        guard storageError == nil else { throw APIError.server(storageError!) }
+        if unreadable, let storageError { throw APIError.server(storageError) }
         guard let user = Session.shared.user else { throw APIError.unauthorized }
         let name = newAlbumName?.trimmingCharacters(in: .whitespacesAndNewlines)
         guard albumId != nil || (name?.isEmpty == false && name!.count <= 80) else {
@@ -165,14 +177,14 @@ final class UploadQueue {
         jobs[index].attempts = 0
         jobs[index].retryAt = nil
         do { try persist(); requestContinued(jobs[index]); drive(id) }
-        catch { storageError = error.localizedDescription }
+        catch { storageFailed(error) }
     }
 
     func cancel(_ id: UUID) {
         guard let index = index(id), !jobs[index].terminal else { return }
         jobs[index].cancelRequested = true
         jobs[index].error = nil
-        do { try persist() } catch { storageError = error.localizedDescription; return }
+        do { try persist() } catch { storageFailed(error); return }
         active[id]?.cancel()
         if workers[id] == nil { drive(id) }
     }
@@ -182,7 +194,7 @@ final class UploadQueue {
         // Usually gone already, unless the app was killed right after the job finished.
         for job in jobs where job.terminal && owns(job) { cleanup(job.id) }
         jobs.removeAll { $0.terminal && owns($0) }
-        do { try persist() } catch { storageError = error.localizedDescription }
+        do { try persist() } catch { storageFailed(error) }
     }
 
     func status(_ job: UploadJob) -> String {
@@ -223,7 +235,10 @@ final class UploadQueue {
         return index
     }
     private func owns(_ job: UploadJob) -> Bool { Session.shared.user?.id == job.userID && Session.shared.api.baseURL == job.server }
-    private func persist() throws { try JSONEncoder().encode(jobs).write(to: queueFile, options: [.atomic, .completeFileProtectionUntilFirstUserAuthentication]) }
+    private func persist() throws {
+        try JSONEncoder().encode(jobs).write(to: queueFile, options: [.atomic, .completeFileProtectionUntilFirstUserAuthentication])
+        if !unreadable { storageError = nil }
+    }
     private func cleanup(_ id: UUID) { try? FileManager.default.removeItem(at: folder(id)) }
 
     private func drive(_ id: UUID) {
@@ -494,7 +509,7 @@ final class UploadQueue {
         } else {
             jobs[i].error = error.localizedDescription
         }
-        do { try persist() } catch { storageError = error.localizedDescription }
+        do { try persist() } catch { storageFailed(error) }
     }
 
     private func requestContinued(_ job: UploadJob) {

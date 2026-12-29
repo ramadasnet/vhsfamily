@@ -95,6 +95,46 @@ struct APIClientTests {
         store.clear()
         #expect(await store.resolve(detail.allMedia).missingCount == 2)
     }
+
+    @Test func aPartialDownloadStaysMissing() async throws {
+        let detail: AlbumDetail = try await client.request("/stub/bigger-album")
+        let dir = URL.temporaryDirectory.appendingPathComponent(UUID().uuidString)
+        defer { try? FileManager.default.removeItem(at: dir) }
+        let store = AlbumMediaStore(downloadDir: dir.appendingPathComponent("downloads"), indexFile: dir.appendingPathComponent("index.json"))
+        await #expect(throws: URLError.self) { try await store.downloadMissing(detail.allMedia, api: client) }
+        #expect(await store.resolve(detail.allMedia).missingCount == 2)
+    }
+
+    @Test func aPartialFileFromAnEarlierVersionIsDownloadedAgain() async throws {
+        let detail: AlbumDetail = try await client.request("/stub/album")
+        let dir = URL.temporaryDirectory.appendingPathComponent(UUID().uuidString)
+        defer { try? FileManager.default.removeItem(at: dir) }
+        let store = AlbumMediaStore(downloadDir: dir.appendingPathComponent("downloads"), indexFile: dir.appendingPathComponent("index.json"))
+        let file = store.targetFile(for: detail.videos[0])
+        try FileManager.default.createDirectory(at: file.deletingLastPathComponent(), withIntermediateDirectories: true)
+        try Data("binary".utf8).write(to: file)
+        #expect(await store.resolve(detail.videos).missingCount == 1)
+        try await store.downloadMissing(detail.videos, api: client)
+        #expect(await store.resolve(detail.videos).onDeviceCount == 1)
+        #expect(try Data(contentsOf: file) == Data("binary-media-bytes".utf8))
+    }
+
+    @Test func aWholeFileCountsWhenTheSizeOnRecordIsWrong() async throws {
+        let detail: AlbumDetail = try await client.request("/stub/old-album")
+        let dir = URL.temporaryDirectory.appendingPathComponent(UUID().uuidString)
+        defer { try? FileManager.default.removeItem(at: dir) }
+        let store = AlbumMediaStore(downloadDir: dir.appendingPathComponent("downloads"), indexFile: dir.appendingPathComponent("index.json"))
+        try await store.downloadMissing(detail.allMedia, api: client)
+        #expect(await store.resolve(detail.allMedia).onDeviceCount == 2)
+    }
+
+    @Test func aFailedDownloadShowsOurOwnText() async {
+        let file = URL.temporaryDirectory.appendingPathComponent(UUID().uuidString)
+        var text = ""
+        do { try await client.download("/stub/broken.mp4", to: file) } catch { text = MovieCreation.message(for: error, fallback: "fallback") }
+        #expect(text == String(localized: "Could not download all of this album's media. Check your connection and free space, then try again."))
+        #expect(MovieCreation.message(for: URLError(.networkConnectionLost), fallback: "fallback") == "fallback")
+    }
 }
 
 /// Answers the /stub/ paths inside the app, so nothing goes over the network.
@@ -119,8 +159,8 @@ private final class StubServer: URLProtocol {
     """
     private static let album = """
     {"album":{"id":"a1","name":"Lisbon","description":null,"coverUrl":null,"coverStatus":"none","coverVideoCount":0,"videoCount":1,"createdAt":1780000000000,"updatedAt":1780000000000},
-    "videos":[{"id":"v1","albumId":"a1","albumName":"Lisbon","title":"Tram","description":null,"streamUrl":"/stub/media/v1.mp4","thumbnailUrl":null,"mimeType":"video/mp4","sizeBytes":10,"durationSec":5,"width":1920,"height":1080,"status":"ready","mediaType":"video","source":"apple_photos","recordedAt":1780000000000,"location":{"latitude":38.72,"longitude":-9.14,"name":"Lisbon","provider":null},"uploadedByName":"Ana","createdAt":1780000000000}],
-    "photos":[{"id":"p1","albumId":"a1","albumName":"Lisbon","title":"Sunset","description":null,"streamUrl":"/stub/media/p1.jpg","thumbnailUrl":null,"mimeType":"image/jpeg","sizeBytes":10,"durationSec":null,"width":4032,"height":3024,"status":"ready","mediaType":"photo","source":"apple_photos","recordedAt":1780000000000,"location":null,"uploadedByName":"Ana","createdAt":1780000000000}]}
+    "videos":[{"id":"v1","albumId":"a1","albumName":"Lisbon","title":"Tram","description":null,"streamUrl":"/stub/media/v1.mp4","thumbnailUrl":null,"mimeType":"video/mp4","sizeBytes":18,"durationSec":5,"width":1920,"height":1080,"status":"ready","mediaType":"video","source":"apple_photos","recordedAt":1780000000000,"location":{"latitude":38.72,"longitude":-9.14,"name":"Lisbon","provider":null},"uploadedByName":"Ana","createdAt":1780000000000}],
+    "photos":[{"id":"p1","albumId":"a1","albumName":"Lisbon","title":"Sunset","description":null,"streamUrl":"/stub/media/p1.jpg","thumbnailUrl":null,"mimeType":"image/jpeg","sizeBytes":18,"durationSec":null,"width":4032,"height":3024,"status":"ready","mediaType":"photo","source":"apple_photos","recordedAt":1780000000000,"location":null,"uploadedByName":"Ana","createdAt":1780000000000}]}
     """
 
     /// The "name" a JSON request sends. URLSession hands the body to a protocol as a stream.
@@ -148,9 +188,12 @@ private final class StubServer: URLProtocol {
             else if path == "/stub/family/invites" && method == "GET" { (200, Self.invites) }
             else if method == "DELETE" && ["/stub/family/invites/i1", "/stub/family/members/u2"].contains(path) { (204, "") }
             else if path == "/stub/album" { (200, Self.album) }
-            else if path.hasPrefix("/stub/media/") { (200, "binary-media-bytes") }
+            else if path == "/stub/bigger-album" { (200, Self.album.replacingOccurrences(of: "\"sizeBytes\":18", with: "\"sizeBytes\":99")) }
+            else if path == "/stub/old-album" { (200, Self.album.replacingOccurrences(of: "\"sizeBytes\":18", with: "\"sizeBytes\":99").replacingOccurrences(of: "/stub/media/", with: "/stub/sized/")) }
+            else if path == "/stub/broken.mp4" { (502, "<html>Bad gateway</html>") }
+            else if path.hasPrefix("/stub/media/") || path.hasPrefix("/stub/sized/") { (200, "binary-media-bytes") }
             else { (409, #"{"statusMessage":"Album limit reached"}"#) }
-        client?.urlProtocol(self, didReceive: HTTPURLResponse(url: request.url!, statusCode: status, httpVersion: nil, headerFields: nil)!, cacheStoragePolicy: .notAllowed)
+        client?.urlProtocol(self, didReceive: HTTPURLResponse(url: request.url!, statusCode: status, httpVersion: nil, headerFields: path.hasPrefix("/stub/sized/") ? ["Content-Length": "\(body.utf8.count)"] : nil)!, cacheStoragePolicy: .notAllowed)
         if !body.isEmpty { client?.urlProtocol(self, didLoad: Data(body.utf8)) }
         client?.urlProtocolDidFinishLoading(self)
     }
