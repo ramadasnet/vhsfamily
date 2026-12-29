@@ -2893,15 +2893,39 @@
     "0 of %lld items on this device": {
       "localizations": {
         "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "0 of %lld items on this device"
+          "variations": {
+            "plural": {
+              "one": {
+                "stringUnit": {
+                  "state": "translated",
+                  "value": "0 of %lld item on this device"
+                }
+              },
+              "other": {
+                "stringUnit": {
+                  "state": "translated",
+                  "value": "0 of %lld items on this device"
+                }
+              }
+            }
           }
         },
         "pt-BR": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "0 de %lld itens neste dispositivo"
+          "variations": {
+            "plural": {
+              "one": {
+                "stringUnit": {
+                  "state": "translated",
+                  "value": "0 de %lld item neste dispositivo"
+                }
+              },
+              "other": {
+                "stringUnit": {
+                  "state": "translated",
+                  "value": "0 de %lld itens neste dispositivo"
+                }
+              }
+            }
           }
         }
       }
