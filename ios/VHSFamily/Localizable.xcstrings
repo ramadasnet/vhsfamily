@@ -685,18 +685,18 @@
         }
       }
     },
-    "Could not make your movie. Check that your device has free space, then try again.": {
+    "Something went wrong while making your movie. Please try again.": {
       "localizations": {
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Could not make your movie. Check that your device has free space, then try again."
+            "value": "Something went wrong while making your movie. Please try again."
           }
         },
         "pt-BR": {
           "stringUnit": {
             "state": "translated",
-            "value": "Não foi possível criar seu filme. Verifique se o dispositivo tem espaço livre e tente de novo."
+            "value": "Algo deu errado ao criar seu filme. Tente de novo."
           }
         }
       }

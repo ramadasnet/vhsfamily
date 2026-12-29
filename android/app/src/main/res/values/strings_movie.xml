@@ -50,7 +50,7 @@
     <string name="movie_error_utility">Try a few more photos or videos. These look like utility images.</string>
     <string name="movie_error_encoder">This device could not start the movie encoder.</string>
     <string name="movie_error_download">Could not download all of this album\'s media. Check your connection and free space, then try again.</string>
-    <string name="movie_error_create">Could not make your movie. Check that your device has free space, then try again.</string>
+    <string name="movie_error_create">Something went wrong while making your movie. Please try again.</string>
     <string name="movie_error_save">Could not save your film to this device.</string>
     <string name="movie_card_family_original">A FAMILY ORIGINAL</string>
     <string name="movie_card_brand" translatable="false">VHS family</string>

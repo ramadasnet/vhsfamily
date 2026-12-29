@@ -289,7 +289,7 @@ final class MovieCreation {
                     try? FileManager.default.removeItem(at: url)
                 }
             } catch {
-                if !Task.isCancelled { self.error = Self.message(for: error, fallback: String(localized: "Could not make your movie. Check that your device has free space, then try again.")) }
+                if !Task.isCancelled { self.error = Self.message(for: error, fallback: String(localized: "Something went wrong while making your movie. Please try again.")) }
                 try? FileManager.default.removeItem(at: directory)
             }
             stage = nil
