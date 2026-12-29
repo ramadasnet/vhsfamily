@@ -80,6 +80,13 @@ class Session(private val app: VhsApplication) {
 
     fun clearError() = mutable.update { it.copy(error = null) }
 
+    /** Updates the cached family after family settings change (for example a rename). */
+    fun updateFamily(family: FamilyDTO) {
+        val currentUser = mutable.value.user ?: return
+        remember(currentUser, family)
+        mutable.update { it.copy(family = family) }
+    }
+
     private fun accept(response: AppTokenResponse) {
         try {
             tokens.save(response.token)

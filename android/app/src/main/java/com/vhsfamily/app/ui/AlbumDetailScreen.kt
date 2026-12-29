@@ -1,5 +1,6 @@
 package com.vhsfamily.app.ui
 
+import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -7,6 +8,7 @@ import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.aspectRatio
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
@@ -16,12 +18,13 @@ import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
-import androidx.compose.foundation.background
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.outlined.ArrowBack
 import androidx.compose.material.icons.outlined.Add
+import androidx.compose.material.icons.outlined.AutoAwesome
 import androidx.compose.material.icons.outlined.CheckCircle
 import androidx.compose.material.icons.outlined.Movie
+import androidx.compose.material.icons.outlined.PhotoLibrary
 import androidx.compose.material.icons.outlined.PlayCircle
 import androidx.compose.material.icons.outlined.SmartDisplay
 import androidx.compose.material3.Button
@@ -55,21 +58,30 @@ import com.vhsfamily.app.R
 import com.vhsfamily.app.data.AlbumDTO
 import com.vhsfamily.app.data.AlbumDetail
 import com.vhsfamily.app.data.VideoDTO
+import com.vhsfamily.app.upload.UploadJob
 import java.util.Locale
 
 data class AlbumDetailState(val detail: AlbumDetail? = null, val loading: Boolean = true, val error: String? = null, val queued: Boolean = false)
 
-/** One album: cover, details, "Add videos" from the Photo Picker and the playable film list. */
+/** One album: cover, details, "Add media", album-scoped "Create highlights", inline upload banner, videos and photos. */
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun AlbumDetailScreen(
     album: AlbumDTO,
     state: AlbumDetailState,
+    uploadJobs: List<UploadJob> = emptyList(),
+    uploadStorageError: String? = null,
     onBack: () -> Unit,
     onRefresh: () -> Unit,
-    onAddVideos: () -> Unit,
+    onAddMedia: () -> Unit,
+    onCreateHighlights: () -> Unit = {},
+    onOpenUploads: () -> Unit = {},
     onPlay: (VideoDTO) -> Unit,
+    onViewPhoto: (VideoDTO) -> Unit = {},
 ) {
+    val videos = state.detail?.videos
+    val photos = state.detail?.photos.orEmpty()
+    val hasReadyMedia = state.detail?.allMedia?.any { it.status == "ready" } == true
     Scaffold(
         containerColor = Color.Transparent,
         topBar = {
@@ -99,19 +111,44 @@ fun AlbumDetailScreen(
                     Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
                         Text(album.name, style = SerifTitle)
                         album.description?.takeIf { it.isNotEmpty() }?.let { Text(it, color = Secondary) }
-                        val count = state.detail?.videos?.size ?: album.videoCount
-                        Text(pluralStringResource(R.plurals.films_count, count, count), style = Mono, color = Tape)
+                        val videoCount = videos?.size ?: album.videoCount
+                        val photoCount = photos.size
+                        val summary = when {
+                            videoCount > 0 && photoCount > 0 -> stringResource(
+                                R.string.album_media_summary,
+                                pluralStringResource(R.plurals.films_count, videoCount, videoCount),
+                                pluralStringResource(R.plurals.photos_count, photoCount, photoCount),
+                            )
+                            photoCount > 0 -> pluralStringResource(R.plurals.photos_count, photoCount, photoCount)
+                            else -> pluralStringResource(R.plurals.films_count, videoCount, videoCount)
+                        }
+                        Text(summary, style = Mono, color = Tape)
                     }
                 }
                 item {
                     Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
-                        Button(onClick = onAddVideos, modifier = Modifier.fillMaxWidth().height(52.dp)) {
+                        Button(onClick = onAddMedia, modifier = Modifier.fillMaxWidth().height(52.dp)) {
                             Icon(Icons.Outlined.Add, null)
                             Spacer(Modifier.size(8.dp))
-                            Text(stringResource(R.string.add_videos))
+                            Text(stringResource(R.string.add_media))
                         }
-                        if (state.queued) {
-                            Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                        FilledTonalButton(
+                            onClick = onCreateHighlights,
+                            enabled = hasReadyMedia,
+                            modifier = Modifier.fillMaxWidth().height(48.dp),
+                        ) {
+                            Icon(Icons.Outlined.AutoAwesome, null, Modifier.size(18.dp))
+                            Spacer(Modifier.size(8.dp))
+                            Text(stringResource(R.string.create_highlights))
+                        }
+                        if (uploadJobs.any { !it.terminal } || uploadStorageError != null) {
+                            UploadStatusBanner(uploadJobs, uploadStorageError, onClick = onOpenUploads)
+                        } else if (state.queued) {
+                            Row(
+                                Modifier.clickable(onClick = onOpenUploads),
+                                verticalAlignment = Alignment.CenterVertically,
+                                horizontalArrangement = Arrangement.spacedBy(6.dp),
+                            ) {
                                 Icon(Icons.Outlined.CheckCircle, null, tint = Tape, modifier = Modifier.size(18.dp))
                                 Text(stringResource(R.string.added_to_uploads), color = Tape)
                             }
@@ -122,10 +159,9 @@ fun AlbumDetailScreen(
                         }
                     }
                 }
-                val videos = state.detail?.videos
                 when {
                     state.loading -> item { Box(Modifier.fillMaxWidth(), Alignment.Center) { CircularProgressIndicator() } }
-                    videos != null && videos.isEmpty() -> item {
+                    videos != null && videos.isEmpty() && photos.isEmpty() -> item {
                         GlassCard(padding = 30.dp) {
                             Column(Modifier.fillMaxWidth(), horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(14.dp)) {
                                 Icon(Icons.Outlined.Movie, null, Modifier.size(40.dp), tint = Tape)
@@ -134,7 +170,24 @@ fun AlbumDetailScreen(
                             }
                         }
                     }
-                    videos != null -> items(videos, key = { it.id }) { video -> VideoRow(video) { onPlay(video) } }
+                    else -> {
+                        if (!videos.isNullOrEmpty()) {
+                            items(videos, key = { it.id }) { video -> VideoRow(video) { onPlay(video) } }
+                        }
+                        if (photos.isNotEmpty()) {
+                            item {
+                                Eyebrow(stringResource(R.string.album_photos_section), Icons.Outlined.PhotoLibrary)
+                            }
+                            items(photos.chunked(3), key = { row -> row.first().id }) { row ->
+                                Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+                                    row.forEach { photo ->
+                                        PhotoTile(photo, Modifier.weight(1f)) { onViewPhoto(photo) }
+                                    }
+                                    repeat(3 - row.size) { Spacer(Modifier.weight(1f)) }
+                                }
+                            }
+                        }
+                    }
                 }
             }
         }
@@ -166,6 +219,21 @@ private fun VideoRow(video: VideoDTO, onPlay: () -> Unit) {
         }
         Icon(Icons.Outlined.PlayCircle, null, tint = Tape, modifier = Modifier.size(28.dp))
     }
+}
+
+@Composable
+private fun PhotoTile(photo: VideoDTO, modifier: Modifier, onView: () -> Unit) {
+    val ready = photo.status == "ready"
+    val label = stringResource(R.string.view_photo, photo.title)
+    AuthenticatedImage(
+        photo.thumbnailUrl ?: photo.streamUrl,
+        modifier
+            .aspectRatio(1f)
+            .clip(RoundedCornerShape(12.dp))
+            .clickable(enabled = ready, onClick = onView)
+            .alpha(if (ready) 1f else 0.5f)
+            .semantics { contentDescription = label },
+    )
 }
 
 private fun duration(seconds: Double): String {

@@ -38,10 +38,11 @@ data class UploadMetadata(
     val mimeType: String,
     val sizeBytes: Long,
     val title: String,
-    val durationSec: Double,
+    val durationSec: Double? = null,
     val width: Int,
     val height: Int,
     val recordedAt: Long? = null,
+    val mediaType: String = "video",
 )
 
 @Serializable
@@ -203,6 +204,11 @@ class UploadQueue(private val app: VhsApplication) {
         schedule(id, ExistingWorkPolicy.REPLACE)
     }
 
+    /** Removes completed and cancelled jobs of the current account from the queue list. */
+    fun clearFinished() = synchronized(lock) {
+        persist(mutableJobs.value.filterNot { it.terminal && owns(it) })
+    }
+
     /** Re-drives owned jobs after sign-in; jobs of another account or server wait without being discarded. */
     fun credentialsChanged() {
         for (job in jobs.value) {
@@ -214,9 +220,11 @@ class UploadQueue(private val app: VhsApplication) {
     /** Resumes owned jobs once the session is known (WorkManager also restarts persisted work on its own). */
     fun recover() = credentialsChanged()
 
-    fun cleanup(job: UploadJob) {
+    fun cleanup(job: UploadJob, releasePermission: Boolean = true) {
         folder(job.id).deleteRecursively()
-        job.sourceUri?.let { uri -> runCatching { app.contentResolver.releasePersistableUriPermission(uri.toUri(), Intent.FLAG_GRANT_READ_URI_PERMISSION) } }
+        if (releasePermission) {
+            job.sourceUri?.let { uri -> runCatching { app.contentResolver.releasePersistableUriPermission(uri.toUri(), Intent.FLAG_GRANT_READ_URI_PERMISSION) } }
+        }
     }
 
     fun status(job: UploadJob): String = app.getString(

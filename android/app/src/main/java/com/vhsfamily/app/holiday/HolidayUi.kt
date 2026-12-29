@@ -35,7 +35,6 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.CheckCircle
 import androidx.compose.material.icons.filled.Videocam
 import androidx.compose.material.icons.outlined.ArrowCircleUp
-import androidx.compose.material.icons.outlined.AutoAwesome
 import androidx.compose.material.icons.outlined.MyLocation
 import androidx.compose.material.icons.outlined.Photo
 import androidx.compose.material.icons.outlined.RadioButtonUnchecked
@@ -49,7 +48,6 @@ import androidx.compose.material3.FilledTonalButton
 import androidx.compose.material3.Icon
 import androidx.compose.material3.LocalContentColor
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
@@ -88,7 +86,6 @@ import com.vhsfamily.app.R
 import com.vhsfamily.app.VhsApplication
 import com.vhsfamily.app.data.AlbumDTO
 import com.vhsfamily.app.data.ApiException
-import com.vhsfamily.app.movie.CreateMovieRoute
 import com.vhsfamily.app.ui.Brand
 import com.vhsfamily.app.ui.CinemaBackground
 import com.vhsfamily.app.ui.ErrorBanner
@@ -167,15 +164,12 @@ data class TripSheetUiState(
     val selectedMedia: List<TripMedia> get() = media.orEmpty().filter { it.uri in selected }
 }
 
-private data class MovieInput(val uris: List<Uri>, val name: String, val albumId: String?)
-
-/** Full-screen trip sheet wired to the detector, the upload queue and the movie maker. Every way out marks the trip actioned. */
+/** Full-screen trip sheet wired to the detector and the upload queue. Every way out marks the trip actioned. */
 @Composable
 fun TripSheetRoute(trip: HolidayTrip, onDismiss: () -> Unit) {
     val app = VhsApplication.instance
     val context = LocalContext.current
     var state by remember(trip.id) { mutableStateOf(TripSheetUiState(trip)) }
-    var movie by remember(trip.id) { mutableStateOf<MovieInput?>(null) }
     val close = {
         app.holidays.markActioned(trip.id)
         onDismiss()
@@ -194,14 +188,6 @@ fun TripSheetRoute(trip: HolidayTrip, onDismiss: () -> Unit) {
         }
     }
     Dialog(onDismissRequest = close, properties = DialogProperties(usePlatformDefaultWidth = false, decorFitsSystemWindows = false)) {
-        val input = movie
-        if (input != null) {
-            CreateMovieRoute(preselected = input.uris, suggestedAlbumName = input.name, suggestedAlbumId = input.albumId, onClose = {
-                movie = null
-                close()
-            })
-            return@Dialog
-        }
         TripSheet(
             state = state,
             onToggle = { uri -> state = state.copy(selected = if (uri in state.selected) state.selected - uri else state.selected + uri) },
@@ -214,7 +200,7 @@ fun TripSheetRoute(trip: HolidayTrip, onDismiss: () -> Unit) {
             onUpload = {
                 try {
                     app.uploads.enqueue(
-                        uris = state.selectedMedia.filter { it.video }.map { it.uri },
+                        uris = state.selectedMedia.map { it.uri },
                         albumId = state.albumId,
                         newAlbumName = if (state.albumId == null) state.albumName else null,
                     )
@@ -223,16 +209,12 @@ fun TripSheetRoute(trip: HolidayTrip, onDismiss: () -> Unit) {
                     state = state.copy(error = failure.message)
                 }
             },
-            onMovie = {
-                app.holidays.markActioned(trip.id)
-                movie = MovieInput(state.selectedMedia.map { it.uri }, if (state.albumId == null) state.albumName else trip.suggestedName, state.albumId)
-            },
             onNotNow = close,
         )
     }
 }
 
-/** Stateless trip sheet: the trip's memories preselected, an album destination, and upload or movie actions. */
+/** Stateless trip sheet: the trip's memories preselected, an album destination, and upload action. */
 @Composable
 fun TripSheet(
     state: TripSheetUiState,
@@ -241,7 +223,6 @@ fun TripSheet(
     onAlbum: (String?) -> Unit,
     onAlbumName: (String) -> Unit,
     onUpload: () -> Unit,
-    onMovie: () -> Unit,
     onNotNow: () -> Unit,
 ) {
     val media = state.media.orEmpty()
@@ -264,7 +245,7 @@ fun TripSheet(
                 ) {
                     fullWidth { Header(state, onToggleAll) }
                     items(media, key = { it.uri.toString() }) { item -> TripTile(item, item.uri in state.selected) { onToggle(item.uri) } }
-                    fullWidth { Footer(state, onAlbum, onAlbumName, onUpload, onMovie) }
+                    fullWidth { Footer(state, onAlbum, onAlbumName, onUpload) }
                 }
             }
         }
@@ -346,7 +327,7 @@ private fun TripThumbnail(uri: Uri, modifier: Modifier) {
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
-private fun Footer(state: TripSheetUiState, onAlbum: (String?) -> Unit, onAlbumName: (String) -> Unit, onUpload: () -> Unit, onMovie: () -> Unit) {
+private fun Footer(state: TripSheetUiState, onAlbum: (String?) -> Unit, onAlbumName: (String) -> Unit, onUpload: () -> Unit) {
     var expanded by remember { mutableStateOf(false) }
     val selected = state.selectedMedia
     Column(Modifier.padding(top = 14.dp), verticalArrangement = Arrangement.spacedBy(14.dp)) {
@@ -381,15 +362,10 @@ private fun Footer(state: TripSheetUiState, onAlbum: (String?) -> Unit, onAlbumN
             }
         }
         state.error?.let { ErrorBanner(it) }
-        Button(onClick = onUpload, enabled = state.destinationValid && selected.any { it.video }, modifier = Modifier.fillMaxWidth()) {
+        Button(onClick = onUpload, enabled = state.destinationValid && selected.isNotEmpty(), modifier = Modifier.fillMaxWidth()) {
             Icon(Icons.Outlined.ArrowCircleUp, null, Modifier.size(18.dp))
             Spacer(Modifier.size(8.dp))
-            Text(stringResource(R.string.holiday_upload_videos))
-        }
-        OutlinedButton(onClick = onMovie, enabled = state.destinationValid && selected.isNotEmpty(), modifier = Modifier.fillMaxWidth()) {
-            Icon(Icons.Outlined.AutoAwesome, null, Modifier.size(18.dp))
-            Spacer(Modifier.size(8.dp))
-            Text(stringResource(R.string.holiday_create_movie))
+            Text(stringResource(R.string.holiday_upload_media))
         }
         Text(stringResource(R.string.holiday_footer), style = MaterialTheme.typography.bodySmall, color = Secondary)
     }

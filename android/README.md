@@ -67,6 +67,6 @@ The package name is the one the Android client is bound to; the OAuth consent sc
 ## How it works
 
 - **Sign-in:** Credential Manager `GetSignInWithGoogleOption` → `POST /api/auth/google {idToken}`. "Other sign-in options" opens `/auth/app` in an Auth Tab (Custom Tab fallback); the `vhsfamily://auth?code=…` redirect is exchanged at `/api/auth/app/token`. The bearer token is encrypted with an Android Keystore AES key.
-- **Media:** "Add videos" and "Choose memories" use the system Photo Picker, which includes Google Photos cloud media and needs no permission. Since 2025 the Google Photos Library API only returns app-created items, so it is not used.
+- **Media:** "Add media" uses the system Photo Picker for photos and videos, which includes Google Photos cloud media and needs no permission. Since 2025 the Google Photos Library API only returns app-created items, so it is not used.
 - **Uploads:** jobs are persisted in no-backup storage and run as unique WorkManager work (foreground `dataSync` when allowed) with a Wi-Fi only (unmetered) or any-network constraint from Settings. The worker copies the original, reads metadata, uploads each multipart range directly from the file, then completes and uploads the poster. Jobs survive app close and reboot, retry transient failures three times, and can be cancelled (server abort) or retried.
 - **AI movies, holiday reminders:** see `movie/` and `holiday/`.

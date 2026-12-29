@@ -9,6 +9,7 @@ import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.launch
+import com.vhsfamily.app.data.AlbumMediaStore
 import com.vhsfamily.app.data.ApiClient
 import com.vhsfamily.app.data.AppSettings
 import com.vhsfamily.app.data.Session
@@ -24,6 +25,7 @@ class VhsApplication : Application(), SingletonImageLoader.Factory {
     val tokens by lazy { TokenStore(this) }
     val api by lazy { ApiClient(this, settings) }
     val session by lazy { Session(this) }
+    val albumMedia by lazy { AlbumMediaStore(this, api) }
     val uploads by lazy { UploadQueue(this) }
     val holidays by lazy { HolidayDetector(this) }
     val movies by lazy { MovieCreation(this) }

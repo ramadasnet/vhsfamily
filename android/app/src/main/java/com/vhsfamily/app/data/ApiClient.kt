@@ -2,7 +2,9 @@ package com.vhsfamily.app.data
 
 import android.content.Context
 import androidx.annotation.StringRes
+import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.ensureActive
 import kotlinx.coroutines.withContext
 import kotlinx.serialization.KSerializer
 import kotlinx.serialization.Serializable
@@ -16,6 +18,7 @@ import okhttp3.MediaType.Companion.toMediaType
 import okhttp3.OkHttpClient
 import okhttp3.Request
 import okhttp3.RequestBody.Companion.toRequestBody
+import java.io.File
 import java.io.IOException
 import java.util.concurrent.TimeUnit
 
@@ -71,6 +74,65 @@ class ApiClient(private val context: Context, private val settings: AppSettings)
     suspend fun <T> request(path: String, serializer: KSerializer<T>, method: String, body: String?): T {
         val text = send(path, method, body)
         return json.decodeFromString(serializer, text)
+    }
+
+    /** Sends an API request whose response body is empty (such as 204 No Content). */
+    suspend fun requestNoContent(path: String, method: String = "DELETE", body: String? = null) {
+        send(path, method, body)
+    }
+
+    /** Streams a same-origin media path into [destination] atomically via a temporary file. */
+    suspend fun downloadToFile(path: String, destination: File, onProgress: (Long, Long) -> Unit = { _, _ -> }) = withContext(Dispatchers.IO) {
+        val builder = Request.Builder().url(resolve(path)).get()
+        val bearer = token
+        bearer?.let { builder.header("Authorization", "Bearer $it") }
+        val call = downloadHttp.newCall(builder.build())
+        val response = try {
+            call.execute()
+        } catch (_: IOException) {
+            throw ApiException(string(R.string.network_error))
+        }
+        response.use { res ->
+            if (res.code == 401 && bearer != null) {
+                withContext(Dispatchers.Main) { onUnauthorized?.invoke() }
+                throw ApiException(string(R.string.session_expired), 401)
+            }
+            if (!res.isSuccessful) {
+                val text = res.body.string()
+                throw ApiException(errorMessage(text) ?: res.message.ifEmpty { "HTTP ${res.code}" }, res.code)
+            }
+            destination.parentFile?.mkdirs()
+            val temp = File(destination.parentFile, "${destination.name}.tmp")
+            val total = res.body.contentLength()
+            var copied = 0L
+            try {
+                res.body.byteStream().use { input ->
+                    temp.outputStream().use { output ->
+                        val buffer = ByteArray(64 * 1024)
+                        while (true) {
+                            coroutineContext.ensureActive()
+                            val read = input.read(buffer)
+                            if (read < 0) break
+                            output.write(buffer, 0, read)
+                            copied += read
+                            onProgress(copied, total)
+                        }
+                    }
+                }
+                if (copied <= 0L) throw IOException("Empty download")
+                if (destination.exists()) destination.delete()
+                if (!temp.renameTo(destination)) throw IOException("Could not save downloaded media")
+            } catch (error: Exception) {
+                temp.delete()
+                if (error is CancellationException) throw error
+                if (error is ApiException) throw error
+                throw ApiException(error.message ?: string(R.string.network_error))
+            }
+        }
+    }
+
+    private val downloadHttp: OkHttpClient by lazy {
+        http.newBuilder().readTimeout(5, TimeUnit.MINUTES).build()
     }
 
     private suspend fun send(path: String, method: String, body: String?): String = withContext(Dispatchers.IO) {

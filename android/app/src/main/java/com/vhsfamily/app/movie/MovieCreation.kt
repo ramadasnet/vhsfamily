@@ -27,9 +27,17 @@ enum class MovieStage(@param:StringRes val label: Int) {
     Rendering(R.string.movie_stage_rendering),
 }
 
-/** Everything the Create screen shows: the setup choices, a running creation, or the finished [movie]. */
+/** Everything the album highlights screen shows: the setup choices, a running creation, or the finished [movie]. */
 data class CreateMovieUiState(
-    val selection: List<Uri> = emptyList(),
+    val albumId: String? = null,
+    val albumName: String = "",
+    val onDeviceCount: Int = 0,
+    val missingCount: Int = 0,
+    val checkingMedia: Boolean = false,
+    val downloading: Boolean = false,
+    val downloadedCount: Int = 0,
+    val downloadTotal: Int = 0,
+    val downloadProgress: Double = 0.0,
     val mood: MovieMood = MovieMood.Warm,
     val length: Int = 30,
     val stage: MovieStage? = null,
@@ -40,11 +48,13 @@ data class CreateMovieUiState(
     val saving: Boolean = false,
     val saved: Boolean = false,
     val queued: Boolean = false,
-)
+) {
+    val totalCount: Int get() = onDeviceCount + missingCount
+}
 
 /**
- * App-wide movie creation, so a film keeps rendering while the user switches tabs. Working files live in the cache;
- * only the finished movie is kept, until "Make another movie".
+ * App-wide movie creation scoped to an album, so a film keeps rendering even if the sheet is closed. Working files live
+ * in the cache; only the finished movie is kept until "Make another movie" or opening another album.
  */
 class MovieCreation(private val app: VhsApplication) {
     // Anything left here belongs to a process that died mid-creation.
@@ -53,12 +63,21 @@ class MovieCreation(private val app: VhsApplication) {
     val state: StateFlow<CreateMovieUiState> = mutableState.asStateFlow()
     private var work: Job? = null
     private var folder: File? = null
-    var suggestedAlbumName: String? = null
-        private set
-    var suggestedAlbumId: String? = null
-        private set
 
-    fun select(uris: List<Uri>) = mutableState.update { it.copy(selection = uris, error = null) }
+    /** Prepares state for [albumId]; clears a finished movie from a different album unless a render is active. */
+    fun bindAlbum(albumId: String, albumName: String) {
+        val current = mutableState.value
+        if (work != null && current.albumId != albumId) return
+        if (current.albumId != albumId && current.movie != null) {
+            folder?.deleteRecursively()
+            folder = null
+            mutableState.update {
+                it.copy(albumId = albumId, albumName = albumName, movie = null, title = "", saved = false, queued = false, error = null)
+            }
+        } else {
+            mutableState.update { it.copy(albumId = albumId, albumName = albumName, error = null) }
+        }
+    }
 
     fun setMood(mood: MovieMood) = mutableState.update { it.copy(mood = mood) }
 
@@ -70,25 +89,25 @@ class MovieCreation(private val app: VhsApplication) {
 
     fun markQueued() = mutableState.update { it.copy(queued = true, error = null) }
 
-    fun create(suggestedAlbumName: String?, suggestedAlbumId: String?) {
+    fun create(albumId: String, albumName: String, sources: List<MovieSource>) {
         if (work != null) return
-        this.suggestedAlbumName = suggestedAlbumName
-        this.suggestedAlbumId = suggestedAlbumId
         val request = state.value
         val target = request.length.toDouble()
         val directory = File(root, UUID.randomUUID().toString())
         folder = directory
-        mutableState.update { it.copy(error = null, progress = 0.0, stage = MovieStage.Picking) }
+        mutableState.update {
+            it.copy(albumId = albumId, albumName = albumName, error = null, progress = 0.0, stage = MovieStage.Picking)
+        }
         work = app.scope.launch {
             var movie: File? = null
             try {
                 directory.mkdirs()
-                val moments = MovieAnalysis.run(app, request.selection, directory, target, request.mood) { fraction ->
+                val moments = MovieAnalysis.run(app, sources, directory, target, request.mood) { fraction ->
                     mutableState.update { it.copy(progress = fraction * 0.3) }
                 }
                 ensureActive()
                 mutableState.update { it.copy(stage = MovieStage.Writing, progress = 0.32) }
-                val story = MovieStoryPlanner.make(app, moments, request.mood, suggestedAlbumName)
+                val story = MovieStoryPlanner.make(app, moments, request.mood, albumName)
                 ensureActive()
                 mutableState.update { it.copy(stage = MovieStage.Rendering, progress = 0.4) }
                 val result = MovieRenderer.render(app, story, request.mood, target, directory) { fraction ->

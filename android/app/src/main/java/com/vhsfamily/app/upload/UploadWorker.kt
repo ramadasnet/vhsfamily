@@ -180,7 +180,12 @@ class UploadWorker(context: Context, params: WorkerParameters) : CoroutineWorker
             .build()
         send(Request.Builder().url(api.resolve("/api/upload/poster?videoId=${job.videoId}")).post(body))
         val done = queue.update(job.id) { it.copy(phase = UploadPhase.Done, progress = 1.0, attempts = 0) } ?: return
-        queue.cleanup(done)
+        val uploadedId = done.videoId
+        val sourceUri = done.sourceUri
+        if (uploadedId != null && sourceUri != null) {
+            app.albumMedia.recordUploaded(uploadedId, sourceUri)
+        }
+        queue.cleanup(done, releasePermission = sourceUri == null)
         queue.finished()
     }
 
@@ -239,7 +244,7 @@ class UploadWorker(context: Context, params: WorkerParameters) : CoroutineWorker
         val notification: Notification = NotificationCompat.Builder(app, CHANNEL)
             .setSmallIcon(R.drawable.ic_notification)
             .setContentTitle(app.getString(R.string.upload_notification_title))
-            .setContentText(queue.job(id)?.title ?: app.getString(R.string.preparing_your_film))
+            .setContentText(queue.job(id)?.title ?: app.getString(R.string.preparing_your_media))
             .setOngoing(true)
             .setSilent(true)
             .build()
@@ -281,7 +286,7 @@ class UploadWorker(context: Context, params: WorkerParameters) : CoroutineWorker
         val mimeType: String,
         val sizeBytes: Long,
         val title: String,
-        val durationSec: Double,
+        val durationSec: Double?,
         val width: Int?,
         val height: Int?,
         val recordedAt: Long?,
