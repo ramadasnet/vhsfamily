@@ -50,6 +50,12 @@ object UploadPreparation {
                 lastError = error
             } catch (error: SecurityException) {
                 lastError = error
+            } catch (error: UnsupportedOperationException) {
+                if (source == uri) throw error
+                lastError = error
+            } catch (error: IllegalArgumentException) {
+                if (source == uri) throw error
+                lastError = error
             }
         }
         val status = if (lastError is SecurityException) 403 else 404
