@@ -15,6 +15,29 @@ struct FamilyDTO: Codable, Sendable {
     let createdAt: Double
 }
 
+struct FamilyMemberDTO: Codable, Identifiable, Sendable {
+    let id, name: String
+    let email, avatarUrl: String?
+    let role: String
+    let createdAt: Double
+}
+
+struct FamilyInviteDTO: Codable, Identifiable, Sendable {
+    let id, token: String
+    let email: String?
+    let url, invitedByName: String
+    let expiresAt: Double
+    let acceptedAt: Double?
+    let createdAt: Double
+}
+
+struct FamilyDetailsResponse: Codable, Sendable {
+    let family: FamilyDTO
+    let members: [FamilyMemberDTO]
+    let limits: PlanLimits
+    let usage: PlanUsage
+}
+
 struct PlanLimits: Codable, Sendable {
     let plan: String
     let maxAlbums, maxVideos: Int?
@@ -52,6 +75,11 @@ struct AlbumDTO: Codable, Identifiable, Hashable, Sendable {
     let createdAt, updatedAt: Double
 }
 
+struct MediaLocation: Codable, Sendable {
+    let latitude, longitude: Double
+    let name, provider: String?
+}
+
 struct VideoDTO: Codable, Identifiable, Sendable {
     struct Progress: Codable, Sendable {
         let positionSec, durationSec: Double
@@ -65,16 +93,41 @@ struct VideoDTO: Codable, Identifiable, Sendable {
     let sizeBytes: Double
     let durationSec: Double?
     let width, height: Int?
-    let status, source: String
+    let status: String
+    let mediaType: String?
+    let source: String
     let recordedAt: Double?
+    let location: MediaLocation?
     let uploadedByName: String
     let createdAt: Double
     let progress: Progress?
+
+    var isPhoto: Bool { mediaType == "photo" }
 }
 
 struct AlbumDetail: Codable, Sendable {
     let album: AlbumDTO
     let videos: [VideoDTO]
+    let photos: [VideoDTO]
+
+    var allMedia: [VideoDTO] { videos + photos }
+
+    private enum CodingKeys: String, CodingKey {
+        case album, videos, photos
+    }
+
+    init(album: AlbumDTO, videos: [VideoDTO], photos: [VideoDTO] = []) {
+        self.album = album
+        self.videos = videos
+        self.photos = photos
+    }
+
+    init(from decoder: Decoder) throws {
+        let container = try decoder.container(keyedBy: CodingKeys.self)
+        album = try container.decode(AlbumDTO.self, forKey: .album)
+        videos = try container.decode([VideoDTO].self, forKey: .videos)
+        photos = try container.decodeIfPresent([VideoDTO].self, forKey: .photos) ?? []
+    }
 }
 
 enum APIError: LocalizedError {
@@ -136,6 +189,52 @@ final class APIClient {
     func request<T: Decodable>(_ path: String, method: String = "GET", body: Data? = nil) async throws -> T {
         let data = try await data(from: baseURL.appending(path: path), method: method, body: body)
         return try JSONDecoder().decode(T.self, from: data)
+    }
+
+    /// Sends a request whose response has no JSON body (such as 204 No Content).
+    func send(_ path: String, method: String = "DELETE", body: Data? = nil) async throws {
+        _ = try await data(from: baseURL.appending(path: path), method: method, body: body)
+    }
+
+    /// Downloads a same-origin media path with bearer auth into [destination] atomically.
+    func download(_ path: String, to destination: URL) async throws {
+        guard let url = URL(string: path, relativeTo: baseURL)?.absoluteURL,
+              url.scheme == baseURL.scheme, url.host == baseURL.host, url.port == baseURL.port else {
+            throw APIError.invalidURL
+        }
+        var request = URLRequest(url: url)
+        request.timeoutInterval = 300
+        if let token { request.setValue("Bearer \(token)", forHTTPHeaderField: "Authorization") }
+        let (tempURL, response) = try await URLSession.shared.download(for: request)
+        defer { try? FileManager.default.removeItem(at: tempURL) }
+        try Task.checkCancellation()
+        guard let response = response as? HTTPURLResponse else { throw URLError(.badServerResponse) }
+        if response.statusCode == 401 {
+            onUnauthorized?()
+            throw APIError.unauthorized
+        }
+        guard (200..<300).contains(response.statusCode) else {
+            let bodyData = (try? Data(contentsOf: tempURL)) ?? Data()
+            struct ServerError: Decodable { let statusMessage: String? }
+            let message = (try? JSONDecoder().decode(ServerError.self, from: bodyData))?.statusMessage
+            throw APIError.http(response.statusCode, message ?? HTTPURLResponse.localizedString(forStatusCode: response.statusCode))
+        }
+        let size = (try? tempURL.resourceValues(forKeys: [.fileSizeKey]).fileSize) ?? 0
+        guard size > 0 else { throw URLError(.zeroByteResource) }
+        try FileManager.default.createDirectory(at: destination.deletingLastPathComponent(), withIntermediateDirectories: true)
+        let staged = destination.deletingLastPathComponent().appendingPathComponent("\(destination.lastPathComponent).tmp")
+        try? FileManager.default.removeItem(at: staged)
+        try FileManager.default.moveItem(at: tempURL, to: staged)
+        do {
+            if FileManager.default.fileExists(atPath: destination.path) {
+                _ = try FileManager.default.replaceItemAt(destination, withItemAt: staged)
+            } else {
+                try FileManager.default.moveItem(at: staged, to: destination)
+            }
+        } catch {
+            try? FileManager.default.removeItem(at: staged)
+            throw error
+        }
     }
 
     private func data(from url: URL, method: String = "GET", body: Data? = nil) async throws -> Data {

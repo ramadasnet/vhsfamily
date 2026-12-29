@@ -1,5 +1,6 @@
 package com.vhsfamily.app.ui
 
+import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
@@ -27,6 +28,7 @@ import androidx.compose.material.icons.outlined.FlightLand
 import androidx.compose.material.icons.outlined.Home
 import androidx.compose.material.icons.outlined.LocationOn
 import androidx.compose.material.icons.outlined.RadioButtonChecked
+import androidx.compose.material.icons.outlined.Upload
 import androidx.compose.material3.Button
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.ExperimentalMaterial3Api
@@ -44,6 +46,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontFamily
@@ -53,31 +56,45 @@ import androidx.compose.ui.unit.dp
 import com.vhsfamily.app.R
 import com.vhsfamily.app.data.AlbumDTO
 import com.vhsfamily.app.holiday.HolidayUiState
+import com.vhsfamily.app.upload.UploadJob
 
 data class AlbumsState(val albums: List<AlbumDTO> = emptyList(), val loading: Boolean = true, val error: String? = null)
 
-/** Albums tab: holiday prompt, home-base setup card and the album grid. */
+/** Primary Albums screen: inline upload banner, holiday prompt, home-base setup card and the album grid. */
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun AlbumsScreen(
     state: AlbumsState,
     holidays: HolidayUiState,
+    uploadJobs: List<UploadJob> = emptyList(),
+    uploadStorageError: String? = null,
     onRefresh: () -> Unit,
     onAlbum: (AlbumDTO) -> Unit,
     onNewAlbum: () -> Unit,
+    onOpenUploads: () -> Unit = {},
     onSettings: () -> Unit,
     onUseLocation: () -> Unit,
     onTrip: () -> Unit,
 ) {
+    val hasFailedUpload = uploadJobs.any { !it.terminal && it.error != null } || uploadStorageError != null
     Scaffold(
         containerColor = Color.Transparent,
         topBar = {
             TopAppBar(
                 title = { Text(stringResource(R.string.tab_albums), fontWeight = FontWeight.Bold) },
                 navigationIcon = {
-                    Text(stringResource(R.string.brand_vhs), Modifier.padding(start = 16.dp, end = 8.dp), color = Brand, fontWeight = FontWeight.Black, style = MaterialTheme.typography.titleMedium)
+                    Image(painterResource(R.drawable.ic_brand_mark), stringResource(R.string.app_name), Modifier.padding(start = 16.dp, end = 12.dp).size(32.dp))
                 },
                 actions = {
+                    if (uploadJobs.isNotEmpty() || uploadStorageError != null) {
+                        IconButton(onClick = onOpenUploads) {
+                            Icon(
+                                Icons.Outlined.Upload,
+                                stringResource(R.string.uploads_title),
+                                tint = if (hasFailedUpload) MaterialTheme.colorScheme.error else Tape,
+                            )
+                        }
+                    }
                     IconButton(onClick = onNewAlbum) { Icon(Icons.Outlined.Add, stringResource(R.string.new_album)) }
                     IconButton(onClick = onSettings) { Icon(Icons.Outlined.AccountCircle, stringResource(R.string.settings)) }
                 },
@@ -93,6 +110,9 @@ fun AlbumsScreen(
                 verticalArrangement = Arrangement.spacedBy(24.dp),
                 modifier = Modifier.fillMaxSize(),
             ) {
+                if (uploadJobs.any { !it.terminal } || uploadStorageError != null) {
+                    full { UploadStatusBanner(uploadJobs, uploadStorageError, onClick = onOpenUploads) }
+                }
                 holidays.pendingTrip?.let { trip ->
                     full {
                         GlassCard(Modifier.clickable(onClick = onTrip), padding = 20.dp) {

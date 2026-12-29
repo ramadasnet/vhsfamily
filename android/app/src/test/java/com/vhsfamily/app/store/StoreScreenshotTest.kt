@@ -31,7 +31,7 @@ import com.vhsfamily.app.ui.CinemaBackground
 import com.vhsfamily.app.ui.LocalPreviewImages
 import com.vhsfamily.app.ui.LocalPreviewMode
 import com.vhsfamily.app.ui.SignInScreen
-import com.vhsfamily.app.ui.UploadsScreen
+import com.vhsfamily.app.ui.UploadsSheetContent
 import com.vhsfamily.app.ui.VhsTheme
 import com.vhsfamily.app.upload.UploadJob
 import com.vhsfamily.app.upload.UploadPhase
@@ -66,27 +66,30 @@ abstract class StoreScreenshotTest(private val device: String, private val local
 
     @Test
     fun albums() = capture("albums") {
-        AlbumsScreen(AlbumsState(albums, loading = false), HolidayUiState(homeName = "Berlin, Berlin", pendingTrip = trip), {}, {}, {}, {}, {}, {})
+        AlbumsScreen(AlbumsState(albums, loading = false), HolidayUiState(homeName = "Berlin, Berlin", pendingTrip = trip), emptyList(), null, {}, {}, {}, {}, {}, {}, {})
     }
 
     @Test
     fun albumDetail() = capture("album-detail") {
-        AlbumDetailScreen(albums[0], AlbumDetailState(AlbumDetail(albums[0], videos), loading = false), {}, {}, {}, {})
+        AlbumDetailScreen(albums[0], AlbumDetailState(AlbumDetail(albums[0], videos), loading = false), emptyList(), null, {}, {}, {}, {}, {}, {}, {})
     }
 
     @Test
     fun movie() = capture("movie") {
-        CreateMovieScreen(CreateMovieUiState(selection = tripMedia.map { it.uri }, mood = MovieMood.Nostalgic, length = 60), {}, {}, {}, {}, {}, {}, {}, {}, {}, {})
+        CreateMovieScreen(
+            CreateMovieUiState(albumId = "a1", albumName = albums[0].name, onDeviceCount = 6, missingCount = 3, mood = MovieMood.Nostalgic, length = 60),
+            {}, {}, {}, {}, {}, {}, {}, {}, {}, {}, {},
+        )
     }
 
     @Test
     fun trip() = capture("trip") {
-        TripSheet(TripSheetUiState(trip, tripMedia, tripMedia.take(8).map { it.uri }.toSet()), {}, {}, {}, {}, {}, {}, {})
+        TripSheet(TripSheetUiState(trip, tripMedia, tripMedia.take(8).map { it.uri }.toSet()), {}, {}, {}, {}, {}, {})
     }
 
     @Test
     fun uploads() = capture("uploads") {
-        UploadsScreen(jobs, { job -> if (job.phase == UploadPhase.Done) t("Done", "Concluído") else t("Uploading", "Enviando") }, null, {}, {}, {})
+        UploadsSheetContent(jobs, { job -> if (job.phase == UploadPhase.Done) t("Done", "Concluído") else t("Uploading", "Enviando") }, null, {}, {}, {}, {})
     }
 
     @Test
@@ -124,7 +127,7 @@ abstract class StoreScreenshotTest(private val device: String, private val local
         AlbumDTO(id, name, description, "/store/$cover", "ready", 0, count, 0.0, 0.0)
 
     private fun video(id: String, title: String, thumb: String, duration: Double, by: String) =
-        VideoDTO(id, "a1", albums[0].name, title, null, "/media/$id", "/store/$thumb", "video/mp4", 1e7, duration, 1920, 1080, "ready", "google_photos", null, by, 0.0)
+        VideoDTO(id, "a1", albums[0].name, title, null, "/media/$id", "/store/$thumb", "video/mp4", 1e7, duration, 1920, 1080, "ready", "video", "google_photos", null, null, by, 0.0)
 
     private companion object {
         val images: Map<String, ImageBitmap> by lazy {

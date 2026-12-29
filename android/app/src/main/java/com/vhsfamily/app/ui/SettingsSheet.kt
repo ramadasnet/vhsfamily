@@ -17,6 +17,7 @@ import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.outlined.Groups
 import androidx.compose.material.icons.outlined.LocationOn
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.FilledTonalButton
@@ -67,6 +68,7 @@ data class SettingsState(
 fun SettingsSheet(
     state: SettingsState,
     onDismiss: () -> Unit,
+    onFamilySettings: () -> Unit,
     onCellular: (Boolean) -> Unit,
     onReminders: (Boolean) -> Unit,
     onUseLocation: () -> Unit,
@@ -74,7 +76,7 @@ fun SettingsSheet(
     onSignOut: () -> Unit,
 ) {
     ModalBottomSheet(onDismissRequest = onDismiss, sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true)) {
-        SettingsContent(state, onDismiss, onCellular, onReminders, onUseLocation, onServer, onSignOut)
+        SettingsContent(state, onDismiss, onFamilySettings, onCellular, onReminders, onUseLocation, onServer, onSignOut)
     }
 }
 
@@ -82,6 +84,7 @@ fun SettingsSheet(
 fun SettingsContent(
     state: SettingsState,
     onDismiss: () -> Unit,
+    onFamilySettings: () -> Unit,
     onCellular: (Boolean) -> Unit,
     onReminders: (Boolean) -> Unit,
     onUseLocation: () -> Unit,
@@ -112,6 +115,11 @@ fun SettingsContent(
                 }
                 Labeled(stringResource(R.string.family), state.family?.name.orEmpty())
                 Labeled(stringResource(R.string.plan), stringResource(if (state.family?.plan == "premium") R.string.plan_premium else R.string.plan_free), Tape)
+                FilledTonalButton(onClick = onFamilySettings, modifier = Modifier.fillMaxWidth()) {
+                    Icon(Icons.Outlined.Groups, null, Modifier.size(18.dp))
+                    Spacer(Modifier.size(8.dp))
+                    Text(stringResource(R.string.family_settings))
+                }
             }
         }
         Section(stringResource(R.string.make_room)) {

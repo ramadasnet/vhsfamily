@@ -2,7 +2,7 @@
 <resources>
     <string name="app_name" translatable="false">VHS Family</string>
     <string name="brand_vhs" translatable="false">VHS</string>
-    <string name="brand_family" translatable="false">"\u0020family"</string>
+    <string name="brand_family" translatable="false">Family</string>
     <string name="family_archive">FAMILY ARCHIVE</string>
     <string name="est_always">EST. ALWAYS</string>
     <string name="play_it_back">PLAY IT BACK.</string>
@@ -22,8 +22,6 @@
     <string name="network_error">Could not reach VHS Family. Check your connection and try again.</string>
     <string name="settings">Settings</string>
     <string name="tab_albums">Albums</string>
-    <string name="tab_create">Create</string>
-    <string name="tab_uploads">Uploads</string>
     <string name="home_collection">THE HOME COLLECTION</string>
     <string name="try_again">Try again</string>
     <string name="albums_empty_title">Your stories start here.</string>
@@ -32,22 +30,54 @@
     <string name="new_album">New album</string>
     <string name="family_original">FAMILY ORIGINAL</string>
     <string name="opening_scene">The opening scene awaits.</string>
-    <string name="opening_scene_subtitle">This album is ready for its first family film.</string>
+    <string name="opening_scene_subtitle">This album is ready for its first family memory.</string>
     <string name="album">Album</string>
     <string name="album_name">Album name</string>
     <string name="album_description">A few words about these memories</string>
     <string name="album_label_header">A label for the memories</string>
-    <string name="album_label_footer">Give your family films a place to belong.</string>
+    <string name="album_label_footer">Give your family memories a place to belong.</string>
+    <string name="album_media_summary" translatable="false">%1$s · %2$s</string>
+    <string name="album_photos_section">PHOTOS</string>
     <string name="create">Create</string>
+    <string name="create_highlights">Create highlights</string>
     <string name="cancel">Cancel</string>
     <string name="close">Close</string>
     <string name="done">Done</string>
-    <string name="add_videos">Add videos</string>
-    <string name="added_to_uploads">Added to Uploads</string>
+    <string name="add_media">Add media</string>
+    <string name="added_to_uploads">Added to uploads</string>
     <string name="google_no_account">No Google account is available on this device. Add one in system settings or use other sign-in options.</string>
     <string name="play_video">Play %1$s</string>
+    <string name="view_photo">View %1$s</string>
     <string name="your_family">Your family</string>
     <string name="family">Family</string>
+    <string name="family_settings">Family settings</string>
+    <string name="family_name">Family name</string>
+    <string name="family_save">Save</string>
+    <string name="family_saving">Saving…</string>
+    <string name="family_saved">Saved</string>
+    <string name="family_owner_only_rename">Only the family owner can rename the family.</string>
+    <string name="family_usage">Usage</string>
+    <string name="family_videos">Videos</string>
+    <string name="family_storage">Storage</string>
+    <string name="family_members">Members</string>
+    <string name="family_member_you">%1$s (you)</string>
+    <string name="family_no_email">No email</string>
+    <string name="family_role_owner">Owner</string>
+    <string name="family_role_member">Member</string>
+    <string name="family_remove">Remove</string>
+    <string name="family_remove_title">Remove member</string>
+    <string name="family_remove_text">Remove %1$s from this family? Videos and photos they uploaded will stay with the family.</string>
+    <string name="family_invites">Invites</string>
+    <string name="family_invite_hint">Share a link to invite someone to %1$s.</string>
+    <string name="family_invite_email_placeholder">Email (optional)</string>
+    <string name="family_create_invite">Create invite link</string>
+    <string name="family_creating_invite">Creating…</string>
+    <string name="family_invite_expires">Expires %1$s</string>
+    <string name="family_copy">Copy</string>
+    <string name="family_copied">Copied</string>
+    <string name="family_share">Share</string>
+    <string name="family_share_title">Join %1$s on VHS Family</string>
+    <string name="family_revoke">Revoke</string>
     <string name="plan">Plan</string>
     <string name="plan_premium">Premium</string>
     <string name="plan_free">Free</string>
@@ -65,9 +95,19 @@
     <string name="sign_out">Sign out</string>
     <string name="vhs_family_caps" translatable="false">VHS FAMILY</string>
     <string name="made_for_moments">Made for the moments that matter.</string>
-    <string name="bring_memories_home">BRING THE MEMORIES HOME</string>
+    <string name="uploads_title">Uploads</string>
+    <string name="uploads_clear_finished">Clear</string>
+    <string name="uploads_tap_to_manage">Tap to view or manage uploads</string>
+    <plurals name="uploads_in_progress">
+        <item quantity="one">Uploading %d item…</item>
+        <item quantity="other">Uploading %d items…</item>
+    </plurals>
+    <plurals name="uploads_failed_count">
+        <item quantity="one">%d upload failed</item>
+        <item quantity="other">%d uploads failed</item>
+    </plurals>
     <string name="uploads_empty_title">Ready for your next rewind.</string>
-    <string name="uploads_empty_subtitle">Open an album and add videos from Google Photos or your gallery. We will take care of the rest.</string>
+    <string name="uploads_empty_subtitle">Open an album and add photos or videos from Google Photos or your gallery. We will take care of the rest.</string>
     <string name="retry">Retry</string>
     <string name="status_done">Done</string>
     <string name="status_cancelled">Cancelled</string>
@@ -76,17 +116,21 @@
     <string name="status_waiting_wifi">Waiting for Wi-Fi</string>
     <string name="status_preparing">Preparing</string>
     <string name="status_uploading">Uploading</string>
-    <string name="preparing_your_film">Preparing your film</string>
-    <string name="choose_album_for_films">Choose an album for these films.</string>
-    <string name="video_unavailable">This video is no longer available. Choose it again.</string>
-    <string name="not_playable">This file does not contain a playable video.</string>
-    <string name="original_missing">The original video file is missing.</string>
+    <string name="preparing_your_media">Preparing your media</string>
+    <string name="choose_album_for_films">Choose an album for this media.</string>
+    <string name="video_unavailable">This media item is no longer available. Choose it again.</string>
+    <string name="not_playable">This file cannot be uploaded as a photo or video.</string>
+    <string name="original_missing">The original media file is missing.</string>
     <string name="upload_channel">Uploads</string>
-    <string name="upload_notification_title">Uploading family films</string>
+    <string name="upload_notification_title">Uploading family media</string>
     <string name="location_city_date" translatable="false">%1$s · %2$s</string>
     <plurals name="films_count">
         <item quantity="one">%d film</item>
         <item quantity="other">%d films</item>
+    </plurals>
+    <plurals name="photos_count">
+        <item quantity="one">%d photo</item>
+        <item quantity="other">%d photos</item>
     </plurals>
     <string name="holiday_prompt_title">A holiday worth rewinding</string>
     <string name="choose_memories">Choose memories</string>

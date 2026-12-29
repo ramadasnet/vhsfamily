@@ -14,6 +14,19 @@ struct CinemaBackground: View {
     }
 }
 
+/// Logo tile and wordmark. `BrandAccent` has light and dark variants in the asset catalog.
+struct BrandLogo: View {
+    var body: some View {
+        HStack(spacing: 14) {
+            Image("BrandMark").resizable().frame(width: 52, height: 52)
+            HStack(spacing: 0) {
+                Text(verbatim: "VHS").foregroundStyle(.primary)
+                Text(verbatim: "Family").italic().foregroundStyle(Color("BrandAccent"))
+            }.font(.system(size: 38, design: .serif)).tracking(-0.5)
+        }.accessibilityElement(children: .ignore).accessibilityLabel("VHS Family")
+    }
+}
+
 struct TapeArtwork: View {
     var large = false
     var body: some View {

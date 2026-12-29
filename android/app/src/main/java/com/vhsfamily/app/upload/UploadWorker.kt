@@ -168,7 +168,7 @@ class UploadWorker(context: Context, params: WorkerParameters) : CoroutineWorker
     }
 
     private suspend fun complete(job: UploadJob) {
-        val body = api.json.encodeToString(CompleteBody.serializer(), CompleteBody(job.videoId!!, job.parts.sortedBy { it.partNumber }))
+        val body = api.json.encodeToString(CompleteBody.serializer(), CompleteBody(job.videoId!!, job.parts.sortedBy { it.partNumber }, job.metadata?.location))
         send(Request.Builder().url(api.resolve("/api/upload/complete")).post(body.toRequestBody(JSON)))
         queue.update(job.id) { it.copy(videoComplete = true, cancelRequested = false, phase = UploadPhase.Poster, attempts = 0, progress = 0.95) }
     }
@@ -179,8 +179,10 @@ class UploadWorker(context: Context, params: WorkerParameters) : CoroutineWorker
             .addFormDataPart("file", "poster.jpg", poster.asRequestBody("image/jpeg".toMediaType()))
             .build()
         send(Request.Builder().url(api.resolve("/api/upload/poster?videoId=${job.videoId}")).post(body))
+        // Before the job turns terminal: a finished job isn't picked up again if the process dies in between.
+        job.sourceUri?.let { app.albumMedia.recordUploaded(job.videoId!!, it, queue.sourcesInUse()) }
         val done = queue.update(job.id) { it.copy(phase = UploadPhase.Done, progress = 1.0, attempts = 0) } ?: return
-        queue.cleanup(done)
+        queue.cleanup(done, releasePermission = false)
         queue.finished()
     }
 
@@ -239,7 +241,7 @@ class UploadWorker(context: Context, params: WorkerParameters) : CoroutineWorker
         val notification: Notification = NotificationCompat.Builder(app, CHANNEL)
             .setSmallIcon(R.drawable.ic_notification)
             .setContentTitle(app.getString(R.string.upload_notification_title))
-            .setContentText(queue.job(id)?.title ?: app.getString(R.string.preparing_your_film))
+            .setContentText(queue.job(id)?.title ?: app.getString(R.string.preparing_your_media))
             .setOngoing(true)
             .setSilent(true)
             .build()
@@ -281,7 +283,7 @@ class UploadWorker(context: Context, params: WorkerParameters) : CoroutineWorker
         val mimeType: String,
         val sizeBytes: Long,
         val title: String,
-        val durationSec: Double,
+        val durationSec: Double?,
         val width: Int?,
         val height: Int?,
         val recordedAt: Long?,
@@ -294,7 +296,7 @@ class UploadWorker(context: Context, params: WorkerParameters) : CoroutineWorker
     private data class InitResponse(val videoId: String, val albumId: String, val partSize: Long)
 
     @Serializable
-    private data class CompleteBody(val videoId: String, val parts: List<UploadedPart>)
+    private data class CompleteBody(val videoId: String, val parts: List<UploadedPart>, val location: UploadLocation?)
 
     @Serializable
     private data class AbortBody(val videoId: String)

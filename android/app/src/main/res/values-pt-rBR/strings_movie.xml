@@ -2,12 +2,32 @@
 <resources>
     <string name="movie_directors_cut">A VERSÃO DO DIRETOR</string>
     <string name="movie_headline">Suas memórias. Um pouco de magia do cinema.</string>
-    <string name="movie_explainer">Feito inteiramente no seu telefone. Escolha fotos e vídeos; encontraremos os momentos que merecem um replay.</string>
-    <string name="movie_change_selection">Alterar seleção</string>
-    <plurals name="movie_memories_selected">
-        <item quantity="one">%d memória selecionada</item>
-        <item quantity="many">%d memórias selecionadas</item>
-        <item quantity="other">%d memórias selecionadas</item>
+    <string name="movie_album_explainer">Feito no seu telefone a partir das fotos e vídeos deste álbum. Usa por padrão a mídia já presente neste dispositivo.</string>
+    <string name="movie_checking_media">Verificando mídia neste dispositivo…</string>
+    <string name="movie_downloading_progress">Baixando %1$d de %2$d…</string>
+    <string name="movie_album_empty">Adicione fotos ou vídeos a este álbum primeiro para criar um vídeo de destaques.</string>
+    <plurals name="movie_all_on_device">
+        <item quantity="one">%d item pronto neste dispositivo</item>
+        <item quantity="many">Todos os %d itens prontos neste dispositivo</item>
+        <item quantity="other">Todos os %d itens prontos neste dispositivo</item>
+    </plurals>
+    <plurals name="movie_none_on_device_title">
+        <item quantity="one">0 de %1$d item neste dispositivo</item>
+        <item quantity="many">0 de %1$d itens neste dispositivo</item>
+        <item quantity="other">0 de %1$d itens neste dispositivo</item>
+    </plurals>
+    <string name="movie_none_on_device_body">Baixe a mídia deste álbum para seu dispositivo primeiro para criar um vídeo de destaques.</string>
+    <plurals name="movie_partial_on_device_title">
+        <item quantity="one">%1$d de %2$d item neste dispositivo</item>
+        <item quantity="many">%1$d de %2$d itens neste dispositivo</item>
+        <item quantity="other">%1$d de %2$d itens neste dispositivo</item>
+    </plurals>
+    <string name="movie_partial_on_device_body">Por padrão, seu vídeo de destaques usa só a mídia já presente neste dispositivo. Baixe os itens que faltam para incluir tudo.</string>
+    <string name="movie_busy_other_album">Um vídeo de destaques de %1$s está em andamento. Você pode criar este quando ele terminar.</string>
+    <plurals name="movie_download_missing">
+        <item quantity="one">Baixar %d item faltando</item>
+        <item quantity="many">Baixar %d itens faltando</item>
+        <item quantity="other">Baixar %d itens faltando</item>
     </plurals>
     <string name="movie_set_the_mood">Escolha o clima</string>
     <string name="movie_mood_warm">Aconchegante</string>
@@ -24,12 +44,12 @@
     <string name="movie_premiere">A estreia da sua família.</string>
     <string name="movie_title">Título do filme</string>
     <string name="movie_upload_to_album">Enviar para álbum</string>
+    <string name="movie_upload_to_this_album">Enviar para %1$s</string>
     <string name="movie_save_to_device">Salvar no dispositivo</string>
     <string name="movie_saved_to_device">Salvo no dispositivo</string>
     <string name="movie_make_another">Criar outro filme</string>
-    <string name="movie_give_it_a_home">Um lar para seu filme</string>
-    <string name="movie_error_choose_first">Escolha algumas memórias primeiro.</string>
-    <string name="movie_error_unavailable">Algumas memórias não estão disponíveis. Escolha-as novamente e tente de novo.</string>
+    <string name="movie_error_choose_first">Baixe ou adicione mídia a este álbum primeiro.</string>
+    <string name="movie_error_unavailable">Algumas memórias não estão disponíveis neste dispositivo. Baixe-as novamente e tente de novo.</string>
     <string name="movie_error_utility">Tente outras fotos ou vídeos. Estas imagens parecem ser utilitárias.</string>
     <string name="movie_error_encoder">Este dispositivo não conseguiu iniciar a criação do filme.</string>
     <string name="movie_error_save">Não foi possível salvar seu filme neste dispositivo.</string>

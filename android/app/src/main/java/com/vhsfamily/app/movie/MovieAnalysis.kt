@@ -8,6 +8,7 @@ import android.graphics.ImageDecoder
 import android.media.MediaMetadataRetriever
 import android.net.Uri
 import android.provider.MediaStore
+import android.webkit.MimeTypeMap
 import androidx.core.graphics.scale
 import androidx.exifinterface.media.ExifInterface
 import com.google.android.gms.tasks.Tasks
@@ -33,6 +34,15 @@ import kotlin.math.ceil
 import kotlin.math.max
 import kotlin.math.min
 import kotlin.math.sqrt
+
+/** Input media item for highlights analysis: a local file or content URI with optional server metadata fallbacks. */
+data class MovieSource(
+    val uri: Uri,
+    val mimeType: String? = null,
+    val recordedAt: Long? = null,
+    val latitude: Double? = null,
+    val longitude: Double? = null,
+)
 
 /** One scene candidate: a photo, or a 5 s window of a video with a representative [image] frame. */
 data class MovieMoment(
@@ -108,31 +118,38 @@ object MovieAnalysis {
 
     private class Assessment(val score: Float, val utility: Boolean, val focusX: Float, val focusY: Float, val labels: List<String>)
 
-    private class Source(val mime: String, val date: Long?, val path: String, val name: String)
+    private class Source(
+        val mime: String,
+        val date: Long?,
+        val path: String,
+        val name: String,
+        val latitude: Double?,
+        val longitude: Double?,
+    )
 
-    suspend fun run(context: Context, uris: List<Uri>, folder: File, target: Double, mood: MovieMood, progress: suspend (Double) -> Unit): List<MovieMoment> =
+    suspend fun run(context: Context, sources: List<MovieSource>, folder: File, target: Double, mood: MovieMood, progress: suspend (Double) -> Unit): List<MovieMoment> =
         withContext(Dispatchers.Default) {
-            if (uris.isEmpty()) throw ApiException(context.getString(R.string.movie_error_choose_first))
+            if (sources.isEmpty()) throw ApiException(context.getString(R.string.movie_error_choose_first))
             val labeler = ImageLabeling.getClient(ImageLabelerOptions.DEFAULT_OPTIONS)
             val faces = FaceDetection.getClient(FaceDetectorOptions.Builder().setPerformanceMode(FaceDetectorOptions.PERFORMANCE_MODE_FAST).build())
             try {
                 val candidates = mutableListOf<Pair<MovieMoment, Long?>>()
-                for ((index, uri) in uris.withIndex()) {
+                for ((index, input) in sources.withIndex()) {
                     coroutineContext.ensureActive()
                     val unavailable = ApiException(context.getString(R.string.movie_error_unavailable))
-                    val source = describe(context, uri) ?: throw unavailable
+                    val source = describe(context, input) ?: throw unavailable
                     val directory = File(folder, index.toString()).apply { mkdirs() }
                     val screenshotFolder = "screenshot" in source.path.lowercase() || source.name.lowercase().startsWith("screenshot")
                     if (!screenshotFolder) {
                         val original = File(directory, "original")
-                        if (!copy(context, uri, original, video = source.mime.startsWith("video/"))) throw unavailable
+                        if (!copy(context, input.uri, original, video = source.mime.startsWith("video/"))) throw unavailable
                         if (source.mime.startsWith("video/")) {
-                            candidates += analyzeVideo(original, directory, source, target, labeler, faces) { fraction -> progress((index + fraction) / uris.size) }
+                            candidates += analyzeVideo(original, directory, source, target, labeler, faces) { fraction -> progress((index + fraction) / sources.size) }
                         } else {
                             analyzePhoto(original, directory, source, labeler, faces)?.let { candidates += it }
                         }
                     }
-                    progress((index + 1.0) / uris.size)
+                    progress((index + 1.0) / sources.size)
                 }
                 selectMoments(candidates, mood, target).ifEmpty { throw ApiException(context.getString(R.string.movie_error_utility)) }
             } finally {
@@ -141,10 +158,19 @@ object MovieAnalysis {
             }
         }
 
-    private fun describe(context: Context, uri: Uri): Source? {
+    private fun describe(context: Context, input: MovieSource): Source? {
+        val uri = input.uri
+        if (uri.scheme == "file") {
+            val file = uri.path?.let(::File)?.takeIf { it.isFile && it.length() > 0 } ?: return null
+            val mime = input.mimeType?.substringBefore(';')?.trim()?.lowercase()
+                ?: MimeTypeMap.getSingleton().getMimeTypeFromExtension(file.extension.lowercase())
+            return mime?.takeIf { it.startsWith("image/") || it.startsWith("video/") }?.let {
+                Source(it, input.recordedAt, "", file.name, input.latitude, input.longitude)
+            }
+        }
         val resolver = context.contentResolver
-        var mime = runCatching { resolver.getType(uri) }.getOrNull()
-        var date: Long? = null
+        var mime = runCatching { resolver.getType(uri) }.getOrNull() ?: input.mimeType
+        var date: Long? = input.recordedAt
         var path = ""
         var name = ""
         runCatching {
@@ -152,16 +178,22 @@ object MovieAnalysis {
                 if (!cursor.moveToFirst()) return@use
                 fun text(column: String) = cursor.getColumnIndex(column).takeIf { it >= 0 && !cursor.isNull(it) }?.let(cursor::getString)
                 mime = text(MediaStore.MediaColumns.MIME_TYPE) ?: mime
-                date = text(MediaStore.MediaColumns.DATE_TAKEN)?.toLongOrNull()?.takeIf { it > 0 }
+                date = text(MediaStore.MediaColumns.DATE_TAKEN)?.toLongOrNull()?.takeIf { it > 0 } ?: date
                 path = listOfNotNull(text(MediaStore.MediaColumns.RELATIVE_PATH), text(MediaStore.MediaColumns.BUCKET_DISPLAY_NAME)).joinToString("/")
                 name = text(MediaStore.MediaColumns.DISPLAY_NAME).orEmpty()
             }
         }
-        return mime?.takeIf { it.startsWith("image/") || it.startsWith("video/") }?.let { Source(it, date, path, name) }
+        return mime?.substringBefore(';')?.trim()?.lowercase()?.takeIf { it.startsWith("image/") || it.startsWith("video/") }?.let {
+            Source(it, date, path, name, input.latitude, input.longitude)
+        }
     }
 
-    /** Copies the original; photos ask for unredacted location metadata when the user granted it. */
+    /** Copies the original; local files copy directly, content URIs ask for unredacted photo location when granted. */
     private fun copy(context: Context, uri: Uri, destination: File, video: Boolean): Boolean {
+        if (uri.scheme == "file") {
+            val file = uri.path?.let(::File)?.takeIf { it.isFile } ?: return false
+            return runCatching { file.inputStream().use { input -> destination.outputStream().use { input.copyTo(it) } } }.isSuccess
+        }
         val resolver = context.contentResolver
         val location = !video && context.checkSelfPermission(Manifest.permission.ACCESS_MEDIA_LOCATION) == PackageManager.PERMISSION_GRANTED
         val candidates = listOfNotNull(if (location) runCatching { MediaStore.setRequireOriginal(uri) }.getOrNull() else null, uri)
@@ -187,10 +219,13 @@ object MovieAnalysis {
             if (assessment.utility) return null
             val image = File(directory, "photo.jpg")
             image.outputStream().use { bitmap.compress(Bitmap.CompressFormat.JPEG, 88, it) }
-            val location = exif?.latLong
+            val location = exif?.latLong?.takeUnless { it[0] == 0.0 && it[1] == 0.0 }
             val date = source.date ?: exif?.getAttribute(ExifInterface.TAG_DATETIME_ORIGINAL)?.let { parse(it, "yyyy:MM:dd HH:mm:ss", utc = false) }
             val moment = MovieMoment(
-                image, null, 0.0, 0.0, date, location?.get(0), location?.get(1), bitmap.height > bitmap.width,
+                image, null, 0.0, 0.0, date,
+                location?.get(0) ?: source.latitude,
+                location?.get(1) ?: source.longitude,
+                bitmap.height > bitmap.width,
                 assessment.focusX, assessment.focusY, assessment.score, assessment.labels,
             )
             return moment to dHash(bitmap)
@@ -241,7 +276,9 @@ object MovieAnalysis {
                 val assessment = assessments[anchor]
                 val moment = MovieMoment(
                     image, original, start, min(WINDOW_SECONDS, duration), date,
-                    location?.groupValues?.get(1)?.toDoubleOrNull(), location?.groupValues?.get(2)?.toDoubleOrNull(), portrait,
+                    location?.groupValues?.get(1)?.toDoubleOrNull() ?: source.latitude,
+                    location?.groupValues?.get(2)?.toDoubleOrNull() ?: source.longitude,
+                    portrait,
                     assessment.focusX, assessment.focusY, assessment.score, assessment.labels,
                 )
                 moment to null

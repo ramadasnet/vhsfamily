@@ -1,81 +1,97 @@
 import SwiftUI
-import PhotosUI
+import Photos
 import AVKit
 import Observation
 
 struct CreateMovieView: View {
+    let album: AlbumDTO
+    let media: [VideoDTO]
     @Environment(Session.self) private var session
     @Environment(UploadQueue.self) private var uploads
     @Environment(MovieCreation.self) private var job
-    @State private var identifiers: [String]
-    private let suggestedAlbumName: String?
-    private let suggestedAlbumID: String?
-    @State private var selection: [PhotosPickerItem] = []
-    @State private var picking = false
+    @State private var availability = AlbumMediaAvailability(onDevice: [], missing: [])
+    @State private var checkingMedia = true
+    @State private var downloadTask: Task<Void, Never>?
+    @State private var downloadedCount = 0
+    @State private var downloadTotal = 0
+    @State private var downloadProgress = 0.0
+    @State private var downloadError: String?
     @State private var mood = MovieMood.warm
     @State private var length = 30
-    @State private var choosingAlbum = false
-    @State private var albums: [AlbumDTO] = []
-    @State private var albumID = ""
-    @State private var newAlbumName = ""
-    @State private var settings = false
-
-    init(preselectedAssetIdentifiers: [String] = [], suggestedAlbumName: String? = nil, suggestedAlbumID: String? = nil) {
-        _identifiers = State(initialValue: preselectedAssetIdentifiers)
-        self.suggestedAlbumName = suggestedAlbumName
-        self.suggestedAlbumID = suggestedAlbumID
-        _newAlbumName = State(initialValue: suggestedAlbumName ?? "")
-    }
 
     var body: some View {
-        NavigationStack {
-            ZStack {
-                CinemaBackground()
-                ScrollView {
-                    VStack(alignment: .leading, spacing: 26) {
-                        Label("THE DIRECTOR'S CUT", systemImage: "sparkles")
-                            .font(.system(.caption2, design: .monospaced).bold()).tracking(2).foregroundStyle(Color.tape)
-                        if let stage = job.stage {
-                            progressView(stage)
-                        } else if let movie = job.movie {
-                            resultView(movie)
-                        } else {
-                            setupView
-                        }
-                        if let error = job.error { ErrorBanner(message: error) }
-                    }.padding(22)
+        ZStack {
+            CinemaBackground()
+            ScrollView {
+                VStack(alignment: .leading, spacing: 24) {
+                    Label("THE DIRECTOR'S CUT", systemImage: "sparkles")
+                        .font(.system(.caption2, design: .monospaced).bold()).tracking(2).foregroundStyle(Color.tape)
+                    if let stage = job.stage, job.albumID == album.id {
+                        progressView(stage)
+                    } else if let movie = job.movie, job.albumID == album.id {
+                        resultView(movie)
+                    } else {
+                        setupView
+                    }
+                    if let error = downloadError ?? (job.albumID == album.id ? job.error : nil) { ErrorBanner(message: error) }
+                }.padding(22)
+            }
+        }
+        .navigationTitle("Create highlights")
+        .navigationBarTitleDisplayMode(.inline)
+        .task(id: media.map(\.id)) {
+            await refreshAvailability()
+        }
+        .onDisappear {
+            job.player?.pause()
+            downloadTask?.cancel()
+            downloadTask = nil
+        }
+    }
+
+    /// Another album whose film is still being made or saved, which blocks starting this one.
+    private var busyAlbum: String? {
+        job.albumID != album.id && (job.stage != nil || job.saving) ? job.albumName : nil
+    }
+
+    private func refreshAvailability() async {
+        checkingMedia = true
+        let current = await AlbumMediaStore.shared.resolve(media)
+        guard !Task.isCancelled else { return }
+        availability = current
+        checkingMedia = false
+    }
+
+    private func startDownload() {
+        guard downloadTask == nil, !availability.missing.isEmpty else { return }
+        let items = availability.missing
+        downloadError = nil
+        downloadedCount = 0
+        downloadTotal = items.count
+        downloadProgress = 0
+        downloadTask = Task {
+            do {
+                try await AlbumMediaStore.shared.downloadMissing(items, api: session.api) { completed, total, fraction in
+                    downloadedCount = completed
+                    downloadTotal = total
+                    downloadProgress = fraction
                 }
-            }.navigationTitle("Create")
-                .toolbar { ToolbarItem(placement: .topBarTrailing) { Button("Settings", systemImage: "person.crop.circle") { settings = true } } }
-                .sheet(isPresented: $settings) { SettingsView() }
-                .sheet(isPresented: $choosingAlbum) { [albums] in albumSheet(albums) }
-                .photosPicker(isPresented: $picking, selection: $selection, matching: .any(of: [.images, .videos]), preferredItemEncoding: .current, photoLibrary: .shared())
-                .onChange(of: selection) {
-                    guard !selection.isEmpty else { return }
-                    identifiers = selection.compactMap(\.itemIdentifier)
-                    job.error = identifiers.count == selection.count ? nil : String(localized: "Some memories are unavailable. Check Photos access and try again.")
-                }
-                .onDisappear { job.player?.pause() }
+            } catch {
+                if !Task.isCancelled { downloadError = error.localizedDescription }
+            }
+            downloadTask = nil
+            // Its own task, because a cancelled download still needs the new counts.
+            Task { await refreshAvailability() }
         }
     }
 
     private var setupView: some View {
-        VStack(alignment: .leading, spacing: 24) {
-            TapeArtwork(large: true).frame(height: 220).clipShape(.rect(cornerRadius: 24))
-            Text("Your memories. A little movie magic.").font(.system(.largeTitle, design: .serif).bold())
-            Text("Made entirely on your iPhone. Pick photos and videos; we will find the moments worth rewinding.")
+        VStack(alignment: .leading, spacing: 22) {
+            TapeArtwork(large: true).frame(height: 200).clipShape(.rect(cornerRadius: 24))
+            Text(album.name).font(.system(.largeTitle, design: .serif).bold())
+            Text("Made on your iPhone from this album's photos and videos. Uses media already on this device by default.")
                 .foregroundStyle(.secondary)
-            Button {
-                Task {
-                    let status = await PHPhotoLibrary.requestAuthorization(for: .readWrite)
-                    if status == .authorized || status == .limited { picking = true }
-                    else { job.error = String(localized: "Allow Photos access in Settings to add original videos.") }
-                }
-            } label: {
-                Label(identifiers.isEmpty ? String(localized: "Choose memories") : String(localized: "Change selection"), systemImage: "photo.on.rectangle.angled")
-                    .frame(maxWidth: .infinity).padding(.vertical, 8)
-            }.buttonStyle(.glass)
-            if !identifiers.isEmpty { Text("\(identifiers.count) memories selected").font(.system(.caption, design: .monospaced)).foregroundStyle(Color.tape) }
+            mediaAvailabilityCard
             Text("Set the mood").font(.headline)
             HStack(spacing: 8) {
                 ForEach(MovieMood.allCases) { option in
@@ -91,9 +107,76 @@ struct CreateMovieView: View {
             }.pickerStyle(.segmented)
             Text("Short selections may make a shorter film. Original video audio stays with your memories.")
                 .font(.caption).foregroundStyle(.secondary)
-            Button("Make my movie", systemImage: "wand.and.stars") { job.create(identifiers: identifiers, mood: mood, length: length, suggestedAlbumName: suggestedAlbumName, suggestedAlbumID: suggestedAlbumID) }
-                .buttonStyle(.glassProminent).disabled(identifiers.isEmpty)
+            Button("Make my movie", systemImage: "wand.and.stars") {
+                downloadError = nil
+                job.create(albumID: album.id, albumName: album.name, sources: availability.sources, mood: mood, length: length)
+            }
+            .buttonStyle(.glassProminent)
+            .disabled(availability.onDeviceCount == 0 || downloadTask != nil || checkingMedia || busyAlbum != nil)
+            if let busyAlbum {
+                Text("A highlights video for \(busyAlbum) is in progress. You can make this one when it finishes.")
+                    .font(.caption).foregroundStyle(.secondary)
+            }
         }
+    }
+
+    private var mediaAvailabilityCard: some View {
+        VStack(alignment: .leading, spacing: 12) {
+            if checkingMedia {
+                HStack(spacing: 10) {
+                    ProgressView()
+                    Text("Checking media on this device…").foregroundStyle(.secondary)
+                }
+            } else if downloadTask != nil {
+                HStack {
+                    Text("Downloading \(downloadedCount) of \(downloadTotal)…").font(.subheadline.weight(.semibold))
+                    Spacer()
+                    Text(downloadProgress, format: .percent.precision(.fractionLength(0)))
+                        .font(.system(.caption, design: .monospaced))
+                        .foregroundStyle(Color.tape)
+                }
+                ProgressView(value: downloadProgress).tint(Color.brand)
+                Button("Cancel", systemImage: "xmark") {
+                    downloadTask?.cancel()
+                }.buttonStyle(.glass)
+            } else if availability.totalCount == 0 {
+                Text("Add photos or videos to this album first to create a highlights video.")
+                    .foregroundStyle(.secondary)
+            } else if availability.missingCount == 0 {
+                Label("All \(availability.onDeviceCount) items ready on this device", systemImage: "checkmark.circle")
+                    .font(.subheadline.weight(.semibold))
+                    .foregroundStyle(Color.tape)
+            } else if availability.onDeviceCount == 0 {
+                Text("0 of \(availability.totalCount) items on this device").font(.subheadline.weight(.semibold))
+                Text("Download this album's media to your device first to create a highlights video.")
+                    .font(.caption)
+                    .foregroundStyle(.secondary)
+                Button {
+                    startDownload()
+                } label: {
+                    Label("Download \(availability.missingCount) missing items", systemImage: "icloud.and.arrow.down")
+                        .frame(maxWidth: .infinity)
+                        .padding(.vertical, 6)
+                }.buttonStyle(.glassProminent)
+            } else {
+                Text("\(availability.onDeviceCount) of \(availability.totalCount) items on this device")
+                    .font(.subheadline.weight(.semibold))
+                    .foregroundStyle(Color.tape)
+                Text("By default, your highlights video uses only the media already on this device. Download the missing items to include everything.")
+                    .font(.caption)
+                    .foregroundStyle(.secondary)
+                Button {
+                    startDownload()
+                } label: {
+                    Label("Download \(availability.missingCount) missing items", systemImage: "icloud.and.arrow.down")
+                        .frame(maxWidth: .infinity)
+                        .padding(.vertical, 6)
+                }.buttonStyle(.glass)
+            }
+        }
+        .padding(18)
+        .frame(maxWidth: .infinity, alignment: .leading)
+        .glassEffect(in: .rect(cornerRadius: 20))
     }
 
     private func progressView(_ label: String) -> some View {
@@ -114,17 +197,26 @@ struct CreateMovieView: View {
             VideoPlayer(player: job.player).frame(height: 270).clipShape(.rect(cornerRadius: 22))
             Text("Your family premiere.").font(.system(.largeTitle, design: .serif).bold())
             TextField("Movie title", text: $job.title).textFieldStyle(.roundedBorder)
-            Button("Upload to album", systemImage: "arrow.up.circle") {
-                Task {
-                    do {
-                        albums = try await session.api.request("/api/albums")
-                        albumID = job.suggestedAlbumID.flatMap { id in albums.contains { $0.id == id } ? id : nil } ?? (job.suggestedAlbumName == nil ? (albums.first?.id ?? "") : "")
-                        if newAlbumName.isEmpty { newAlbumName = job.suggestedAlbumName ?? "" }
-                        choosingAlbum = true
-                    } catch { job.error = error.localizedDescription }
+            Button {
+                do {
+                    try uploads.enqueue(
+                        localFileURLs: [movie],
+                        albumId: album.id,
+                        title: job.title.trimmingCharacters(in: .whitespacesAndNewlines)
+                    )
+                    job.queued = true
+                    job.error = nil
+                } catch {
+                    job.error = error.localizedDescription
                 }
-            }.buttonStyle(.glassProminent).disabled(job.title.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty)
-            if job.queued { Label("Added to Uploads", systemImage: "checkmark.circle").foregroundStyle(Color.tape) }
+            } label: {
+                Label("Upload to \(album.name)", systemImage: "arrow.up.circle")
+                    .frame(maxWidth: .infinity)
+                    .padding(.vertical, 6)
+            }
+            .buttonStyle(.glassProminent)
+            .disabled(job.title.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty || job.queued)
+            if job.queued { Label("Added to uploads", systemImage: "checkmark.circle").foregroundStyle(Color.tape) }
             Button(job.saved ? String(localized: "Saved to Photos") : String(localized: "Save to Photos"), systemImage: "square.and.arrow.down") { job.save(movie) }
                 .buttonStyle(.glass).disabled(job.saving || job.saved)
             Button("Make another movie", systemImage: "arrow.counterclockwise") {
@@ -132,32 +224,12 @@ struct CreateMovieView: View {
             }.buttonStyle(.glass).disabled(job.saving)
         }
     }
-
-    private func albumSheet(_ choices: [AlbumDTO]) -> some View {
-        NavigationStack {
-            Form {
-                Picker("Album", selection: $albumID) {
-                    Text("New album").tag("")
-                    ForEach(choices) { album in Text(album.name).tag(album.id) }
-                }
-                if albumID.isEmpty { TextField("Album name", text: $newAlbumName) }
-                if let error = job.error { Text(error).foregroundStyle(.red) }
-                Button("Upload to album") {
-                    guard let movie = job.movie else { return }
-                    do {
-                        try uploads.enqueue(localFileURLs: [movie], albumId: albumID.isEmpty ? nil : albumID, newAlbumName: albumID.isEmpty ? newAlbumName : nil, title: job.title.trimmingCharacters(in: .whitespacesAndNewlines))
-                        job.queued = true; choosingAlbum = false; job.error = nil
-                    } catch { job.error = error.localizedDescription }
-                }.disabled(albumID.isEmpty && newAlbumName.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty)
-            }.navigationTitle("Give it a home")
-                .toolbar { ToolbarItem(placement: .cancellationAction) { Button("Cancel") { choosingAlbum = false } } }
-        }.presentationDetents([.medium, .large])
-    }
-
 }
 
 @MainActor @Observable
 final class MovieCreation {
+    var albumID: String?
+    var albumName: String?
     var stage: String?
     var progress = 0.0
     @ObservationIgnored private var work: Task<Void, Never>?
@@ -169,8 +241,6 @@ final class MovieCreation {
     var saved = false
     var queued = false
     var saving = false
-    private(set) var suggestedAlbumName: String?
-    private(set) var suggestedAlbumID: String?
 
     func reset() {
         player?.pause(); player = nil; movie = nil
@@ -178,16 +248,17 @@ final class MovieCreation {
         folder = nil; saved = false; queued = false; error = nil
     }
 
-    func create(identifiers: [String], mood: MovieMood, length: Int, suggestedAlbumName: String?, suggestedAlbumID: String?) {
-        guard work == nil else { return }
-        self.suggestedAlbumName = suggestedAlbumName
-        self.suggestedAlbumID = suggestedAlbumID
-        error = nil; progress = 0
+    func create(albumID: String, albumName: String, sources: [MovieSource], mood: MovieMood, length: Int) {
+        guard work == nil, !saving else { return }
+        reset()
+        self.albumID = albumID
+        self.albumName = albumName
+        progress = 0
         stage = String(localized: "Picking the best moments")
-        let ids = identifiers
+        let inputSources = sources
         let selectedMood = mood
         let target = Double(length)
-        let suggestedName = suggestedAlbumName
+        let suggestedName = albumName
         let directory = URL.applicationSupportDirectory.appendingPathComponent("Movies/\(UUID().uuidString)")
         folder = directory
         work = Task {
@@ -197,7 +268,7 @@ final class MovieCreation {
                 values.isExcludedFromBackup = true
                 var workingDirectory = directory
                 try workingDirectory.setResourceValues(values)
-                let moments = try await MovieAnalysis.run(identifiers: ids, folder: directory, target: target, mood: selectedMood) { fraction in
+                let moments = try await MovieAnalysis.run(sources: inputSources, folder: directory, target: target, mood: selectedMood) { fraction in
                     await MainActor.run { self.progress = fraction * 0.3 }
                 }
                 try Task.checkCancellation()

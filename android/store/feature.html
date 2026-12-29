@@ -21,8 +21,9 @@
   main { position: absolute; left: 64px; top: 0; bottom: 0; width: 470px; display: flex; flex-direction: column; justify-content: center; }
   .eyebrow { display: flex; align-items: center; gap: 10px; font: 700 13px/1 "Roboto Mono", monospace; letter-spacing: 3px; color: #e3dbc4; }
   .eyebrow::before { content: ""; width: 8px; height: 8px; border-radius: 50%; background: #e50914; }
-  .brand { margin-top: 22px; font: 300 64px/1 Roboto, sans-serif; letter-spacing: -1px; }
-  .brand b { font-weight: 800; color: #e50914; letter-spacing: 0; }
+  .brand { display: flex; align-items: center; gap: 18px; margin-top: 22px; font: 700 56px/1 "Noto Serif", serif; letter-spacing: -1px; }
+  .brand img { width: 68px; height: 68px; border-radius: 15px; }
+  .brand i { color: #e58f75; }
   h1 { margin-top: 18px; font: 700 34px/1.18 "Noto Serif", serif; letter-spacing: -0.4px; text-wrap: balance; }
   p { margin-top: 14px; font-size: 17px; color: #a1a1aa; }
   .tape { margin-top: 26px; width: 120px; height: 7px; background: rgb(227 219 196 / 0.85); position: relative; }
@@ -34,7 +35,7 @@
   <div class="shade"></div>
   <main>
     <div class="eyebrow" id="eyebrow"></div>
-    <div class="brand"><b>VHS</b> family</div>
+    <div class="brand"><img src="icon.svg" alt=""><span>VHS<i>Family</i></span></div>
     <h1 id="tagline"></h1>
     <p id="subtitle"></p>
     <div class="tape"></div>

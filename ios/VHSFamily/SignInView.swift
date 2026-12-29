@@ -25,10 +25,7 @@ struct SignInView: View {
                                     .padding(12).foregroundStyle(.black).background(Color.tape).rotationEffect(.degrees(3))
                             }
                         VStack(alignment: .leading, spacing: 12) {
-                            HStack(alignment: .firstTextBaseline, spacing: 0) {
-                                Text("VHS").font(.system(size: 46, weight: .black, design: .rounded)).foregroundStyle(Color.brand)
-                                Text(verbatim: " family").font(.system(size: 38, weight: .light, design: .rounded)).foregroundStyle(.white)
-                            }
+                            BrandLogo()
                             Text("Some things\nare worth rewinding.").font(.system(size: 34, weight: .bold)).tracking(-1)
                             Text("Your people. Your stories. A front-row seat to the moments that made you.")
                                 .font(.subheadline).foregroundStyle(.secondary).lineSpacing(4)

@@ -33,15 +33,20 @@ import java.util.concurrent.TimeUnit
 data class UploadedPart(val partNumber: Int, val etag: String)
 
 @Serializable
+data class UploadLocation(val latitude: Double, val longitude: Double)
+
+@Serializable
 data class UploadMetadata(
     val filename: String,
     val mimeType: String,
     val sizeBytes: Long,
     val title: String,
-    val durationSec: Double,
+    val durationSec: Double? = null,
     val width: Int,
     val height: Int,
     val recordedAt: Long? = null,
+    val mediaType: String = "video",
+    val location: UploadLocation? = null,
 )
 
 @Serializable
@@ -123,6 +128,9 @@ class UploadQueue(private val app: VhsApplication) {
 
     fun owns(job: UploadJob): Boolean = app.session.user?.id == job.userId && app.api.baseUrl.toString() == job.server
 
+    /** Picked media that unfinished uploads of any account still have to read. */
+    fun sourcesInUse(): Set<String> = jobs.value.filterNot { it.terminal }.mapNotNull { it.sourceUri }.toSet()
+
     /** Applies [transform] to a job and persists the queue atomically. */
     fun update(id: String, transform: (UploadJob) -> UploadJob): UploadJob? = synchronized(lock) {
         val list = mutableJobs.value.map { if (it.id == id) transform(it) else it }
@@ -203,6 +211,14 @@ class UploadQueue(private val app: VhsApplication) {
         schedule(id, ExistingWorkPolicy.REPLACE)
     }
 
+    /** Removes completed and cancelled jobs of the current account from the queue list. */
+    fun clearFinished() = synchronized(lock) {
+        val (finished, rest) = mutableJobs.value.partition { it.terminal && owns(it) }
+        // Usually gone already, unless the process died right after the job finished.
+        finished.forEach { folder(it.id).deleteRecursively() }
+        persist(rest)
+    }
+
     /** Re-drives owned jobs after sign-in; jobs of another account or server wait without being discarded. */
     fun credentialsChanged() {
         for (job in jobs.value) {
@@ -214,9 +230,11 @@ class UploadQueue(private val app: VhsApplication) {
     /** Resumes owned jobs once the session is known (WorkManager also restarts persisted work on its own). */
     fun recover() = credentialsChanged()
 
-    fun cleanup(job: UploadJob) {
+    fun cleanup(job: UploadJob, releasePermission: Boolean = true) {
         folder(job.id).deleteRecursively()
-        job.sourceUri?.let { uri -> runCatching { app.contentResolver.releasePersistableUriPermission(uri.toUri(), Intent.FLAG_GRANT_READ_URI_PERMISSION) } }
+        if (releasePermission) {
+            job.sourceUri?.let { uri -> runCatching { app.contentResolver.releasePersistableUriPermission(uri.toUri(), Intent.FLAG_GRANT_READ_URI_PERMISSION) } }
+        }
     }
 
     fun status(job: UploadJob): String = app.getString(

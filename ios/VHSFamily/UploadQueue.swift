@@ -22,7 +22,7 @@ struct UploadJob: Codable, Identifiable, Sendable {
     var requestedTitle: String?
     var albumId: String?
     var newAlbumName: String?
-    var title = String(localized: "Preparing your film")
+    var title = String(localized: "Preparing your media")
     var metadata: UploadMetadata?
     var videoId: String?
     var phase: Phase = .preparing
@@ -133,7 +133,7 @@ final class UploadQueue {
         let batch = UUID()
         var added: [UploadJob] = []
         do {
-            for asset in assets where asset.mediaType == .video {
+            for asset in assets where asset.mediaType == .video || asset.mediaType == .image {
                 let job = UploadJob(id: UUID(), batch: batch, userID: user.id, server: Session.shared.api.baseURL, assetID: asset.localIdentifier, albumId: albumId, newAlbumName: name)
                 try FileManager.default.createDirectory(at: folder(job.id), withIntermediateDirectories: true)
                 added.append(job)
@@ -177,6 +177,14 @@ final class UploadQueue {
         if workers[id] == nil { drive(id) }
     }
 
+    /// Removes completed and cancelled jobs for the signed-in account.
+    func clearFinished() {
+        // Usually gone already, unless the app was killed right after the job finished.
+        for job in jobs where job.terminal && owns(job) { cleanup(job.id) }
+        jobs.removeAll { $0.terminal && owns($0) }
+        do { try persist() } catch { storageError = error.localizedDescription }
+    }
+
     func status(_ job: UploadJob) -> String {
         if job.phase == .done { return String(localized: "Done") }
         if job.phase == .cancelled { return String(localized: "Cancelled") }
@@ -210,6 +218,10 @@ final class UploadQueue {
 
     private func folder(_ id: UUID) -> URL { root.appendingPathComponent(id.uuidString, isDirectory: true) }
     private func index(_ id: UUID) -> Int? { jobs.firstIndex { $0.id == id } }
+    private func position(_ id: UUID) throws -> Int {
+        guard let index = index(id) else { throw CancellationError() }
+        return index
+    }
     private func owns(_ job: UploadJob) -> Bool { Session.shared.user?.id == job.userID && Session.shared.api.baseURL == job.server }
     private func persist() throws { try JSONEncoder().encode(jobs).write(to: queueFile, options: [.atomic, .completeFileProtectionUntilFirstUserAuthentication]) }
     private func cleanup(_ id: UUID) { try? FileManager.default.removeItem(at: folder(id)) }
@@ -244,7 +256,8 @@ final class UploadQueue {
     }
 
     private func prepare(_ id: UUID) async throws {
-        guard let i = index(id) else { return }
+        // Clearing finished uploads shifts the rows, so the index is looked up again after every wait.
+        guard var i = index(id) else { return }
         let directory = folder(id)
         var file: URL
         var date: Date?
@@ -257,6 +270,7 @@ final class UploadQueue {
             file = directory.appendingPathComponent(filename)
         } else if let assetID = jobs[i].assetID {
             let exported = try await UploadPreparation.export(assetID: assetID, folder: directory)
+            i = try position(id)
             file = exported.0; date = exported.1; location = exported.2
             jobs[i].localFile = file.lastPathComponent
             try persist()
@@ -264,7 +278,9 @@ final class UploadQueue {
         if jobs[i].cancelRequested { try finishCancellation(id); return }
         try Task.checkCancellation()
         if jobs[i].metadata == nil {
-            jobs[i].metadata = try await UploadPreparation.metadata(file: file, date: date, location: location, folder: directory)
+            let metadata = try await UploadPreparation.metadata(file: file, date: date, location: location, folder: directory)
+            i = try position(id)
+            jobs[i].metadata = metadata
             if let title = jobs[i].requestedTitle, !title.isEmpty { jobs[i].metadata?.title = title }
             jobs[i].title = jobs[i].metadata!.title
             jobs[i].progress = 0.06
@@ -280,8 +296,8 @@ final class UploadQueue {
                 let filename, mimeType: String
                 let sizeBytes: Int64
                 let title: String
-                let durationSec: Double
-                let width, height: Int
+                let durationSec: Double?
+                let width, height: Int?
                 let recordedAt: Double?
                 let source = "apple_photos"
                 let albumId: String?
@@ -289,8 +305,20 @@ final class UploadQueue {
             }
             struct Response: Decodable { let videoId, albumId: String; let partSize: Int }
             let metadata = jobs[i].metadata!
-            let body = Body(filename: metadata.filename, mimeType: metadata.mimeType, sizeBytes: metadata.sizeBytes, title: metadata.title, durationSec: metadata.durationSec, width: metadata.width, height: metadata.height, recordedAt: metadata.recordedAt, albumId: jobs[i].albumId, newAlbum: jobs[i].albumId == nil ? jobs[i].newAlbumName.map { NewAlbum(name: $0) } : nil)
+            let body = Body(
+                filename: metadata.filename,
+                mimeType: metadata.mimeType,
+                sizeBytes: metadata.sizeBytes,
+                title: metadata.title,
+                durationSec: metadata.durationSec,
+                width: metadata.width > 0 ? metadata.width : nil,
+                height: metadata.height > 0 ? metadata.height : nil,
+                recordedAt: metadata.recordedAt,
+                albumId: jobs[i].albumId,
+                newAlbum: jobs[i].albumId == nil ? jobs[i].newAlbumName.map { NewAlbum(name: $0) } : nil
+            )
             let response: Response = try await Session.shared.api.request("/api/upload/init", method: "POST", body: JSONEncoder().encode(body))
+            i = try position(id)
             jobs[i].videoId = response.videoId
             jobs[i].partSize = response.partSize
             let batch = jobs[i].batch
@@ -302,6 +330,7 @@ final class UploadQueue {
         if jobs[i].cancelRequested { try finishCancellation(id); return }
         let partSize = jobs[i].partSize!
         let count = try await Task.detached(priority: .utility) { try UploadPreparation.split(file: file, partSize: partSize, folder: directory) }.value
+        i = try position(id)
         jobs[i].partCount = count
         jobs[i].phase = .parts
         jobs[i].attempts = 0
@@ -335,8 +364,8 @@ final class UploadQueue {
         case .complete:
             path = "/api/upload/complete"
             file = directory.appendingPathComponent("complete.json")
-            struct Body: Encodable { let videoId: String; let parts: [UploadedPart] }
-            try JSONEncoder().encode(Body(videoId: videoId, parts: job.parts)).write(to: file, options: .atomic)
+            struct Body: Encodable { let videoId: String; let parts: [UploadedPart]; let location: UploadLocation? }
+            try JSONEncoder().encode(Body(videoId: videoId, parts: job.parts, location: job.metadata?.location)).write(to: file, options: .atomic)
         case .poster:
             path = "/api/upload/poster?videoId=\(videoId)"
             file = directory.appendingPathComponent("poster-body")
@@ -414,6 +443,9 @@ final class UploadQueue {
                 case .poster:
                     jobs[i].phase = .done
                     jobs[i].progress = 1
+                    if let videoId = jobs[i].videoId, let assetID = jobs[i].assetID {
+                        AlbumMediaStore.shared.recordUploaded(videoId: videoId, assetID: assetID)
+                    }
                     try persist()
                     cleanup(id)
                     revision += 1

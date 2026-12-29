@@ -76,9 +76,17 @@ class Session(private val app: VhsApplication) {
         api.token = null
         mutable.update { it.copy(user = null, family = null, signingIn = false) }
         app.uploads.credentialsChanged()
+        app.albumMedia.clear(inUse = app.uploads.sourcesInUse())
     }
 
     fun clearError() = mutable.update { it.copy(error = null) }
+
+    /** Updates the cached family after family settings change (for example a rename). */
+    fun updateFamily(family: FamilyDTO) {
+        val currentUser = mutable.value.user ?: return
+        remember(currentUser, family)
+        mutable.update { it.copy(family = family) }
+    }
 
     private fun accept(response: AppTokenResponse) {
         try {

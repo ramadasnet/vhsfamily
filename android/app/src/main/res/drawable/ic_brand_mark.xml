@@ -1,0 +1,17 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- In-app logo: the launcher icon as a rounded tile, readable on light and dark surfaces. -->
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    xmlns:aapt="http://schemas.android.com/aapt"
+    android:width="48dp"
+    android:height="48dp"
+    android:viewportWidth="72"
+    android:viewportHeight="72">
+    <group android:translateX="-18" android:translateY="-18">
+        <path android:pathData="M34,18h40a16,16 0,0 1,16 16v40a16,16 0,0 1,-16 16H34a16,16 0,0 1,-16 -16V34a16,16 0,0 1,16 -16z">
+            <aapt:attr name="android:fillColor">
+                <gradient android:type="linear" android:startX="54" android:startY="18" android:endX="54" android:endY="90" android:startColor="#FFC9694F" android:endColor="#FFA04732" />
+            </aapt:attr>
+        </path>
+        <path android:fillColor="#FFFFFDF8" android:fillType="evenOdd" android:pathData="M33.7,37.9h40.6a5.5,5.5 0,0 1,5.5 5.5v21.2a5.5,5.5 0,0 1,-5.5 5.5h-40.6a5.5,5.5 0,0 1,-5.5 -5.5v-21.2a5.5,5.5 0,0 1,5.5 -5.5zM42,45.2h24a8.8,8.8 0,0 1,8.8 8.8v0a8.8,8.8 0,0 1,-8.8 8.8h-24a8.8,8.8 0,0 1,-8.8 -8.8v-0a8.8,8.8 0,0 1,8.8 -8.8zM35.6,54a6.4,6.4 0,1 0,12.8 0a6.4,6.4 0,1 0,-12.8 0zM39.9,54a2.1,2.1 0,1 0,4.2 0a2.1,2.1 0,1 0,-4.2 0zM63.4,54a4.2,4.2 0,1 0,8.4 0a4.2,4.2 0,1 0,-8.4 0zM65.7,54a1.9,1.9 0,1 0,3.8 0a1.9,1.9 0,1 0,-3.8 0z" />
+    </group>
+</vector>

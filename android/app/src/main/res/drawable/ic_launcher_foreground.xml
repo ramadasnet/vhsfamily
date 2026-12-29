@@ -1,13 +1,9 @@
 <?xml version="1.0" encoding="utf-8"?>
+<!-- Cassette with its window cut out, so it also works as the themed (monochrome) layer. Same shape as store/icon.svg. -->
 <vector xmlns:android="http://schemas.android.com/apk/res/android"
     android:width="108dp"
     android:height="108dp"
     android:viewportWidth="108"
     android:viewportHeight="108">
-    <path android:fillColor="#FF2B2B2E" android:pathData="M26,36h56a6,6 0,0 1,6 6v24a6,6 0,0 1,-6 6H26a6,6 0,0 1,-6 -6V42a6,6 0,0 1,6 -6z" />
-    <path android:fillColor="#FF09090B" android:pathData="M42,54m-8,0a8,8 0,1 1,16 0a8,8 0,1 1,-16 0" />
-    <path android:fillColor="#FF09090B" android:pathData="M66,54m-8,0a8,8 0,1 1,16 0a8,8 0,1 1,-16 0" />
-    <path android:fillColor="#FFE3DBC4" android:pathData="M28,64h52v4H28z" />
-    <path android:fillColor="#FFE50914" android:pathData="M28,64h3v4h-3z" />
-    <path android:fillColor="#FFE50914" android:pathData="M78,41m-2,0a2,2 0,1 1,4 0a2,2 0,1 1,-4 0" />
+    <path android:fillColor="#FFFFFDF8" android:fillType="evenOdd" android:pathData="M33.7,37.9h40.6a5.5,5.5 0,0 1,5.5 5.5v21.2a5.5,5.5 0,0 1,-5.5 5.5h-40.6a5.5,5.5 0,0 1,-5.5 -5.5v-21.2a5.5,5.5 0,0 1,5.5 -5.5zM42,45.2h24a8.8,8.8 0,0 1,8.8 8.8v0a8.8,8.8 0,0 1,-8.8 8.8h-24a8.8,8.8 0,0 1,-8.8 -8.8v-0a8.8,8.8 0,0 1,8.8 -8.8zM35.6,54a6.4,6.4 0,1 0,12.8 0a6.4,6.4 0,1 0,-12.8 0zM39.9,54a2.1,2.1 0,1 0,4.2 0a2.1,2.1 0,1 0,-4.2 0zM63.4,54a4.2,4.2 0,1 0,8.4 0a4.2,4.2 0,1 0,-8.4 0zM65.7,54a1.9,1.9 0,1 0,3.8 0a1.9,1.9 0,1 0,-3.8 0z" />
 </vector>
