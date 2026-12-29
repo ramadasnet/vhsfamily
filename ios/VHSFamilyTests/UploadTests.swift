@@ -1,5 +1,6 @@
 import Foundation
 import Testing
+import UIKit
 @testable import VHSFamily
 
 @MainActor
@@ -8,6 +9,32 @@ struct UploadTests {
     private var film: URL { folder.appendingPathComponent("film.mp4") }
 
     init() throws { try FileManager.default.createDirectory(at: folder, withIntermediateDirectories: true) }
+
+    @Test func photoMetadataExtractsDimensionsThumbnailAndRejectsSvg() async throws {
+        defer { try? FileManager.default.removeItem(at: folder) }
+        let photoURL = folder.appendingPathComponent("original.jpg")
+        let format = UIGraphicsImageRendererFormat()
+        format.scale = 1
+        let image = UIGraphicsImageRenderer(size: CGSize(width: 640, height: 480), format: format).image { ctx in
+            UIColor.red.setFill()
+            ctx.fill(CGRect(x: 0, y: 0, width: 640, height: 480))
+        }
+        try #require(image.jpegData(compressionQuality: 0.9)).write(to: photoURL)
+
+        let meta = try await UploadPreparation.metadata(file: photoURL, date: Date(timeIntervalSince1970: 1_780_000_000), location: nil, folder: folder)
+        #expect(meta.mediaType == "photo")
+        #expect(meta.mimeType == "image/jpeg")
+        #expect(meta.durationSec == nil)
+        #expect(meta.width == 640)
+        #expect(meta.height == 480)
+        #expect(FileManager.default.fileExists(atPath: folder.appendingPathComponent("poster.jpg").path))
+
+        let svgURL = folder.appendingPathComponent("vector.svg")
+        try Data("<svg xmlns='http://www.w3.org/2000/svg'/>".utf8).write(to: svgURL)
+        await #expect(throws: APIError.self) {
+            _ = try await UploadPreparation.metadata(file: svgURL, date: nil, location: nil, folder: folder)
+        }
+    }
 
     @Test func partsPutBackTogetherAreTheOriginalFile() throws {
         defer { try? FileManager.default.removeItem(at: folder) }

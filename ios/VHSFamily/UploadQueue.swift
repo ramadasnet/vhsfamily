@@ -22,7 +22,7 @@ struct UploadJob: Codable, Identifiable, Sendable {
     var requestedTitle: String?
     var albumId: String?
     var newAlbumName: String?
-    var title = String(localized: "Preparing your film")
+    var title = String(localized: "Preparing your media")
     var metadata: UploadMetadata?
     var videoId: String?
     var phase: Phase = .preparing
@@ -133,7 +133,7 @@ final class UploadQueue {
         let batch = UUID()
         var added: [UploadJob] = []
         do {
-            for asset in assets where asset.mediaType == .video {
+            for asset in assets where asset.mediaType == .video || asset.mediaType == .image {
                 let job = UploadJob(id: UUID(), batch: batch, userID: user.id, server: Session.shared.api.baseURL, assetID: asset.localIdentifier, albumId: albumId, newAlbumName: name)
                 try FileManager.default.createDirectory(at: folder(job.id), withIntermediateDirectories: true)
                 added.append(job)
@@ -175,6 +175,12 @@ final class UploadQueue {
         do { try persist() } catch { storageError = error.localizedDescription; return }
         active[id]?.cancel()
         if workers[id] == nil { drive(id) }
+    }
+
+    /// Removes completed and cancelled jobs for the signed-in account.
+    func clearFinished() {
+        jobs.removeAll { $0.terminal && owns($0) }
+        do { try persist() } catch { storageError = error.localizedDescription }
     }
 
     func status(_ job: UploadJob) -> String {
@@ -280,8 +286,8 @@ final class UploadQueue {
                 let filename, mimeType: String
                 let sizeBytes: Int64
                 let title: String
-                let durationSec: Double
-                let width, height: Int
+                let durationSec: Double?
+                let width, height: Int?
                 let recordedAt: Double?
                 let source = "apple_photos"
                 let albumId: String?
@@ -289,7 +295,18 @@ final class UploadQueue {
             }
             struct Response: Decodable { let videoId, albumId: String; let partSize: Int }
             let metadata = jobs[i].metadata!
-            let body = Body(filename: metadata.filename, mimeType: metadata.mimeType, sizeBytes: metadata.sizeBytes, title: metadata.title, durationSec: metadata.durationSec, width: metadata.width, height: metadata.height, recordedAt: metadata.recordedAt, albumId: jobs[i].albumId, newAlbum: jobs[i].albumId == nil ? jobs[i].newAlbumName.map { NewAlbum(name: $0) } : nil)
+            let body = Body(
+                filename: metadata.filename,
+                mimeType: metadata.mimeType,
+                sizeBytes: metadata.sizeBytes,
+                title: metadata.title,
+                durationSec: metadata.durationSec,
+                width: metadata.width > 0 ? metadata.width : nil,
+                height: metadata.height > 0 ? metadata.height : nil,
+                recordedAt: metadata.recordedAt,
+                albumId: jobs[i].albumId,
+                newAlbum: jobs[i].albumId == nil ? jobs[i].newAlbumName.map { NewAlbum(name: $0) } : nil
+            )
             let response: Response = try await Session.shared.api.request("/api/upload/init", method: "POST", body: JSONEncoder().encode(body))
             jobs[i].videoId = response.videoId
             jobs[i].partSize = response.partSize
@@ -414,6 +431,9 @@ final class UploadQueue {
                 case .poster:
                     jobs[i].phase = .done
                     jobs[i].progress = 1
+                    if let videoId = jobs[i].videoId, let assetID = jobs[i].assetID {
+                        AlbumMediaStore.shared.recordUploaded(videoId: videoId, assetID: assetID)
+                    }
                     try persist()
                     cleanup(id)
                     revision += 1

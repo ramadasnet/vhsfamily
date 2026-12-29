@@ -22,6 +22,11 @@ struct SettingsView: View {
                         }.padding(.vertical, 6)
                         LabeledContent("Family", value: session.family?.name ?? "")
                         LabeledContent("Plan") { Text(session.family?.plan == "premium" ? String(localized: "Premium") : String(localized: "Free")).foregroundStyle(Color.tape) }
+                        NavigationLink {
+                            FamilySettingsView()
+                        } label: {
+                            Label("Family settings", systemImage: "person.3")
+                        }
                     }
                 }
                 Section {

@@ -30,6 +30,10 @@ final class Session: NSObject, ASWebAuthenticationPresentationContextProviding {
         } catch { self.error = error.localizedDescription }
     }
 
+    func updateFamily(_ updated: FamilyDTO) {
+        family = updated
+    }
+
     func signOut() {
         HolidayDetector.shared.signOut()
         TokenStore.clear()

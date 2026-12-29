@@ -13,14 +13,6 @@ struct TripSheet: View {
     @State private var albumID = ""
     @State private var albumName: String
     @State private var error: String?
-    @State private var movie: MovieInput?
-
-    private struct MovieInput: Identifiable {
-        let id = UUID()
-        let identifiers: [String]
-        let name: String
-        let albumID: String?
-    }
 
     init(trip: HolidayTrip) {
         self.trip = trip
@@ -88,18 +80,14 @@ struct TripSheet: View {
                             if albumID.isEmpty { TextField("Album name", text: $albumName).textFieldStyle(.roundedBorder) }
                         }.padding(18).glassEffect(in: .rect(cornerRadius: 20))
                         if let error { ErrorBanner(message: error) }
-                        Button("Upload videos", systemImage: "arrow.up.circle") {
+                        Button("Upload media", systemImage: "arrow.up.circle") {
                             do {
-                                try uploads.enqueue(assets: selectedAssets.filter { $0.mediaType == .video }, albumId: albumID.isEmpty ? nil : albumID, newAlbumName: albumID.isEmpty ? albumName : nil)
+                                try uploads.enqueue(assets: selectedAssets, albumId: albumID.isEmpty ? nil : albumID, newAlbumName: albumID.isEmpty ? albumName : nil)
                                 holidays.markActioned(trip.id)
                                 dismiss()
                             } catch { self.error = error.localizedDescription }
-                        }.buttonStyle(.glassProminent).disabled(!destinationValid || !selectedAssets.contains { $0.mediaType == .video })
-                        Button("Create a movie", systemImage: "sparkles") {
-                            holidays.markActioned(trip.id)
-                            movie = MovieInput(identifiers: selectedAssets.map(\.localIdentifier), name: albumID.isEmpty ? albumName : trip.suggestedName, albumID: albumID.isEmpty ? nil : albumID)
-                        }.buttonStyle(.glass).disabled(!destinationValid || selected.isEmpty)
-                        Text("Only selected videos are uploaded. Photos can become a movie, entirely on your iPhone.")
+                        }.buttonStyle(.glassProminent).disabled(!destinationValid || selectedAssets.isEmpty)
+                        Text("Selected photos and videos will be uploaded to the album. You can create a highlights video inside the album.")
                             .font(.caption).foregroundStyle(.secondary)
                     }.padding(22)
                 }
@@ -108,13 +96,6 @@ struct TripSheet: View {
                 .task {
                     do { albums = try await session.api.request("/api/albums") }
                     catch { self.error = error.localizedDescription }
-                }
-                .fullScreenCover(item: $movie) { input in
-                    CreateMovieView(preselectedAssetIdentifiers: input.identifiers, suggestedAlbumName: input.name, suggestedAlbumID: input.albumID)
-                        .overlay(alignment: .topLeading) {
-                            Button("Close", systemImage: "xmark") { movie = nil; dismiss() }
-                                .labelStyle(.iconOnly).buttonStyle(.glass).padding(.leading, 20).padding(.top, 8)
-                        }
                 }
                 .onDisappear { holidays.markActioned(trip.id) }
         }

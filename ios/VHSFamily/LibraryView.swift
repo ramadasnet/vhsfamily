@@ -3,35 +3,15 @@ import AVKit
 import PhotosUI
 import Photos
 
+/// Root signed-in container: Albums is the single top-level screen (no bottom tab bar).
 struct LibraryTabs: View {
     @Environment(HolidayDetector.self) private var holidays
     @State private var movieCreation = MovieCreation()
     var body: some View {
         @Bindable var holidays = holidays
-        TabView {
-            Tab("Albums", systemImage: "rectangle.stack") { AlbumsView() }
-            Tab("Create", systemImage: "sparkles") {
-                CreateMovieView()
-            }
-            Tab("Uploads", systemImage: "arrow.up.circle") {
-                UploadsView()
-            }
-        }
-        .sheet(item: $holidays.presentedTrip) { TripSheet(trip: $0) }
-        .environment(movieCreation)
-    }
-}
-
-struct PlaceholderView: View {
-    let title, subtitle, navigation: LocalizedStringKey
-    @State private var settings = false
-    var body: some View {
-        NavigationStack {
-            ZStack { CinemaBackground(); CollectionEmpty(title: title, subtitle: subtitle).padding() }
-                .navigationTitle(navigation)
-                .toolbar { ToolbarItem(placement: .topBarTrailing) { Button("Settings", systemImage: "person.crop.circle") { settings = true } } }
-                .sheet(isPresented: $settings) { SettingsView() }
-        }
+        AlbumsView()
+            .sheet(item: $holidays.presentedTrip) { TripSheet(trip: $0) }
+            .environment(movieCreation)
     }
 }
 
@@ -44,12 +24,19 @@ struct AlbumsView: View {
     @State private var error: String?
     @State private var newAlbum = false
     @State private var settings = false
+    @State private var showUploads = false
+
+    private var userJobs: [UploadJob] {
+        uploads.jobs.filter { $0.userID == session.user?.id && $0.server == session.api.baseURL }.reversed()
+    }
+
     var body: some View {
         NavigationStack {
             ZStack {
                 CinemaBackground()
                 ScrollView {
                     VStack(alignment: .leading, spacing: 24) {
+                        UploadStatusBanner(jobs: userJobs, storageError: uploads.storageError) { showUploads = true }
                         if let trip = holidays.pendingTrip {
                             Button { holidays.presentedTrip = trip } label: {
                                 VStack(alignment: .leading, spacing: 10) {
@@ -107,12 +94,16 @@ struct AlbumsView: View {
                     Text("VHS").font(.system(.headline, design: .rounded).weight(.black)).foregroundStyle(Color.brand).fixedSize().accessibilityLabel("VHS Family")
                 }.sharedBackgroundVisibility(.hidden)
                 ToolbarItemGroup(placement: .topBarTrailing) {
+                    if !userJobs.isEmpty || uploads.storageError != nil {
+                        Button("Uploads", systemImage: "arrow.up.circle") { showUploads = true }
+                    }
                     Button("New album", systemImage: "plus") { newAlbum = true }
                     Button("Settings", systemImage: "person.crop.circle") { settings = true }
                 }
             }
             .sheet(isPresented: $newAlbum) { NewAlbumView { album in albums.insert(album, at: 0) } }
             .sheet(isPresented: $settings) { SettingsView() }
+            .sheet(isPresented: $showUploads) { UploadsView() }
             .task { holidays.foreground(); await load() }
             .onChange(of: uploads.revision) { Task { await load() } }
         }
@@ -154,6 +145,43 @@ struct AlbumVideoPlayer: View {
     }
 }
 
+struct AlbumPhotoViewer: View {
+    @Environment(Session.self) private var session
+    @Environment(\.dismiss) private var dismiss
+    let photo: VideoDTO
+    @State private var image: UIImage?
+    @State private var error: String?
+    var body: some View {
+        ZStack {
+            Color.black.ignoresSafeArea()
+            if let image {
+                Image(uiImage: image).resizable().scaledToFit().ignoresSafeArea()
+            } else if let error {
+                ErrorBanner(message: error).padding(.horizontal, 22)
+            } else {
+                ProgressView().tint(.white)
+            }
+        }
+        .overlay(alignment: .topTrailing) {
+            Button { dismiss() } label: { Image(systemName: "xmark").font(.headline).padding(12) }
+                .buttonStyle(.glass).padding(16).accessibilityLabel(Text("Close"))
+        }
+        .overlay(alignment: .bottomLeading) {
+            VStack(alignment: .leading, spacing: 4) {
+                Text(photo.title).font(.headline).foregroundStyle(.white)
+                Text(photo.uploadedByName).font(.caption).foregroundStyle(.secondary)
+            }
+            .padding(20)
+            .frame(maxWidth: .infinity, alignment: .leading)
+            .background(.black.opacity(0.55))
+        }
+        .task {
+            do { image = try await session.api.image(photo.streamUrl) }
+            catch { self.error = error.localizedDescription }
+        }
+    }
+}
+
 struct AlbumDetailView: View {
     @Environment(Session.self) private var session
     @Environment(UploadQueue.self) private var uploads
@@ -165,6 +193,29 @@ struct AlbumDetailView: View {
     @State private var selection: [PhotosPickerItem] = []
     @State private var queued = false
     @State private var playing: VideoDTO?
+    @State private var viewingPhoto: VideoDTO?
+    @State private var showUploads = false
+
+    private var albumJobs: [UploadJob] {
+        uploads.jobs.filter { $0.userID == session.user?.id && $0.server == session.api.baseURL && $0.albumId == album.id }.reversed()
+    }
+
+    private var hasReadyMedia: Bool {
+        detail?.allMedia.contains { $0.status == "ready" } == true
+    }
+
+    private var mediaSummary: String {
+        let videoCount = detail?.videos.count ?? album.videoCount
+        let photoCount = detail?.photos.count ?? 0
+        if videoCount > 0 && photoCount > 0 {
+            return "\(String(localized: "\(videoCount) films")) · \(String(localized: "\(photoCount) photos"))"
+        }
+        if photoCount > 0 {
+            return String(localized: "\(photoCount) photos")
+        }
+        return String(localized: "\(videoCount) films")
+    }
+
     var body: some View {
         ZStack {
             CinemaBackground()
@@ -178,53 +229,89 @@ struct AlbumDetailView: View {
                     VStack(alignment: .leading, spacing: 10) {
                         Text(album.name).font(.system(.largeTitle, design: .serif).bold())
                         if let description = album.description, !description.isEmpty { Text(description).foregroundStyle(.secondary) }
-                        Text("\(detail?.videos.count ?? album.videoCount) films").font(.system(.caption, design: .monospaced)).foregroundStyle(Color.tape)
+                        Text(mediaSummary).font(.system(.caption, design: .monospaced)).foregroundStyle(Color.tape)
                     }
-                    Button {
-                        Task {
-                            let authorization = await PHPhotoLibrary.requestAuthorization(for: .readWrite)
-                            if authorization == .authorized || authorization == .limited { picking = true }
-                            else { error = String(localized: "Allow Photos access in Settings to add original videos.") }
+                    VStack(spacing: 12) {
+                        Button {
+                            Task {
+                                let authorization = await PHPhotoLibrary.requestAuthorization(for: .readWrite)
+                                if authorization == .authorized || authorization == .limited { picking = true }
+                                else { error = String(localized: "Allow Photos access in Settings to add photos and videos.") }
+                            }
+                        } label: { Label("Add media", systemImage: "plus").frame(maxWidth: .infinity).padding(.vertical, 8) }
+                            .buttonStyle(.glassProminent)
+
+                        NavigationLink {
+                            CreateMovieView(album: album, media: detail?.allMedia ?? [])
+                        } label: {
+                            Label("Create highlights", systemImage: "sparkles").frame(maxWidth: .infinity).padding(.vertical, 8)
                         }
-                    } label: { Label("Add videos", systemImage: "plus").frame(maxWidth: .infinity).padding(.vertical, 8) }
-                        .buttonStyle(.glassProminent)
-                    if queued { Label("Added to Uploads", systemImage: "checkmark.circle").font(.callout).foregroundStyle(Color.tape) }
+                        .buttonStyle(.glass)
+                        .disabled(!hasReadyMedia)
+                    }
+                    UploadStatusBanner(jobs: albumJobs, storageError: uploads.storageError) { showUploads = true }
+                    if queued && albumJobs.allSatisfy(\.terminal) {
+                        Button { showUploads = true } label: {
+                            Label("Added to uploads", systemImage: "checkmark.circle").font(.callout).foregroundStyle(Color.tape)
+                        }.buttonStyle(.plain)
+                    }
                     if let error { ErrorBanner(message: error); Button("Try again") { Task { await load() } }.buttonStyle(.glass) }
                     if loading { ProgressView().frame(maxWidth: .infinity) }
-                    else if let detail, detail.videos.isEmpty {
+                    else if let detail, detail.videos.isEmpty && detail.photos.isEmpty {
                         Divider().overlay(.white.opacity(0.1))
                         VStack(spacing: 14) {
                             Image(systemName: "film.stack").font(.largeTitle).foregroundStyle(Color.tape)
                             Text("The opening scene awaits.").font(.title3.bold())
-                            Text("This album is ready for its first family film.").font(.subheadline).foregroundStyle(.secondary).multilineTextAlignment(.center)
+                            Text("This album is ready for its first family memory.").font(.subheadline).foregroundStyle(.secondary).multilineTextAlignment(.center)
                         }.padding(30).frame(maxWidth: .infinity).glassEffect(in: .rect(cornerRadius: 24))
                     } else if let detail {
                         ForEach(detail.videos) { video in
                             Button { playing = video } label: {
-                            HStack(spacing: 16) {
-                                AuthenticatedImage(path: video.thumbnailUrl).frame(width: 132, height: 82).clipShape(RoundedRectangle(cornerRadius: 12))
-                                    .overlay(alignment: .bottomTrailing) {
-                                        if let seconds = video.durationSec {
-                                            Text(Duration.seconds(seconds).formatted(.time(pattern: .minuteSecond)))
-                                                .font(.system(.caption2, design: .monospaced)).padding(5).background(.black.opacity(0.7), in: Capsule()).padding(6)
+                                HStack(spacing: 16) {
+                                    AuthenticatedImage(path: video.thumbnailUrl).frame(width: 132, height: 82).clipShape(RoundedRectangle(cornerRadius: 12))
+                                        .overlay(alignment: .bottomTrailing) {
+                                            if let seconds = video.durationSec {
+                                                Text(Duration.seconds(seconds).formatted(.time(pattern: .minuteSecond)))
+                                                    .font(.system(.caption2, design: .monospaced)).padding(5).background(.black.opacity(0.7), in: Capsule()).padding(6)
+                                            }
                                         }
+                                    VStack(alignment: .leading, spacing: 6) {
+                                        Text(video.title).font(.headline)
+                                        Text(video.uploadedByName).font(.caption).foregroundStyle(.secondary)
                                     }
-                                VStack(alignment: .leading, spacing: 6) {
-                                    Text(video.title).font(.headline)
-                                    Text(video.uploadedByName).font(.caption).foregroundStyle(.secondary)
-                                }
-                                Spacer(minLength: 0)
-                                Image(systemName: "play.circle.fill").font(.title2).foregroundStyle(Color.tape)
-                            }.contentShape(.rect)
+                                    Spacer(minLength: 0)
+                                    Image(systemName: "play.circle.fill").font(.title2).foregroundStyle(Color.tape)
+                                }.contentShape(.rect)
                             }.buttonStyle(.plain).disabled(video.status != "ready")
                                 .accessibilityLabel(Text("Play \(video.title)"))
+                        }
+                        if !detail.photos.isEmpty {
+                            Label("PHOTOS", systemImage: "photo.on.rectangle")
+                                .font(.system(.caption2, design: .monospaced).bold())
+                                .tracking(2)
+                                .foregroundStyle(Color.tape)
+                            LazyVGrid(columns: [GridItem(.flexible(), spacing: 10), GridItem(.flexible(), spacing: 10), GridItem(.flexible(), spacing: 10)], spacing: 10) {
+                                ForEach(detail.photos) { photo in
+                                    Button { viewingPhoto = photo } label: {
+                                        AuthenticatedImage(path: photo.thumbnailUrl ?? photo.streamUrl)
+                                            .aspectRatio(1, contentMode: .fill)
+                                            .clipShape(RoundedRectangle(cornerRadius: 12))
+                                    }
+                                    .buttonStyle(.plain)
+                                    .disabled(photo.status != "ready")
+                                    .opacity(photo.status == "ready" ? 1 : 0.5)
+                                    .accessibilityLabel(Text("View \(photo.title)"))
+                                }
+                            }
                         }
                     }
                 }.padding(22)
             }.refreshable { await load() }
         }.navigationTitle("Album").navigationBarTitleDisplayMode(.inline).task { await load() }
             .fullScreenCover(item: $playing) { video in AlbumVideoPlayer(video: video) }
-            .photosPicker(isPresented: $picking, selection: $selection, matching: .videos, preferredItemEncoding: .current, photoLibrary: .shared())
+            .fullScreenCover(item: $viewingPhoto) { photo in AlbumPhotoViewer(photo: photo) }
+            .sheet(isPresented: $showUploads) { UploadsView() }
+            .photosPicker(isPresented: $picking, selection: $selection, matching: .any(of: [.images, .videos]), preferredItemEncoding: .current, photoLibrary: .shared())
             .onChange(of: selection) {
                 guard !selection.isEmpty else { return }
                 do {
@@ -233,7 +320,7 @@ struct AlbumDetailView: View {
                     var assets: [PHAsset] = []
                     fetched.enumerateObjects { asset, _, _ in assets.append(asset) }
                     guard assets.count == selection.count else {
-                        throw APIError.server(String(localized: "Some videos are unavailable. Allow access to them in Photos settings and try again."))
+                        throw APIError.server(String(localized: "Some media items are unavailable. Allow access to them in Photos settings and try again."))
                     }
                     try uploads.enqueue(assets: assets, albumId: album.id)
                     queued = true
@@ -266,7 +353,7 @@ struct NewAlbumView: View {
                     TextField("Album name", text: $name).onChange(of: name) { _, value in name = String(value.prefix(80)) }
                     TextField("A few words about these memories", text: $description, axis: .vertical).lineLimit(3...5)
                         .onChange(of: description) { _, value in description = String(value.prefix(500)) }
-                } header: { Text("A label for the memories") } footer: { Text("Give your family films a place to belong.") }
+                } header: { Text("A label for the memories") } footer: { Text("Give your family memories a place to belong.") }
                 if let error { Section { ErrorBanner(message: error) } }
             }.navigationTitle("New album").navigationBarTitleDisplayMode(.inline)
                 .toolbar {

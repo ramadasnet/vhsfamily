@@ -28,15 +28,15 @@ Set `NUXT_APPLE_BUNDLE_ID=com.vhsfamily.app` in the backend environment (or use 
 
 For local HTTP web authentication in Safari, run `NUXT_SESSION_COOKIE='{"secure":false}' bun run dev:local` from `web/`. Never use this override in production. The backend's development-only `/auth/dev` route can be used within the authentication session when OAuth credentials are unavailable.
 
-Open an album and choose **Add videos** to select original videos from Photos. Uploads shows preparation, network progress, retry and cancellation. The cellular preference applies when each new background transfer is created; existing tasks keep their network policy. Jobs and their working files live in Application Support/Uploads, excluded from device backups, and successful or cancelled jobs delete their working files.
+Open an album and choose **Add media** to select original photos and videos from Photos. An inline upload banner and sheet show preparation, network progress, retry and cancellation. The cellular preference applies when each new background transfer is created; existing tasks keep their network policy. Jobs and their working files live in Application Support/Uploads, excluded from device backups, and successful or cancelled jobs delete their working files.
 
 Future creation flows can call `UploadQueue.shared.enqueue(assets: [PHAsset], albumId: ...)` or `enqueue(localFileURLs: [URL], newAlbumName: ...)` on the main actor. Local files are copied before returning. Jobs are scoped to the signed-in user and server; sign-out stops scheduling and cancels active transfers without discarding the queue.
 
 Export and initialization use iOS 26 continued processing (`com.vhsfamily.app.upload.*`). If the system declines a request, preparation resumes when the app next launches. File-backed URLSession transfers continue independently. Force-quitting from the app switcher prevents iOS background delivery until reopening the app. Real-device testing is required for iCloud downloads, cellular policy and continued-processing system UI.
 
-Create makes movies locally with Vision, an optional on-device Foundation Models story (six-second timeout with a chronological fallback), and AVFoundation/Core Image rendering. Keep the app foregrounded during creation. Original video audio is retained; no music or server AI is used. Short video-only selections can produce shorter films. Photos access is required; location metadata is reverse-geocoded through MapKit for story context.
+Album highlights (`CreateMovieView(album:media:)`) build movies locally from that album's on-device media by default (with an option to download missing items first) using Vision, an optional on-device Foundation Models story (six-second timeout with a chronological fallback), and AVFoundation/Core Image rendering. Keep the app foregrounded during creation. Original video audio is retained; no music or server AI is used. Short video-only selections can produce shorter films. Location metadata is reverse-geocoded through MapKit for story context.
 
-The trip sheet presents `CreateMovieView(preselectedAssetIdentifiers: identifiers, suggestedAlbumName: name, suggestedAlbumID: albumID)`. The preview title can be edited before uploading; `enqueue(localFileURLs: ..., title: ...)` preserves that title.
+The trip sheet uploads selected photos and videos to an existing or new album; highlights can then be created from inside that album. The preview title can be edited before uploading; `enqueue(localFileURLs: ..., title: ...)` preserves that title.
 
 ## Capabilities and permissions
 
