@@ -168,7 +168,7 @@ fun CreateMovieRoute(
                     }
                 } finally {
                     downloadJob = null
-                    availability = app.albumMedia.resolve(media)
+                    scope.launch { refreshAvailability() }
                 }
             }
         },
