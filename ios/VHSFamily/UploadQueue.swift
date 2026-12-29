@@ -364,8 +364,8 @@ final class UploadQueue {
         case .complete:
             path = "/api/upload/complete"
             file = directory.appendingPathComponent("complete.json")
-            struct Body: Encodable { let videoId: String; let parts: [UploadedPart] }
-            try JSONEncoder().encode(Body(videoId: videoId, parts: job.parts)).write(to: file, options: .atomic)
+            struct Body: Encodable { let videoId: String; let parts: [UploadedPart]; let location: UploadLocation? }
+            try JSONEncoder().encode(Body(videoId: videoId, parts: job.parts, location: job.metadata?.location)).write(to: file, options: .atomic)
         case .poster:
             path = "/api/upload/poster?videoId=\(videoId)"
             file = directory.appendingPathComponent("poster-body")

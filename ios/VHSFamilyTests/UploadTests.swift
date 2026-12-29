@@ -1,3 +1,4 @@
+import CoreLocation
 import Foundation
 import Testing
 import UIKit
@@ -27,7 +28,12 @@ struct UploadTests {
         #expect(meta.durationSec == nil)
         #expect(meta.width == 640)
         #expect(meta.height == 480)
+        #expect(meta.location == nil)
         #expect(FileManager.default.fileExists(atPath: folder.appendingPathComponent("poster.jpg").path))
+
+        let place = CLLocation(latitude: -33.9, longitude: 18.5)
+        let placed = try await UploadPreparation.metadata(file: photoURL, date: nil, location: place, folder: folder)
+        #expect(placed.location == UploadLocation(latitude: -33.9, longitude: 18.5))
 
         let svgURL = folder.appendingPathComponent("vector.svg")
         try Data("<svg xmlns='http://www.w3.org/2000/svg'/>".utf8).write(to: svgURL)

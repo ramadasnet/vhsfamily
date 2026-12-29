@@ -431,6 +431,22 @@ class AlbumMediaAndSettingsTest {
     }
 
     @Test
+    fun photoLocationIsKeptForTheServer() = runBlocking {
+        val dir = File(context.cacheDir, "test-gps-${UUID.randomUUID()}").apply { mkdirs() }
+        try {
+            val file = File(dir, "original.jpg")
+            file.outputStream().use { Bitmap.createBitmap(40, 20, Bitmap.Config.ARGB_8888).compress(Bitmap.CompressFormat.JPEG, 90, it) }
+            assertNull(UploadPreparation.metadata(context, file, null, dir).location)
+            ExifInterface(file).apply { setLatLong(-33.9, 18.5); saveAttributes() }
+            val location = UploadPreparation.metadata(context, file, null, dir).location!!
+            assertEquals(-33.9, location.latitude, 1e-4)
+            assertEquals(18.5, location.longitude, 1e-4)
+        } finally {
+            dir.deleteRecursively()
+        }
+    }
+
+    @Test
     fun rotatedPhotoReportsDisplayedSize() = runBlocking {
         val dir = File(context.cacheDir, "test-exif-${UUID.randomUUID()}").apply { mkdirs() }
         try {

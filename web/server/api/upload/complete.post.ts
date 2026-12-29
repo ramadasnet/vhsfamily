@@ -4,6 +4,8 @@ import { z } from 'zod'
 const schema = z.object({
   videoId: z.string().min(1),
   fallbackCity: z.string().min(1).max(4096).optional(),
+  /** The photo's GPS as read by the phone; the server doesn't parse HEIC files. */
+  location: z.object({ latitude: z.number().min(-90).max(90), longitude: z.number().min(-180).max(180) }).optional(),
   parts: z.array(z.object({ partNumber: z.number().int().min(1), etag: z.string().min(1) })).min(1),
 })
 
@@ -54,7 +56,9 @@ export default defineEventHandler(async (event) => {
   }
 
   const mimeType = metadata.contentType || video.mimeType
-  const location = await readStoredMediaMetadata(video.objectKey, metadata.size, mimeType)
+  const extracted = await readStoredMediaMetadata(video.objectKey, metadata.size, mimeType)
+  // Coordinates in the file win over the ones the client sent.
+  const location = extracted.latitude != null ? extracted : { ...extracted, ...body.location }
   await db
     .update(tables.videos)
     .set({

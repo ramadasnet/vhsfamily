@@ -33,6 +33,9 @@ import java.util.concurrent.TimeUnit
 data class UploadedPart(val partNumber: Int, val etag: String)
 
 @Serializable
+data class UploadLocation(val latitude: Double, val longitude: Double)
+
+@Serializable
 data class UploadMetadata(
     val filename: String,
     val mimeType: String,
@@ -43,6 +46,7 @@ data class UploadMetadata(
     val height: Int,
     val recordedAt: Long? = null,
     val mediaType: String = "video",
+    val location: UploadLocation? = null,
 )
 
 @Serializable

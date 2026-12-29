@@ -116,6 +116,8 @@ object UploadPreparation {
             height = originalHeight,
             recordedAt = recorded,
             mediaType = "photo",
+            // The server doesn't read GPS from HEIC files.
+            location = coords?.let { UploadLocation(it[0], it[1]) },
         )
     }
 

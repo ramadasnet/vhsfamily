@@ -168,7 +168,7 @@ class UploadWorker(context: Context, params: WorkerParameters) : CoroutineWorker
     }
 
     private suspend fun complete(job: UploadJob) {
-        val body = api.json.encodeToString(CompleteBody.serializer(), CompleteBody(job.videoId!!, job.parts.sortedBy { it.partNumber }))
+        val body = api.json.encodeToString(CompleteBody.serializer(), CompleteBody(job.videoId!!, job.parts.sortedBy { it.partNumber }, job.metadata?.location))
         send(Request.Builder().url(api.resolve("/api/upload/complete")).post(body.toRequestBody(JSON)))
         queue.update(job.id) { it.copy(videoComplete = true, cancelRequested = false, phase = UploadPhase.Poster, attempts = 0, progress = 0.95) }
     }
@@ -296,7 +296,7 @@ class UploadWorker(context: Context, params: WorkerParameters) : CoroutineWorker
     private data class InitResponse(val videoId: String, val albumId: String, val partSize: Long)
 
     @Serializable
-    private data class CompleteBody(val videoId: String, val parts: List<UploadedPart>)
+    private data class CompleteBody(val videoId: String, val parts: List<UploadedPart>, val location: UploadLocation?)
 
     @Serializable
     private data class AbortBody(val videoId: String)

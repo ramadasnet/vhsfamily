@@ -6,6 +6,10 @@ import MapKit
 import UniformTypeIdentifiers
 import UIKit
 
+struct UploadLocation: Codable, Sendable, Equatable {
+    let latitude, longitude: Double
+}
+
 struct UploadMetadata: Codable, Sendable {
     var filename: String
     var mimeType: String
@@ -16,6 +20,7 @@ struct UploadMetadata: Codable, Sendable {
     var height: Int
     var recordedAt: Double?
     var mediaType: String?
+    var location: UploadLocation?
 }
 
 enum UploadPreparation {
@@ -106,7 +111,11 @@ enum UploadPreparation {
             width: width > 0 ? width : thumb.width,
             height: height > 0 ? height : thumb.height,
             recordedAt: recorded.map { floor($0.timeIntervalSince1970 * 1000) },
-            mediaType: "photo"
+            mediaType: "photo",
+            // The server doesn't read GPS from HEIC files.
+            location: gpsLocation.map(\.coordinate).flatMap {
+                CLLocationCoordinate2DIsValid($0) ? UploadLocation(latitude: $0.latitude, longitude: $0.longitude) : nil
+            }
         )
     }
 
