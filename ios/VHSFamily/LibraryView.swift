@@ -176,7 +176,13 @@ struct AlbumPhotoViewer: View {
             .background(.black.opacity(0.55))
         }
         .task {
-            do { image = try await session.api.image(photo.streamUrl) }
+            do {
+                let original = try await session.api.image(photo.streamUrl)
+                // Camera originals decode to hundreds of megabytes, so show a display-sized copy.
+                let scale = min(1, 2800 / max(original.size.width, original.size.height, 1))
+                let size = CGSize(width: original.size.width * scale, height: original.size.height * scale)
+                if scale < 1, let preview = await original.byPreparingThumbnail(ofSize: size) { image = preview } else { image = original }
+            }
             catch { self.error = error.localizedDescription }
         }
     }

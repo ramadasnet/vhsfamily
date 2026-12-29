@@ -26,22 +26,21 @@ struct CreateMovieView: View {
                 VStack(alignment: .leading, spacing: 24) {
                     Label("THE DIRECTOR'S CUT", systemImage: "sparkles")
                         .font(.system(.caption2, design: .monospaced).bold()).tracking(2).foregroundStyle(Color.tape)
-                    if let stage = job.stage {
+                    if let stage = job.stage, job.albumID == album.id {
                         progressView(stage)
                     } else if let movie = job.movie, job.albumID == album.id {
                         resultView(movie)
                     } else {
                         setupView
                     }
-                    if let error = downloadError ?? job.error { ErrorBanner(message: error) }
+                    if let error = downloadError ?? (job.albumID == album.id ? job.error : nil) { ErrorBanner(message: error) }
                 }.padding(22)
             }
         }
         .navigationTitle("Create highlights")
         .navigationBarTitleDisplayMode(.inline)
         .task(id: media.map(\.id)) {
-            job.bindAlbum(id: album.id, name: album.name)
-            refreshAvailability()
+            await refreshAvailability()
         }
         .onDisappear {
             job.player?.pause()
@@ -50,9 +49,16 @@ struct CreateMovieView: View {
         }
     }
 
-    private func refreshAvailability() {
+    /// Another album whose film is still being made or saved, which blocks starting this one.
+    private var busyAlbum: String? {
+        job.albumID != album.id && (job.stage != nil || job.saving) ? job.albumName : nil
+    }
+
+    private func refreshAvailability() async {
         checkingMedia = true
-        availability = AlbumMediaStore.shared.resolve(media)
+        let current = await AlbumMediaStore.shared.resolve(media)
+        guard !Task.isCancelled else { return }
+        availability = current
         checkingMedia = false
     }
 
@@ -74,7 +80,8 @@ struct CreateMovieView: View {
                 if !Task.isCancelled { downloadError = error.localizedDescription }
             }
             downloadTask = nil
-            refreshAvailability()
+            // Its own task, because a cancelled download still needs the new counts.
+            Task { await refreshAvailability() }
         }
     }
 
@@ -105,7 +112,11 @@ struct CreateMovieView: View {
                 job.create(albumID: album.id, albumName: album.name, sources: availability.sources, mood: mood, length: length)
             }
             .buttonStyle(.glassProminent)
-            .disabled(availability.onDeviceCount == 0 || downloadTask != nil || checkingMedia)
+            .disabled(availability.onDeviceCount == 0 || downloadTask != nil || checkingMedia || busyAlbum != nil)
+            if let busyAlbum {
+                Text("A highlights video for \(busyAlbum) is in progress. You can make this one when it finishes.")
+                    .font(.caption).foregroundStyle(.secondary)
+            }
         }
     }
 
@@ -151,7 +162,7 @@ struct CreateMovieView: View {
                 Text("\(availability.onDeviceCount) of \(availability.totalCount) items on this device")
                     .font(.subheadline.weight(.semibold))
                     .foregroundStyle(Color.tape)
-                Text("By default, your highlights video uses the \(availability.onDeviceCount) items already on this device. Download the remaining \(availability.missingCount) items to include everything.")
+                Text("By default, your highlights video uses only the media already on this device. Download the missing items to include everything.")
                     .font(.caption)
                     .foregroundStyle(.secondary)
                 Button {
@@ -231,16 +242,6 @@ final class MovieCreation {
     var queued = false
     var saving = false
 
-    func bindAlbum(id: String, name: String) {
-        if work != nil && albumID != id { return }
-        if albumID != id && movie != nil {
-            reset()
-        }
-        albumID = id
-        albumName = name
-        error = nil
-    }
-
     func reset() {
         player?.pause(); player = nil; movie = nil
         if let folder { try? FileManager.default.removeItem(at: folder) }
@@ -248,10 +249,11 @@ final class MovieCreation {
     }
 
     func create(albumID: String, albumName: String, sources: [MovieSource], mood: MovieMood, length: Int) {
-        guard work == nil else { return }
+        guard work == nil, !saving else { return }
+        reset()
         self.albumID = albumID
         self.albumName = albumName
-        error = nil; progress = 0
+        progress = 0
         stage = String(localized: "Picking the best moments")
         let inputSources = sources
         let selectedMood = mood

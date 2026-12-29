@@ -1,5 +1,6 @@
 import Foundation
-import Photos
+import os
+@preconcurrency import Photos
 import UniformTypeIdentifiers
 
 struct AlbumMediaAvailability: Sendable {
@@ -59,7 +60,8 @@ final class AlbumMediaStore {
     }
 
     /// Resolves which ready items in [items] are already on this device without prompting for Photos permission.
-    func resolve(_ items: [VideoDTO]) -> AlbumMediaAvailability {
+    /// Photos originals that only exist in iCloud count as missing.
+    func resolve(_ items: [VideoDTO]) async -> AlbumMediaAvailability {
         let ready = items.filter { $0.status == "ready" }
         var found: [String: MovieSource] = [:]
         var remaining: [VideoDTO] = []
@@ -77,16 +79,11 @@ final class AlbumMediaStore {
                 )
                 continue
             }
-            if canReadPhotos, let assetID = uploadedIndex[item.id],
-               PHAsset.fetchAssets(withLocalIdentifiers: [assetID], options: nil).firstObject != nil {
-                found[item.id] = .asset(assetID)
-                continue
-            }
             remaining.append(item)
         }
 
         if canReadPhotos, !remaining.isEmpty {
-            for (videoId, assetID) in matchPhotosLibrary(remaining) {
+            for (videoId, assetID) in await Self.localAssets(for: remaining, uploaded: uploadedIndex) {
                 found[videoId] = .asset(assetID)
             }
         }
@@ -114,39 +111,98 @@ final class AlbumMediaStore {
         }
     }
 
-    private func matchPhotosLibrary(_ items: [VideoDTO]) -> [(String, String)] {
-        let dated = items.compactMap { item -> (VideoDTO, Date)? in
-            guard let ms = item.recordedAt else { return nil }
-            return (item, Date(timeIntervalSince1970: ms / 1000))
+    /// Photos assets for [items]: the ones uploaded from this device, then library matches. Runs off the main actor.
+    @concurrent
+    private nonisolated static func localAssets(for items: [VideoDTO], uploaded: [String: String]) async -> [String: String] {
+        var assets: [String: PHAsset] = [:]
+        var unmatched: [VideoDTO] = []
+        for item in items {
+            if let id = uploaded[item.id], let asset = PHAsset.fetchAssets(withLocalIdentifiers: [id], options: nil).firstObject {
+                assets[item.id] = asset
+            } else {
+                unmatched.append(item)
+            }
         }
-        guard let minDate = dated.map(\.1).min(), let maxDate = dated.map(\.1).max() else { return [] }
+        let used = Set(assets.values.map(\.localIdentifier))
+        assets.merge(matchPhotosLibrary(unmatched, excluding: used)) { current, _ in current }
+        var local: [String: String] = [:]
+        for (videoId, asset) in assets {
+            if Task.isCancelled { break }
+            if await isLocal(asset) { local[videoId] = asset.localIdentifier }
+        }
+        return local
+    }
+
+    /// Whether the original can be read without iCloud: asks for it with network access off and stops at the first bytes.
+    private nonisolated static func isLocal(_ asset: PHAsset) async -> Bool {
+        guard let resource = UploadPreparation.original(of: asset) else { return false }
+        let options = PHAssetResourceRequestOptions()
+        options.isNetworkAccessAllowed = false
+        let request = OSAllocatedUnfairLock<PHAssetResourceDataRequestID?>(initialState: nil)
+        let local = await withCheckedContinuation { (continuation: CheckedContinuation<Bool, Never>) in
+            let pending = OSAllocatedUnfairLock<CheckedContinuation<Bool, Never>?>(initialState: continuation)
+            let answer: @Sendable (Bool) -> Void = { value in
+                let waiting = pending.withLock { current in
+                    defer { current = nil }
+                    return current
+                }
+                waiting?.resume(returning: value)
+            }
+            let id = PHAssetResourceManager.default().requestData(for: resource, options: options) { @Sendable _ in
+                answer(true)
+            } completionHandler: { @Sendable error in
+                answer(error == nil)
+            }
+            request.withLock { $0 = id }
+        }
+        if let id = request.withLock({ $0 }) { PHAssetResourceManager.default().cancelDataRequest(id) }
+        return local
+    }
+
+    private nonisolated static func matchPhotosLibrary(_ items: [VideoDTO], excluding used: Set<String>) -> [String: PHAsset] {
+        let dated = items.compactMap { item -> (item: VideoDTO, date: Date)? in
+            item.recordedAt.map { (item, Date(timeIntervalSince1970: $0 / 1000)) }
+        }
+        guard let minDate = dated.map(\.date).min(), let maxDate = dated.map(\.date).max() else { return [:] }
         let options = PHFetchOptions()
         options.predicate = NSPredicate(
             format: "creationDate >= %@ AND creationDate <= %@",
             minDate.addingTimeInterval(-2) as NSDate,
             maxDate.addingTimeInterval(2) as NSDate
         )
-        let fetched = PHAsset.fetchAssets(with: options)
         var candidates: [PHAsset] = []
-        fetched.enumerateObjects { asset, _, _ in candidates.append(asset) }
-        guard !candidates.isEmpty else { return [] }
+        PHAsset.fetchAssets(with: options).enumerateObjects { asset, _, _ in
+            if !used.contains(asset.localIdentifier) { candidates.append(asset) }
+        }
 
-        var matches: [(String, String)] = []
-        for (item, date) in dated {
-            let expectedType: PHAssetMediaType = item.isPhoto ? .image : .video
-            guard let hit = candidates.first(where: { asset in
-                guard asset.mediaType == expectedType, let created = asset.creationDate else { return false }
-                guard abs(created.timeIntervalSince(date)) <= 2 else { return false }
-                if let w = item.width, let h = item.height, w > 0, h > 0 {
-                    let same = (asset.pixelWidth == w && asset.pixelHeight == h) || (asset.pixelWidth == h && asset.pixelHeight == w)
-                    if !same { return false }
-                }
-                if !item.isPhoto, let sec = item.durationSec, abs(asset.duration - sec) > 1.5 {
-                    return false
-                }
-                return true
-            }) else { continue }
-            matches.append((item.id, hit.localIdentifier))
+        func distance(_ asset: PHAsset, _ entry: (item: VideoDTO, date: Date)) -> TimeInterval? {
+            let item = entry.item
+            guard asset.mediaType == (item.isPhoto ? .image : .video), let created = asset.creationDate else { return nil }
+            if let w = item.width, let h = item.height, w > 0, h > 0 {
+                let same = (asset.pixelWidth == w && asset.pixelHeight == h) || (asset.pixelWidth == h && asset.pixelHeight == w)
+                if !same { return nil }
+            }
+            if !item.isPhoto, let sec = item.durationSec, abs(asset.duration - sec) > 1.5 { return nil }
+            let distance = abs(created.timeIntervalSince(entry.date))
+            return distance <= 2 ? distance : nil
+        }
+
+        var matches: [String: PHAsset] = [:]
+        var uncertain: [(item: VideoDTO, date: Date)] = []
+        // Same capture instant (the server keeps milliseconds). Each asset stands for one album item only.
+        for entry in dated {
+            if let index = candidates.firstIndex(where: { distance($0, entry).map { $0 < 0.01 } == true }) {
+                matches[entry.item.id] = candidates.remove(at: index)
+            } else {
+                uncertain.append(entry)
+            }
+        }
+        // Dates rounded to seconds: accept only when nothing else fits, so rapid shots stay available to download.
+        for entry in uncertain {
+            let hits = candidates.filter { distance($0, entry) != nil }
+            if hits.count == 1, uncertain.filter({ distance(hits[0], $0) != nil }).count == 1 {
+                matches[entry.item.id] = hits[0]
+            }
         }
         return matches
     }

@@ -2938,18 +2938,34 @@
         }
       }
     },
-    "By default, your highlights video uses the %lld items already on this device. Download the remaining %lld items to include everything.": {
+    "By default, your highlights video uses only the media already on this device. Download the missing items to include everything.": {
       "localizations": {
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "By default, your highlights video uses the %1$lld items already on this device. Download the remaining %2$lld items to include everything."
+            "value": "By default, your highlights video uses only the media already on this device. Download the missing items to include everything."
           }
         },
         "pt-BR": {
           "stringUnit": {
             "state": "translated",
-            "value": "Por padrão, seu vídeo de destaques usa os %1$lld itens já presentes neste dispositivo. Baixe os %2$lld itens restantes para incluir tudo."
+            "value": "Por padrão, seu vídeo de destaques usa só a mídia já presente neste dispositivo. Baixe os itens que faltam para incluir tudo."
+          }
+        }
+      }
+    },
+    "A highlights video for %@ is in progress. You can make this one when it finishes.": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "A highlights video for %@ is in progress. You can make this one when it finishes."
+          }
+        },
+        "pt-BR": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Um vídeo de destaques de %@ está em andamento. Você pode criar este quando ele terminar."
           }
         }
       }
@@ -3522,7 +3538,7 @@
               "one": {
                 "stringUnit": {
                   "state": "translated",
-                  "value": "All %lld item ready on this device"
+                  "value": "%lld item ready on this device"
                 }
               },
               "other": {

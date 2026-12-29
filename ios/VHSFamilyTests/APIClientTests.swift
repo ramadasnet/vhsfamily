@@ -77,7 +77,7 @@ struct APIClientTests {
             downloadDir: dir.appendingPathComponent("downloads"),
             indexFile: dir.appendingPathComponent("index.json")
         )
-        let before = store.resolve(detail.allMedia)
+        let before = await store.resolve(detail.allMedia)
         #expect(before.onDeviceCount == 0)
         #expect(before.missingCount == 2)
 
@@ -88,7 +88,7 @@ struct APIClientTests {
         }
         #expect(lastCompleted == 2)
 
-        let after = store.resolve(detail.allMedia)
+        let after = await store.resolve(detail.allMedia)
         #expect(after.onDeviceCount == 2)
         #expect(after.missingCount == 0)
     }

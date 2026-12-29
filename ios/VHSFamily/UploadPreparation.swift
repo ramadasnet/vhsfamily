@@ -19,18 +19,20 @@ struct UploadMetadata: Codable, Sendable {
 }
 
 enum UploadPreparation {
+    nonisolated static func original(of asset: PHAsset) -> PHAssetResource? {
+        PHAssetResource.assetResources(for: asset).first { resource in
+            asset.mediaType == .image
+                ? resource.type == .photo || resource.type == .fullSizePhoto
+                : resource.type == .video || resource.type == .fullSizeVideo
+        }
+    }
+
     nonisolated static func export(assetID: String, folder: URL) async throws -> (URL, Date?, CLLocation?) {
         guard let asset = PHAsset.fetchAssets(withLocalIdentifiers: [assetID], options: nil).firstObject else {
             throw APIError.server(String(localized: "This media item is no longer available in Photos."))
         }
         let isPhoto = asset.mediaType == .image
-        let resources = PHAssetResource.assetResources(for: asset)
-        let resource: PHAssetResource? = if isPhoto {
-            resources.first(where: { $0.type == .photo || $0.type == .fullSizePhoto })
-        } else {
-            resources.first(where: { $0.type == .video || $0.type == .fullSizeVideo })
-        }
-        guard let resource else {
+        guard let resource = original(of: asset) else {
             throw APIError.server(String(localized: "This media item is no longer available in Photos."))
         }
         let utType = UTType(resource.uniformTypeIdentifier)
