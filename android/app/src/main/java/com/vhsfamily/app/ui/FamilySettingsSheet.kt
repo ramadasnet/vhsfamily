@@ -83,6 +83,7 @@ data class FamilySettingsUiState(
     val savingName: Boolean = false,
     val savedName: Boolean = false,
     val creatingInvite: Boolean = false,
+    val inviteCreatedCount: Int = 0,
     val busyMemberId: String? = null,
     val busyInviteId: String? = null,
     val copiedInviteId: String? = null,
@@ -170,7 +171,11 @@ fun FamilySettingsRoute(onDismiss: () -> Unit) {
                     state = state.copy(creatingInvite = true, error = null)
                     try {
                         val invite: FamilyInviteDTO = app.api.request("/api/family/invites", "POST", CreateInviteBody(email.trim()))
-                        state = state.copy(creatingInvite = false, invites = listOf(invite) + state.invites)
+                        state = state.copy(
+                            creatingInvite = false,
+                            inviteCreatedCount = state.inviteCreatedCount + 1,
+                            invites = listOf(invite) + state.invites,
+                        )
                         copyInvite(invite)
                     } catch (error: ApiException) {
                         state = state.copy(creatingInvite = false, error = error.message)
@@ -225,7 +230,7 @@ fun FamilySettingsContent(
 ) {
     val family = state.details?.family
     var nameInput by remember(family?.name) { mutableStateOf(family?.name.orEmpty()) }
-    var inviteEmail by remember { mutableStateOf("") }
+    var inviteEmail by remember(state.inviteCreatedCount) { mutableStateOf("") }
     var pendingRemoval by remember { mutableStateOf<FamilyMemberDTO?>(null) }
 
     Column(
@@ -327,10 +332,7 @@ fun FamilySettingsContent(
                     modifier = Modifier.fillMaxWidth(),
                 )
                 Button(
-                    onClick = {
-                        onCreateInvite(inviteEmail)
-                        inviteEmail = ""
-                    },
+                    onClick = { onCreateInvite(inviteEmail) },
                     enabled = !state.creatingInvite,
                     modifier = Modifier.fillMaxWidth(),
                 ) {
