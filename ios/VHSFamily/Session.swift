@@ -39,6 +39,7 @@ final class Session: NSObject, ASWebAuthenticationPresentationContextProviding {
         TokenStore.clear()
         api.token = nil
         api.clearImages()
+        AlbumMediaStore.shared.clear()
         user = nil
         family = nil
         UploadQueue.shared.credentialsChanged()

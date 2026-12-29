@@ -40,6 +40,13 @@ final class AlbumMediaStore {
         persistIndex()
     }
 
+    /// Deletes the downloaded media and forgets the uploaded sources, so nothing of the family stays after sign-out.
+    func clear() {
+        uploadedIndex = [:]
+        try? FileManager.default.removeItem(at: downloadDir)
+        try? FileManager.default.removeItem(at: indexFile)
+    }
+
     /// Returns the downloaded cache file for [videoId] if it exists and is non-empty.
     func cachedFile(videoId: String) -> URL? {
         guard let entries = try? FileManager.default.contentsOfDirectory(at: downloadDir, includingPropertiesForKeys: [.fileSizeKey]) else {

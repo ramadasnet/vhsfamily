@@ -3,6 +3,7 @@ package com.vhsfamily.app.data
 import android.Manifest
 import android.content.ContentUris
 import android.content.Context
+import android.content.Intent
 import android.content.pm.PackageManager
 import android.net.Uri
 import android.provider.MediaStore
@@ -55,6 +56,19 @@ class AlbumMediaStore(
     fun recordUploaded(videoId: String, sourceUri: String) = synchronized(lock) {
         uploadedIndex[videoId] = sourceUri
         persistIndex()
+    }
+
+    /**
+     * Deletes the downloaded media and forgets the uploaded sources, so nothing of the family stays after sign-out.
+     * Read access to the sources is released too, except for [inUse], which uploads still waiting in the queue need.
+     */
+    fun clear(inUse: Set<String> = emptySet()) = synchronized(lock) {
+        downloadDir.deleteRecursively()
+        for (uri in uploadedIndex.values.toSet() - inUse) {
+            runCatching { context.contentResolver.releasePersistableUriPermission(uri.toUri(), Intent.FLAG_GRANT_READ_URI_PERMISSION) }
+        }
+        uploadedIndex.clear()
+        indexFile.delete()
     }
 
     /** Returns the cached local file for [videoId] if it has been downloaded and is non-empty. */

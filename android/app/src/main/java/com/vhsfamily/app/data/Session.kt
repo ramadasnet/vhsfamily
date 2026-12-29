@@ -76,6 +76,7 @@ class Session(private val app: VhsApplication) {
         api.token = null
         mutable.update { it.copy(user = null, family = null, signingIn = false) }
         app.uploads.credentialsChanged()
+        app.albumMedia.clear(inUse = app.uploads.jobs.value.filterNot { it.terminal }.mapNotNull { it.sourceUri }.toSet())
     }
 
     fun clearError() = mutable.update { it.copy(error = null) }

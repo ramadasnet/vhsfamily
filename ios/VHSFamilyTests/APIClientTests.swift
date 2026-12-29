@@ -91,6 +91,9 @@ struct APIClientTests {
         let after = await store.resolve(detail.allMedia)
         #expect(after.onDeviceCount == 2)
         #expect(after.missingCount == 0)
+
+        store.clear()
+        #expect(await store.resolve(detail.allMedia).missingCount == 2)
     }
 }
 

@@ -108,6 +108,14 @@ class AlbumMediaAndSettingsTest {
             assertEquals("image/jpeg", availability.sources.single().mimeType)
             assertEquals(38.72, availability.sources.single().latitude!!, 1e-6)
             assertEquals(setOf("v1", "v2"), availability.missing.map { it.id }.toSet())
+
+            // Signing out leaves neither the downloads nor the index of uploaded sources.
+            store.recordUploaded("v1", "content://media/picker/1")
+            assertTrue(index.exists())
+            store.clear()
+            assertFalse(index.exists())
+            assertFalse(cached.exists())
+            assertEquals(0, store.resolve(listOf(localPhoto)).onDeviceCount)
         } finally {
             dir.deleteRecursively()
         }
