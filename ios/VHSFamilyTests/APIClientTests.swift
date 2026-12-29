@@ -123,6 +123,18 @@ private final class StubServer: URLProtocol {
     "photos":[{"id":"p1","albumId":"a1","albumName":"Lisbon","title":"Sunset","description":null,"streamUrl":"/stub/media/p1.jpg","thumbnailUrl":null,"mimeType":"image/jpeg","sizeBytes":10,"durationSec":null,"width":4032,"height":3024,"status":"ready","mediaType":"photo","source":"apple_photos","recordedAt":1780000000000,"location":null,"uploadedByName":"Ana","createdAt":1780000000000}]}
     """
 
+    /// The "name" a JSON request sends. URLSession hands the body to a protocol as a stream.
+    private static func name(in request: URLRequest) -> String? {
+        var body = request.httpBody ?? Data()
+        if let stream = request.httpBodyStream {
+            stream.open()
+            defer { stream.close() }
+            var buffer = [UInt8](repeating: 0, count: 1024)
+            while case let count = stream.read(&buffer, maxLength: buffer.count), count > 0 { body.append(contentsOf: buffer[..<count]) }
+        }
+        return (try? JSONDecoder().decode([String: String].self, from: body))?["name"]
+    }
+
     override class func canInit(with request: URLRequest) -> Bool { request.url?.path.hasPrefix("/stub/") == true }
     override class func canonicalRequest(for request: URLRequest) -> URLRequest { request }
     override func stopLoading() {}
@@ -132,9 +144,9 @@ private final class StubServer: URLProtocol {
         let (status, body): (Int, String) = if request.value(forHTTPHeaderField: "Authorization") != "Bearer secret" { (401, "{}") }
             else if path == "/stub/me" { (200, Self.me) }
             else if path == "/stub/family" && method == "GET" { (200, Self.family) }
-            else if path == "/stub/family" && method == "PATCH" { (200, Self.renamed) }
+            else if path == "/stub/family" && method == "PATCH" && Self.name(in: request) == "Ramadas" { (200, Self.renamed) }
             else if path == "/stub/family/invites" && method == "GET" { (200, Self.invites) }
-            else if method == "DELETE" { (204, "") }
+            else if method == "DELETE" && ["/stub/family/invites/i1", "/stub/family/members/u2"].contains(path) { (204, "") }
             else if path == "/stub/album" { (200, Self.album) }
             else if path.hasPrefix("/stub/media/") { (200, "binary-media-bytes") }
             else { (409, #"{"statusMessage":"Album limit reached"}"#) }
