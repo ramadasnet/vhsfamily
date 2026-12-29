@@ -2,6 +2,9 @@
 <resources>
     <style name="Theme.VHSFamily" parent="android:Theme.Material.NoActionBar">
         <item name="android:windowBackground">@color/cinema</item>
+        <item name="android:windowSplashScreenBackground">@color/cinema</item>
+        <item name="android:windowSplashScreenAnimatedIcon">@drawable/ic_launcher_foreground</item>
+        <item name="android:windowSplashScreenIconBackgroundColor">@color/terracotta</item>
         <item name="android:statusBarColor">@android:color/transparent</item>
         <item name="android:navigationBarColor">@android:color/transparent</item>
     </style>

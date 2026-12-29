@@ -68,10 +68,7 @@ fun SignInScreen(state: SessionState, onGoogle: () -> Unit, onOtherOptions: () -
                 )
             }
             Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
-                Row(verticalAlignment = Alignment.Bottom) {
-                    Text(stringResource(R.string.brand_vhs), color = Brand, fontSize = 46.sp, fontWeight = FontWeight.Black)
-                    Text(stringResource(R.string.brand_family), color = Color.White, fontSize = 38.sp, fontWeight = FontWeight.Light)
-                }
+                BrandLogo()
                 Text(stringResource(R.string.sign_in_headline), fontSize = 34.sp, lineHeight = 40.sp, fontWeight = FontWeight.Bold, letterSpacing = (-1).sp)
                 Text(stringResource(R.string.sign_in_subtitle), color = Secondary, lineHeight = 22.sp)
             }

@@ -39,16 +39,26 @@ import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.Shape
 import androidx.compose.ui.graphics.drawscope.Stroke
+import androidx.compose.ui.graphics.luminance
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.layout.ContentScale
+import androidx.compose.ui.res.painterResource
+import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.semantics.clearAndSetSemantics
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.text.SpanStyle
 import androidx.compose.ui.text.TextStyle
+import androidx.compose.ui.text.buildAnnotatedString
 import androidx.compose.ui.text.font.FontFamily
+import androidx.compose.ui.text.font.FontStyle
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
+import androidx.compose.ui.text.withStyle
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import coil3.compose.SubcomposeAsyncImage
+import com.vhsfamily.app.R
 import com.vhsfamily.app.VhsApplication
 
 val Brand = Color(0xFFE50914)
@@ -98,6 +108,31 @@ fun CinemaBackground(modifier: Modifier = Modifier, content: @Composable BoxScop
             .background(Brush.radialGradient(listOf(Brand.copy(alpha = 0.19f), Color.Transparent), center = Offset.Zero, radius = 1400f)),
         content = content,
     )
+}
+
+/** Logo tile and wordmark, colored for the surface behind it. */
+@Composable
+fun BrandLogo(modifier: Modifier = Modifier) {
+    val scheme = MaterialTheme.colorScheme
+    val accent = if (scheme.background.luminance() < 0.5f) Color(0xFFE58F75) else Color(0xFFA04732)
+    val name = stringResource(R.string.app_name)
+    Row(
+        modifier.clearAndSetSemantics { contentDescription = name },
+        verticalAlignment = Alignment.CenterVertically,
+        horizontalArrangement = Arrangement.spacedBy(14.dp),
+    ) {
+        Image(painterResource(R.drawable.ic_brand_mark), null, Modifier.size(52.dp))
+        Text(
+            buildAnnotatedString {
+                append(stringResource(R.string.brand_vhs))
+                withStyle(SpanStyle(color = accent, fontStyle = FontStyle.Italic)) { append(stringResource(R.string.brand_family)) }
+            },
+            color = scheme.onBackground,
+            fontFamily = FontFamily.Serif,
+            fontSize = 38.sp,
+            letterSpacing = (-0.5).sp,
+        )
+    }
 }
 
 /** Cassette illustration used as artwork placeholder and hero image. */

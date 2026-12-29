@@ -1,5 +1,6 @@
 package com.vhsfamily.app.ui
 
+import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
@@ -45,6 +46,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontFamily
@@ -81,7 +83,7 @@ fun AlbumsScreen(
             TopAppBar(
                 title = { Text(stringResource(R.string.tab_albums), fontWeight = FontWeight.Bold) },
                 navigationIcon = {
-                    Text(stringResource(R.string.brand_vhs), Modifier.padding(start = 16.dp, end = 8.dp), color = Brand, fontWeight = FontWeight.Black, style = MaterialTheme.typography.titleMedium)
+                    Image(painterResource(R.drawable.ic_brand_mark), stringResource(R.string.app_name), Modifier.padding(start = 16.dp, end = 12.dp).size(32.dp))
                 },
                 actions = {
                     if (uploadJobs.isNotEmpty() || uploadStorageError != null) {

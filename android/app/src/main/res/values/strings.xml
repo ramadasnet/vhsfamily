@@ -2,7 +2,7 @@
 <resources>
     <string name="app_name" translatable="false">VHS Family</string>
     <string name="brand_vhs" translatable="false">VHS</string>
-    <string name="brand_family" translatable="false">"\u0020family"</string>
+    <string name="brand_family" translatable="false">Family</string>
     <string name="family_archive">FAMILY ARCHIVE</string>
     <string name="est_always">EST. ALWAYS</string>
     <string name="play_it_back">PLAY IT BACK.</string>
