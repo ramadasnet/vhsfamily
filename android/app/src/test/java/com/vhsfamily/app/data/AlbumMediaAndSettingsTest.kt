@@ -1,7 +1,9 @@
 package com.vhsfamily.app.data
 
 import android.app.Application
+import android.content.Intent
 import android.graphics.Bitmap
+import android.net.Uri
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.assertIsEnabled
@@ -395,6 +397,34 @@ class AlbumMediaAndSettingsTest {
                 assertTrue(job.isCancelled)
                 assertFalse(target.exists())
             }
+        } finally {
+            dir.deleteRecursively()
+        }
+    }
+
+    @Test
+    fun oldUploadSourcesAreReleasedUnlessAnUploadNeedsThem() {
+        val dir = File(context.cacheDir, "test-grants-${UUID.randomUUID()}").apply { mkdirs() }
+        val resolver = context.contentResolver
+        fun uri(n: Int) = "content://media/picker/$n"
+        fun granted() = resolver.persistedUriPermissions.map { it.uri.toString() }.toSet()
+        try {
+            val index = File(dir, "index.json")
+            val api = ApiClient(context, AppSettings(context))
+            val last = AlbumMediaStore.MAX_SOURCES + 2
+            for (n in 0..last) resolver.takePersistableUriPermission(Uri.parse(uri(n)), Intent.FLAG_GRANT_READ_URI_PERMISSION)
+            val store = AlbumMediaStore(context, api, File(dir, "downloads"), index)
+            // Source 0 is queued again, and video 1 is recorded again, which makes it the newest.
+            for (n in 0 until AlbumMediaStore.MAX_SOURCES) store.recordUploaded("v$n", uri(n))
+            store.recordUploaded("v1", uri(1))
+            assertEquals(last + 1, granted().size)
+            // A new store reads the index back, so the order has to survive a restart.
+            val reopened = AlbumMediaStore(context, api, File(dir, "downloads"), index)
+            for (n in AlbumMediaStore.MAX_SOURCES..last) reopened.recordUploaded("v$n", uri(n), inUse = setOf(uri(0)))
+
+            assertEquals((0..last).map(::uri).toSet() - uri(2) - uri(3), granted())
+            assertFalse(index.readText().contains("\"v0\""))
+            assertTrue(index.readText().contains("\"v1\""))
         } finally {
             dir.deleteRecursively()
         }

@@ -124,6 +124,9 @@ class UploadQueue(private val app: VhsApplication) {
 
     fun owns(job: UploadJob): Boolean = app.session.user?.id == job.userId && app.api.baseUrl.toString() == job.server
 
+    /** Picked media that unfinished uploads of any account still have to read. */
+    fun sourcesInUse(): Set<String> = jobs.value.filterNot { it.terminal }.mapNotNull { it.sourceUri }.toSet()
+
     /** Applies [transform] to a job and persists the queue atomically. */
     fun update(id: String, transform: (UploadJob) -> UploadJob): UploadJob? = synchronized(lock) {
         val list = mutableJobs.value.map { if (it.id == id) transform(it) else it }

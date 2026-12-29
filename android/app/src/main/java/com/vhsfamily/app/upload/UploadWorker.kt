@@ -180,7 +180,7 @@ class UploadWorker(context: Context, params: WorkerParameters) : CoroutineWorker
             .build()
         send(Request.Builder().url(api.resolve("/api/upload/poster?videoId=${job.videoId}")).post(body))
         // Before the job turns terminal: a finished job isn't picked up again if the process dies in between.
-        job.sourceUri?.let { app.albumMedia.recordUploaded(job.videoId!!, it) }
+        job.sourceUri?.let { app.albumMedia.recordUploaded(job.videoId!!, it, queue.sourcesInUse()) }
         val done = queue.update(job.id) { it.copy(phase = UploadPhase.Done, progress = 1.0, attempts = 0) } ?: return
         queue.cleanup(done, releasePermission = false)
         queue.finished()

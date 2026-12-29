@@ -52,10 +52,20 @@ class AlbumMediaStore(
         if (indexFile.exists()) json.decodeFromString(mapSerializer, indexFile.readText()).toMutableMap() else mutableMapOf()
     }.getOrDefault(mutableMapOf())
 
-    /** Remembers that [videoId] was uploaded from local [sourceUri] on this device. */
-    fun recordUploaded(videoId: String, sourceUri: String) = synchronized(lock) {
+    /**
+     * Remembers that [videoId] was uploaded from local [sourceUri] on this device. Only the newest [MAX_SOURCES] are kept:
+     * the oldest are forgotten and their read access released, except for [inUse], which queued uploads still need.
+     */
+    fun recordUploaded(videoId: String, sourceUri: String, inUse: Set<String> = emptySet()) = synchronized(lock) {
+        uploadedIndex.remove(videoId)
         uploadedIndex[videoId] = sourceUri
+        val dropped = uploadedIndex.keys.take((uploadedIndex.size - MAX_SOURCES).coerceAtLeast(0)).mapNotNull(uploadedIndex::remove)
         persistIndex()
+        release(dropped.toSet() - uploadedIndex.values.toSet() - inUse)
+    }
+
+    private fun release(sources: Set<String>) = sources.forEach { uri ->
+        runCatching { context.contentResolver.releasePersistableUriPermission(uri.toUri(), Intent.FLAG_GRANT_READ_URI_PERMISSION) }
     }
 
     /**
@@ -64,9 +74,7 @@ class AlbumMediaStore(
      */
     fun clear(inUse: Set<String> = emptySet()) = synchronized(lock) {
         downloadDir.deleteRecursively()
-        for (uri in uploadedIndex.values.toSet() - inUse) {
-            runCatching { context.contentResolver.releasePersistableUriPermission(uri.toUri(), Intent.FLAG_GRANT_READ_URI_PERMISSION) }
-        }
+        release(uploadedIndex.values.toSet() - inUse)
         uploadedIndex.clear()
         indexFile.delete()
     }
@@ -222,6 +230,9 @@ class AlbumMediaStore(
 
     companion object {
         private const val DATE_TOLERANCE_MS = 2_000L
+
+        /** Android keeps at most 512 persisted grants per app, so half of them stay free for queued uploads. */
+        internal const val MAX_SOURCES = 256
 
         internal fun extensionFor(mimeType: String, streamUrl: String): String {
             val normalized = mimeType.substringBefore(';').trim().lowercase()
