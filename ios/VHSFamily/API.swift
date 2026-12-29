@@ -226,8 +226,11 @@ final class APIClient {
         try? FileManager.default.removeItem(at: staged)
         try FileManager.default.moveItem(at: tempURL, to: staged)
         do {
-            try? FileManager.default.removeItem(at: destination)
-            try FileManager.default.moveItem(at: staged, to: destination)
+            if FileManager.default.fileExists(atPath: destination.path) {
+                _ = try FileManager.default.replaceItemAt(destination, withItemAt: staged)
+            } else {
+                try FileManager.default.moveItem(at: staged, to: destination)
+            }
         } catch {
             try? FileManager.default.removeItem(at: staged)
             throw error
