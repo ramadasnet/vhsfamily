@@ -150,8 +150,10 @@ class UploadQueue(private val app: VhsApplication) {
             temp.writeText(app.api.json.encodeToString(serializer, list))
             if (!temp.renameTo(file)) throw java.io.IOException("Could not save the upload queue")
             mutableJobs.value = list
+            mutableStorageError.value = null
         } catch (error: Exception) {
-            mutableStorageError.value = error.message
+            Log.w("UploadQueue", "Could not save the upload queue", error)
+            mutableStorageError.value = app.getString(R.string.upload_error_queue)
             throw error
         }
     }
@@ -165,7 +167,6 @@ class UploadQueue(private val app: VhsApplication) {
      * before returning) into one batch that shares an existing album or creates [newAlbumName].
      */
     fun enqueue(uris: List<Uri> = emptyList(), localFiles: List<File> = emptyList(), albumId: String? = null, newAlbumName: String? = null, title: String? = null) {
-        storageError.value?.let { throw ApiException(it) }
         val user = app.session.user ?: throw ApiException(app.getString(R.string.session_expired), 401)
         val name = newAlbumName?.trim()
         if (albumId == null && (name.isNullOrEmpty() || name.length > 80)) throw ApiException(app.getString(R.string.choose_album_for_films))

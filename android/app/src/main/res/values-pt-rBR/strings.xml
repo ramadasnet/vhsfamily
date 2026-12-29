@@ -114,7 +114,7 @@
     <string name="status_preparing">Preparando</string>
     <string name="status_uploading">Enviando</string>
     <string name="preparing_your_media">Preparando sua mídia</string>
-    <string name="upload_error_queue">Não foi possível adicionar aos envios. Verifique se o dispositivo tem espaço livre e tente de novo.</string>
+    <string name="upload_error_queue">Não foi possível salvar isto nos seus envios. Verifique se o dispositivo tem espaço livre e tente de novo.</string>
     <string name="choose_album_for_films">Escolha um álbum para esta mídia.</string>
     <string name="video_unavailable">Este item de mídia não está mais disponível. Escolha-o novamente.</string>
     <string name="not_playable">Este arquivo não pode ser enviado como foto ou vídeo.</string>

@@ -717,6 +717,38 @@
         }
       }
     },
+    "Could not download all of this album's media. Check your connection and free space, then try again.": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Could not download all of this album's media. Check your connection and free space, then try again."
+          }
+        },
+        "pt-BR": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Não foi possível baixar toda a mídia deste álbum. Verifique sua conexão e o espaço livre e tente de novo."
+          }
+        }
+      }
+    },
+    "Could not save this to your uploads. Check that your device has free space, then try again.": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Could not save this to your uploads. Check that your device has free space, then try again."
+          }
+        },
+        "pt-BR": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Não foi possível salvar isto nos seus envios. Verifique se o dispositivo tem espaço livre e tente de novo."
+          }
+        }
+      }
+    },
     "A FAMILY ORIGINAL": {
       "localizations": {
         "en": {

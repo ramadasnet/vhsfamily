@@ -78,7 +78,7 @@ struct CreateMovieView: View {
                     downloadProgress = fraction
                 }
             } catch {
-                if !Task.isCancelled { downloadError = error.localizedDescription }
+                if !Task.isCancelled { downloadError = MovieCreation.message(for: error, fallback: String(localized: "Could not download all of this album's media. Check your connection and free space, then try again.")) }
             }
             downloadTask = nil
             // Its own task, because a cancelled download still needs the new counts.
@@ -208,7 +208,7 @@ struct CreateMovieView: View {
                     job.queued = true
                     job.error = nil
                 } catch {
-                    job.error = error.localizedDescription
+                    job.error = MovieCreation.message(for: error, fallback: String(localized: "Could not save this to your uploads. Check that your device has free space, then try again."))
                 }
             } label: {
                 Label("Upload to \(album.name)", systemImage: "arrow.up.circle")
@@ -313,7 +313,7 @@ final class MovieCreation {
     }
 
     /// Our own messages are written for people. System errors only name a code, so they go to the log.
-    private static func message(for error: any Error, fallback: String) -> String {
+    static func message(for error: any Error, fallback: String) -> String {
         if let error = error as? APIError { return error.localizedDescription }
         Logger(subsystem: "com.vhsfamily.app", category: "movie").error("Highlights video failed: \(String(describing: error))")
         return fallback

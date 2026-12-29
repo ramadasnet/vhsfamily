@@ -99,7 +99,7 @@ class AlbumMediaAndSettingsTest {
 
             val cached = store.targetFile(localPhoto).apply {
                 parentFile?.mkdirs()
-                writeBytes(byteArrayOf(1, 2, 3, 4))
+                writeBytes(ByteArray(1024))
             }
             // A partial .tmp file must never count as on-device.
             File(store.targetFile(tempOnly).parentFile, "${tempOnly.id}.mp4.tmp").writeBytes(byteArrayOf(9, 9))
@@ -127,7 +127,7 @@ class AlbumMediaAndSettingsTest {
     @Test
     fun albumMediaStoreDownloadsMissingMediaAndUpdatesAvailability() = runBlocking {
         val dir = File(context.cacheDir, "test-dl-${UUID.randomUUID()}").apply { mkdirs() }
-        val payload = ByteArray(2048) { (it % 251).toByte() }
+        val payload = ByteArray(1024) { (it % 251).toByte() }
         ServerSocket(0).use { server ->
             val thread = thread {
                 server.accept().use { socket ->
@@ -199,7 +199,7 @@ class AlbumMediaAndSettingsTest {
                     }
                 }
                 job.join()
-                assertNull(store.cachedFile(item.id))
+                assertNull(store.cachedFile(item))
                 assertEquals(1, store.resolve(listOf(item)).missingCount)
             } finally {
                 server.close()
@@ -405,11 +405,14 @@ class AlbumMediaAndSettingsTest {
                     val settings = AppSettings(context).apply { setServerUrl("http://127.0.0.1:${server.localPort}".toHttpUrl()) }
                     val store = AlbumMediaStore(context, ApiClient(context, settings), File(dir, "downloads"), File(dir, "index.json"))
                     val item = sampleItem("v1")
+                    // Left by an earlier version that didn't check sizes.
+                    store.targetFile(item).apply { parentFile?.mkdirs(); writeBytes(ByteArray(1000)) }
+                    assertEquals(1, store.resolve(listOf(item)).missingCount)
                     val error = runCatching { store.downloadMissing(listOf(item)) }.exceptionOrNull()
                     assertTrue("$error", error is ApiException)
-                    if (" 200 " in response) assertEquals(context.getString(R.string.movie_error_download), error!!.message)
+                    assertEquals(context.getString(R.string.movie_error_download), error!!.message)
                     assertEquals(1, store.resolve(listOf(item)).missingCount)
-                    assertTrue(File(dir, "downloads").listFiles().orEmpty().isEmpty())
+                    assertTrue(File(dir, "downloads").listFiles().orEmpty().none { it.name.endsWith(".tmp") })
                 } finally {
                     answering.join(2_000)
                     dir.deleteRecursively()

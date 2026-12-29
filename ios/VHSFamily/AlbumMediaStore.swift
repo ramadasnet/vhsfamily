@@ -47,17 +47,18 @@ final class AlbumMediaStore {
         try? FileManager.default.removeItem(at: indexFile)
     }
 
-    /// Returns the downloaded cache file for [videoId] if it exists and is non-empty.
-    func cachedFile(videoId: String) -> URL? {
+    /// Returns the downloaded file for `item` if it is whole: a file of another size is partial and gets downloaded again.
+    func cachedFile(for item: VideoDTO) -> URL? {
         guard let entries = try? FileManager.default.contentsOfDirectory(at: downloadDir, includingPropertiesForKeys: [.fileSizeKey]) else {
             return nil
         }
-        let prefix = "\(videoId)."
+        let prefix = "\(item.id)."
+        let expected = Int(item.sizeBytes)
         return entries.first { url in
             let name = url.lastPathComponent
             guard name.hasPrefix(prefix), !name.hasSuffix(".tmp") else { return false }
             let size = (try? url.resourceValues(forKeys: [.fileSizeKey]).fileSize) ?? 0
-            return size > 0
+            return size > 0 && (expected <= 0 || size == expected)
         }
     }
 
@@ -76,7 +77,7 @@ final class AlbumMediaStore {
         let canReadPhotos = photosAuth == .authorized || photosAuth == .limited
 
         for item in ready {
-            if let cached = cachedFile(videoId: item.id) {
+            if let cached = cachedFile(for: item) {
                 found[item.id] = .file(
                     url: cached,
                     isVideo: !item.isPhoto,
@@ -111,7 +112,7 @@ final class AlbumMediaStore {
         onProgress(0, total, 0)
         for (index, item) in items.enumerated() {
             try Task.checkCancellation()
-            if cachedFile(videoId: item.id) == nil {
+            if cachedFile(for: item) == nil {
                 try await api.download(item.streamUrl, to: targetFile(for: item), expectedBytes: Int(item.sizeBytes))
             }
             onProgress(index + 1, total, Double(index + 1) / Double(total))

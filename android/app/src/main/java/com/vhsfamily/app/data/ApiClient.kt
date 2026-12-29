@@ -86,8 +86,8 @@ class ApiClient(private val context: Context, private val settings: AppSettings)
     }
 
     /**
-     * Streams a same-origin media path into [destination] atomically via a temporary file. OkHttp fails a body shorter than
-     * its Content-Length; without that header the size must match [expectedBytes], when given, so a partial file never counts.
+     * Streams a same-origin media path into [destination] atomically via a temporary file. The size must match
+     * [expectedBytes] when given, else the Content-Length, so a partial file never counts.
      */
     suspend fun downloadToFile(path: String, destination: File, expectedBytes: Long = 0, onProgress: (Long, Long) -> Unit = { _, _ -> }) = withContext(Dispatchers.IO) {
         val builder = Request.Builder().url(resolve(path)).get()
@@ -109,12 +109,12 @@ class ApiClient(private val context: Context, private val settings: AppSettings)
             }
             if (!res.isSuccessful) {
                 val text = res.body.string()
-                throw ApiException(errorMessage(text) ?: res.message.ifEmpty { "HTTP ${res.code}" }, res.code)
+                Log.w(TAG, "Media download failed: HTTP ${res.code}")
+                throw ApiException(errorMessage(text) ?: string(R.string.movie_error_download), res.code)
             }
             destination.parentFile?.mkdirs()
             val temp = File(destination.parentFile, "${destination.name}.tmp")
-            val length = res.body.contentLength()
-            val total = if (length >= 0) length else expectedBytes
+            val total = if (expectedBytes > 0) expectedBytes else res.body.contentLength()
             var copied = 0L
             try {
                 res.body.byteStream().use { input ->
