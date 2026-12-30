@@ -9,6 +9,7 @@ import * as tables from "../../server/db/schema"
 import {defaultFamilyName, findValidInvite, requireOwner, requireUser, resolveProviderUser, upsertOAuthAccount} from "../../server/utils/auth"
 import {cancelCreemSubscription, getCreemSubscription} from "../../server/utils/creem"
 import {deleteFamily, deleteOwnAccount, ensureFamilyWritable, familyActive} from "../../server/utils/deletion"
+import {discardHighlights, discardOrphanHighlights} from "../../server/utils/highlights/films"
 import {touchAlbum} from "../../server/utils/queries"
 import {adminFamilyById, adminRemainingMembers, adminUserById, reassignAdminContent} from "../../server/utils/admin-data"
 import {updateFamilyBilling} from "../../server/utils/billing"
@@ -52,7 +53,7 @@ let duringCancel: (() => Promise<unknown>) | null = null
 const globals = globalThis as Record<string, unknown>
 const stubs = {
     db, tables, requireUser, requireOwner, deleteFamily, deleteOwnAccount, defaultFamilyName, createError,
-    familyActive, findValidInvite, upsertOAuthAccount,
+    familyActive, findValidInvite, upsertOAuthAccount, discardHighlights, discardOrphanHighlights,
     cancelCreemSubscription, getCreemSubscription, defineEventHandler,
     newId: () => crypto.randomUUID(),
     publicRuntimeConfig: () => ({creem: {apiKey: "creem_test_fixture", premiumProductId: "premium"}}),
