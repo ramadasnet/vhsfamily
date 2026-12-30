@@ -136,6 +136,14 @@ class Films(unittest.TestCase):
         with self.assertRaises(MediaError):
             probe(str(self.folder / "broken.mp4"))
 
+    def test_non_numeric_ffprobe_duration_raises_media_error(self):
+        payload = json.dumps({
+            "format": {"duration": "N/A"},
+            "streams": [{"codec_type": "video", "width": 1280, "height": 720, "duration": "N/A"}],
+        }).encode()
+        with patch.object(media, "run", return_value=payload), self.assertRaises(MediaError):
+            probe("missing.mp4")
+
 
 class Streams(unittest.TestCase):
     """Commands whose output is read while they run."""
