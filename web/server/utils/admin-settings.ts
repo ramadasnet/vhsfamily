@@ -385,7 +385,8 @@ export function buildAdminSettings(settings: Settings, opts: AdminSettingsOption
             if (field.type === "boolean") {
                 value = Boolean(raw)
             } else if (field.type === "number") {
-                const parsed = Number(raw)
+                // An empty override is a mistake, not a zero.
+                const parsed = typeof raw === "string" && !raw.trim() ? Number.NaN : Number(raw)
                 value = Number.isFinite(parsed) ? parsed : Number(defaultVal)
             } else {
                 value = sanitizeUrl(String(raw ?? ""))

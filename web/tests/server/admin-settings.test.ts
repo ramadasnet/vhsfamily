@@ -185,6 +185,8 @@ describe("admin settings allowlist and redaction", () => {
 
         highlights.budget.monthly = ""
         expect(group(true).status).toBe("Off: invalid settings")
+        expect(item("budget.monthly").value).toBe(25)
+        expect(item("budget.monthly").isDefault).toBe(true)
     })
 
     test("reports Infisical as active on Bun even after preload clears VHS_infisical_clientSecret", () => {
