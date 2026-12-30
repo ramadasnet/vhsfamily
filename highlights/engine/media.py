@@ -1,11 +1,17 @@
 """ffmpeg, ffprobe and libheif wrappers. Sources are local paths or http:// URLs served by the storage gateway."""
 
 import json
+import select
 import subprocess
 import tempfile
+import threading
+import time
 from dataclasses import dataclass
 from pathlib import Path
+from typing import Iterator
 
+# Seconds without any output after which a command counts as stuck.
+STALL = 120
 HDR_TRANSFERS = {"arib-std-b67", "smpte2084"}
 # From HDR to the ordinary range that every screen shows right.
 TONE_MAP = "zscale=t=linear:npl=203,format=gbrpf32le,tonemap=hable,zscale=p=bt709:t=bt709:m=bt709:r=tv,format=yuv420p"
@@ -30,6 +36,41 @@ def run(command: list[str], timeout: float = 900) -> bytes:
     if result.returncode:
         raise MediaError(f"{command[0]} failed: {result.stderr.decode(errors='replace')[-300:]}")
     return result.stdout
+
+
+def stream(command: list[str], size: int, timeout: float) -> Iterator[bytes]:
+    """Yields the stdout of a command in blocks of [size] bytes, raising MediaError when it fails, stalls or takes longer than [timeout]."""
+    errors, deadline = b"", time.monotonic() + timeout
+
+    def drain() -> None:  # Keeps reading, so a chatty command never blocks on a full pipe, but remembers only the end.
+        nonlocal errors
+        while block := process.stderr.read(4096):
+            errors = (errors + block)[-300:]
+
+    with subprocess.Popen(command, stdin=subprocess.DEVNULL, stdout=subprocess.PIPE, stderr=subprocess.PIPE, bufsize=0) as process:
+        drainer = threading.Thread(target=drain, daemon=True)
+        drainer.start()
+        try:
+            data = b""
+            while True:
+                left = deadline - time.monotonic()
+                if left <= 0 or not select.select([process.stdout], [], [], min(STALL, left))[0]:
+                    raise MediaError(f"{command[0]} timed out")
+                block = process.stdout.read(size - len(data))
+                if not block:
+                    break
+                data += block
+                if len(data) == size:
+                    yield data
+                    data = b""
+            process.wait(STALL)
+        except subprocess.TimeoutExpired as error:
+            raise MediaError(f"{command[0]} timed out") from error
+        finally:
+            process.kill()
+            drainer.join()
+    if process.returncode:
+        raise MediaError(f"{command[0]} failed: {errors.decode(errors='replace')}")
 
 
 def ffmpeg(*args: str, timeout: float = 900) -> bytes:

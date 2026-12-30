@@ -1,13 +1,12 @@
 """Plain-algorithm analysis: sharpness, light, movement, faces, loudness and speech. No data leaves the container."""
 
-import subprocess
 import tempfile
 
 import cv2
 import numpy as np
 import onnxruntime
 
-from .media import Info, MediaError, probe, reading
+from .media import Info, MediaError, probe, reading, stream
 from .moment import Moment
 
 WIDTH = 640
@@ -60,10 +59,8 @@ def read_media(source: str, info: Info) -> tuple[list[float], list[np.ndarray], 
         command = ["ffmpeg", "-v", "error", "-nostdin", "-y", "-threads", "1", *reading(source), *(["-skip_frame", "nokey"] if keyframes else []), "-i", source,
                    "-map", "0:v:0", "-vf", f"fps={1 / step:.5f},scale={width}:{height}", "-f", "rawvideo", "-pix_fmt", "bgr24", "pipe:1",
                    *(["-map", "0:a:0", "-ac", "1", "-ar", "16000", "-f", "s16le", sound.name] if info.audio else [])]
-        with subprocess.Popen(command, stdout=subprocess.PIPE, stderr=subprocess.DEVNULL) as process:
-            size, frames = width * height * 3, []
-            while len(data := process.stdout.read(size)) == size:
-                frames.append(np.frombuffer(data, np.uint8).reshape(height, width, 3))
+        # A slow core needs up to ten seconds for one second of 4K, so the limit grows with the video.
+        frames = [np.frombuffer(data, np.uint8).reshape(height, width, 3) for data in stream(command, width * height * 3, 900 + 10 * info.duration)]
         audio = np.fromfile(sound.name, np.int16).astype(np.float32) / 32768
     if not frames:
         raise MediaError("no frame could be decoded")

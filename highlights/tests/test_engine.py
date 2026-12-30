@@ -14,9 +14,9 @@ from urllib.parse import urlsplit
 import cv2
 import numpy as np
 
-from engine import server, storage
+from engine import media, server, storage
 from engine.analyze import analyze_photo, analyze_video, read_media
-from engine.media import MediaError, ffmpeg, photo_to_jpeg, probe, run
+from engine.media import MediaError, ffmpeg, photo_to_jpeg, probe, run, stream
 from engine.moment import Moment
 from engine.render import check, render
 from engine.select import choose, cut_list, shortlist
@@ -132,6 +132,35 @@ class Films(unittest.TestCase):
     def test_damaged_file_is_an_error_not_a_crash(self):
         with self.assertRaises(MediaError):
             probe(str(self.folder / "broken.mp4"))
+
+
+class Streams(unittest.TestCase):
+    """Commands whose output is read while they run."""
+
+    def read(self, script: str, timeout: float = 30) -> list[bytes]:
+        return list(stream(["sh", "-c", script], 4, timeout))
+
+    def test_blocks_are_whole_and_a_loud_command_does_not_block(self):
+        self.assertEqual(self.read("printf 12; head -c 2000000 /dev/zero >&2; printf 345678; printf 9"), [b"1234", b"5678"])
+
+    def test_failing_midway_is_an_error_with_its_reason(self):
+        with self.assertRaisesRegex(MediaError, "bad data"):
+            self.read("printf 12345678; echo bad data >&2; exit 3")
+
+    def test_stalled_or_endless_command_is_stopped(self):
+        started = time.monotonic()
+        with patch.object(media, "STALL", 0.3):
+            for script in ("printf 1234; exec sleep 30", "printf 1234; exec >&-; exec sleep 30"):
+                with self.assertRaisesRegex(MediaError, "timed out"):
+                    self.read(script)
+        with self.assertRaisesRegex(MediaError, "timed out"):
+            self.read("exec yes", 0.3)
+        self.assertLess(time.monotonic() - started, 10)
+
+    def test_reader_that_stops_early_is_not_an_error(self):
+        blocks = stream(["yes"], 4, 30)
+        self.assertEqual(next(blocks), b"y\ny\n")
+        blocks.close()
 
 
 class Storage(BaseHTTPRequestHandler):
