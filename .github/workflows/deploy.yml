@@ -31,6 +31,20 @@ jobs:
               run: bun run typecheck && bun run typecheck:admin
             - name: Test
               run: bun run test
+            - name: Check highlights service
+              run: bunx --no-install tsc -p ../highlights && bun test ../highlights/tests
+            - uses: docker/setup-buildx-action@v4
+            - name: Build highlights engine image
+              uses: docker/build-push-action@v7
+              with:
+                  context: highlights
+                  load: true
+                  tags: highlights-engine:test
+                  cache-from: type=gha,scope=highlights-engine
+                  cache-to: type=gha,scope=highlights-engine,mode=max
+            - name: Test highlights engine
+              working-directory: highlights
+              run: docker run --rm --network none -e PYTHONDONTWRITEBYTECODE=1 -v "$PWD/tests:/app/tests:ro" highlights-engine:test python3 -m unittest discover -s tests
 
     build:
         needs: check
@@ -101,10 +115,20 @@ jobs:
                   CLOUDFLARE_ACCOUNT_ID: ${{ secrets.VHS_CLOUDFLARE_ACCOUNT_ID || secrets.CLOUDFLARE_ACCOUNT_ID }}
                   CLOUDFLARE_D1_DATABASE_ID: ${{ secrets.VHS_D1_DATABASE_ID || secrets.CLOUDFLARE_D1_DATABASE_ID }}
                   CLOUDFLARE_R2_BUCKET: ${{ vars.CLOUDFLARE_R2_BUCKET }}
+                  VHS_build_highlights: ${{ vars.VHS_BUILD_HIGHLIGHTS }}
               run: |
                   : "${CLOUDFLARE_ACCOUNT_ID:?Set VHS_CLOUDFLARE_ACCOUNT_ID or CLOUDFLARE_ACCOUNT_ID}"
                   : "${CLOUDFLARE_D1_DATABASE_ID:?Set VHS_D1_DATABASE_ID or CLOUDFLARE_D1_DATABASE_ID}"
                   bun run build:worker
+            # Builds and stores the film container's image. Before the public Worker, which is bound to it.
+            - name: Deploy highlights service
+              if: vars.VHS_BUILD_HIGHLIGHTS == 'true'
+              env:
+                  CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+                  CLOUDFLARE_ACCOUNT_ID: ${{ secrets.VHS_CLOUDFLARE_ACCOUNT_ID || secrets.CLOUDFLARE_ACCOUNT_ID }}
+              run: |
+                  bunx --no-install wrangler queues info vhsfamily-highlights > /dev/null || bunx --no-install wrangler queues create vhsfamily-highlights
+                  bunx --no-install wrangler deploy --config ../highlights/wrangler.json
             - name: Deploy public Worker
               env:
                   CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}

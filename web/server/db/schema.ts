@@ -1,6 +1,7 @@
 import { sql } from 'drizzle-orm'
 import { index, integer, primaryKey, real, sqliteTable, text, uniqueIndex } from 'drizzle-orm/sqlite-core'
-import type { CityLocation } from '~~/shared/types'
+import type { CityLocation, HighlightError, HighlightMood, HighlightMusic, HighlightState } from '~~/shared/types'
+import type { CutList, HighlightWork, StoredMoment } from '../utils/highlights/engine'
 
 /**
  * VHS Family data model (Cloudflare D1 / SQLite).
@@ -320,6 +321,128 @@ export const importItems = sqliteTable(
   t => [index('import_items_job_idx').on(t.jobId), index('import_items_status_idx').on(t.status, t.updatedAt)],
 )
 
+// ---------------------------------------------------------------------------
+// Cloud highlights (see server/utils/highlights)
+// ---------------------------------------------------------------------------
+
+/** One film of an album made in the cloud, from the request to the saved video. */
+export const highlightJobs = sqliteTable(
+  'highlight_jobs',
+  {
+    id: text().primaryKey(),
+    familyId: text()
+      .notNull()
+      .references(() => families.id, { onDelete: 'cascade' }),
+    /** Album and requester are only cleared, not cascaded: the sweep then stops the film and removes its files. */
+    albumId: text().references(() => albums.id, { onDelete: 'set null' }),
+    requestedById: text().references(() => users.id, { onDelete: 'set null' }),
+    /** Chosen by the client, so a repeated request returns the same film. */
+    requestKey: text().notNull(),
+    state: text({ enum: ['queued', 'looking', 'choosing', 'rendering', 'ready', 'saved', 'failed', 'cancelled', 'expired'] })
+      .$type<HighlightState>()
+      .notNull()
+      .default('queued'),
+    /** 0 to 1, over the whole run. */
+    progress: real().notNull().default(0),
+    mood: text().$type<HighlightMood>().notNull(),
+    seconds: integer().notNull(),
+    portrait: integer({ mode: 'boolean' }).notNull().default(false),
+    /** The user's title; without one a model or the album name fills it in. */
+    title: text(),
+    locale: text(),
+    music: text({ mode: 'json' }).$type<HighlightMusic>(),
+    /** Whether the requester agreed to AI models when the film was started. */
+    ai: integer({ mode: 'boolean' }).notNull().default(false),
+    /** What the finished film (`filmKey`) shows. */
+    cut: text({ mode: 'json' }).$type<CutList>(),
+    /** What the current run is going to render; becomes `cut` when it works. */
+    nextCut: text({ mode: 'json' }).$type<CutList>(),
+    /** Unsaved film in R2; cleared once it is saved, because the video row owns the file from then on. */
+    filmKey: text(),
+    posterKey: text(),
+    filmBytes: integer(),
+    filmSeconds: real(),
+    /** Files that couldn't be read or weren't looked at. */
+    skipped: integer().notNull().default(0),
+    savedVideoId: text().references(() => videos.id, { onDelete: 'cascade' }),
+    error: text().$type<HighlightError>(),
+    /** 1 for the film, 2 and up for its re-edits. */
+    run: integer().notNull().default(1),
+    /** Counts every claimed step: a message or a writer with an older number is ignored. */
+    tick: integer().notNull().default(0),
+    /** Operation the container is working on, e.g. `analyze-3`. */
+    step: text(),
+    /** Results a later step of the same run still needs. */
+    work: text({ mode: 'json' }).$type<HighlightWork>(),
+    attempt: integer().notNull().default(0),
+    /** True while R2 files for this film still need to be deleted (retried by the sweep on failure). */
+    cleanupPending: integer({ mode: 'boolean' }).notNull().default(false),
+    /** While a container runs: how far its time was counted, and when its current operation began. */
+    meteredAt: integer({ mode: 'timestamp_ms' }),
+    stepStartedAt: integer({ mode: 'timestamp_ms' }),
+    expiresAt: integer({ mode: 'timestamp_ms' }),
+    createdAt: timestamp(),
+    updatedAt: timestamp(),
+  },
+  t => [
+    uniqueIndex('highlight_jobs_request_uidx').on(t.requestedById, t.albumId, t.requestKey),
+    // One film in the making per album and member.
+    uniqueIndex('highlight_jobs_active_uidx')
+      .on(t.albumId, t.requestedById)
+      .where(sql`state in ('queued', 'looking', 'choosing', 'rendering')`),
+    index('highlight_jobs_family_idx').on(t.familyId),
+    index('highlight_jobs_state_idx').on(t.state, t.updatedAt),
+  ],
+)
+
+/**
+ * What every run cost and who it counts for. Kept apart from the films, albums, users and families,
+ * so that deleting one doesn't give back allowance or budget. Holds ids and amounts only.
+ */
+export const highlightUsage = sqliteTable(
+  'highlight_usage',
+  {
+    /** `<job id>:<run>` */
+    id: text().primaryKey(),
+    jobId: text().notNull(),
+    kind: text({ enum: ['film', 'edit'] }).notNull(),
+    /** UTC month, `2026-12`. */
+    month: text().notNull(),
+    familyId: text().notNull(),
+    albumId: text().notNull(),
+    userId: text().notNull(),
+    /** False once the run ended without a film: it gives the allowance back, but not the money. */
+    counted: integer({ mode: 'boolean' }).notNull().default(true),
+    /** Millionths of a US dollar: spent so far, and the most this run may spend while it is active (0 afterwards). */
+    cost: integer().notNull().default(0),
+    reserved: integer().notNull().default(0),
+    createdAt: timestamp(),
+  },
+  t => [index('highlight_usage_month_idx').on(t.month, t.familyId), index('highlight_usage_job_idx').on(t.jobId)],
+)
+
+/** Scores of a photo or video, so the next film doesn't have to look at it again. Goes when the item goes. */
+export const mediaAnalysis = sqliteTable('media_analysis', {
+  videoId: text()
+    .primaryKey()
+    .references(() => videos.id, { onDelete: 'cascade' }),
+  /** Version of the engine's measurements; older rows are measured again. */
+  version: integer().notNull(),
+  /** Best first; empty when the file couldn't be read. */
+  moments: text({ mode: 'json' }).$type<StoredMoment[]>().notNull(),
+  createdAt: timestamp(),
+})
+
+/** Who agreed to make films in the cloud, to which wording, and whether AI models may see stills. Withdrawn by deleting the row. */
+export const highlightConsents = sqliteTable('highlight_consents', {
+  userId: text()
+    .primaryKey()
+    .references(() => users.id, { onDelete: 'cascade' }),
+  version: text().notNull(),
+  ai: integer({ mode: 'boolean' }).notNull(),
+  createdAt: timestamp(),
+})
+
 /** Desktop-app login codes already exchanged for a bearer token (single-use). */
 export const redeemedAppCodes = sqliteTable('redeemed_app_codes', {
   /** The sealed code itself — encrypted/signed, safe to store. */
@@ -339,3 +462,4 @@ export type WatchProgress = typeof watchProgress.$inferSelect
 export type AiJob = typeof aiJobs.$inferSelect
 export type ImportJob = typeof importJobs.$inferSelect
 export type ImportItem = typeof importItems.$inferSelect
+export type HighlightJob = typeof highlightJobs.$inferSelect

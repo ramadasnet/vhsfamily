@@ -9,7 +9,7 @@ export type FamilyRole = "owner" | "member"
 export type VideoStatus = "uploading" | "ready" | "failed"
 /** Photos are stored and listed like videos, flagged by `mediaType`. */
 export type MediaType = "video" | "photo"
-export type VideoSource = "upload" | "google_photos" | "apple_photos" | "vhs_ripper"
+export type VideoSource = "upload" | "google_photos" | "apple_photos" | "vhs_ripper" | "highlights"
 export type CoverStatus = "none" | "generating" | "ready" | "failed"
 export type AuthProvider = "google" | "apple" | "microsoft"
 
@@ -235,6 +235,70 @@ export interface ImportJobDTO {
     counts: Record<ImportItemStatus, number>
     /** Only the running and failed items (the rest are summed up in `counts`). */
     items: Array<{id: string; filename: string; mediaType: MediaType; status: ImportItemStatus; error: string | null}>
+}
+
+export type HighlightMood = "warm" | "upbeat" | "nostalgic" | "calm"
+export type HighlightState = "queued" | "looking" | "choosing" | "rendering" | "ready" | "saved" | "failed" | "cancelled" | "expired"
+/**
+ * Why a film (or its last re-edit) stopped: `no_moments` nothing usable in the album, `budget` it reached the
+ * most one film may cost, `engine` it kept failing.
+ */
+export type HighlightError = "no_moments" | "budget" | "engine"
+/** One of the app's own tracks, or a track the family uploaded. */
+export type HighlightMusic = {kind: "track" | "upload"; id: string}
+
+export interface HighlightSceneDTO {
+    /** Identifies the scene when it is kept, moved or captioned in a re-edit. */
+    id: string
+    mediaId: string
+    mediaType: MediaType
+    startSec: number
+    seconds: number
+    caption: string
+}
+
+/** A film of an album made in the cloud. Only the member who started it sees it until it is saved. */
+export interface HighlightDTO {
+    id: string
+    albumId: string
+    state: HighlightState
+    /** 0 to 1, over the current run. */
+    progress: number
+    mood: HighlightMood
+    seconds: number
+    portrait: boolean
+    music: HighlightMusic | null
+    title: string | null
+    subtitle: string | null
+    scenes: HighlightSceneDTO[]
+    /** Set as soon as there is a film; during a re-edit it is still the previous one. */
+    filmUrl: string | null
+    posterUrl: string | null
+    filmBytes: number | null
+    filmSeconds: number | null
+    /** Photos and videos that couldn't be used. */
+    skipped: number
+    error: HighlightError | null
+    editsLeft: number
+    /** When an unsaved film is deleted. */
+    expiresAt: number | null
+    savedVideoId: string | null
+    createdAt: number
+    updatedAt: number
+}
+
+export interface AlbumHighlightsResponse {
+    cloud: {
+        /** False while the feature is off, on this server or for this plan. Films made earlier are still listed. */
+        available: boolean
+        /** The feature is on, but needs Premium. */
+        needsPremium: boolean
+        /** Films this member can still make of this album this month. */
+        filmsLeft: number
+        /** `version` is the wording to show; `given` is false until this member agreed to exactly that one. */
+        consent: {version: string; given: boolean; ai: boolean}
+    }
+    films: HighlightDTO[]
 }
 
 /** Video filters applied in the player (purely client-side CSS). */

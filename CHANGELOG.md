@@ -1,5 +1,9 @@
 # Changelog
 
+## 26.533.2134
+
+- Added the cloud album highlights service and API (disabled by default).
+
 ## 26.533.1001
 
 - NEW! Enter an email address when inviting someone to your family, and VHS Family emails the invitation. Works on the website and in the iOS and Android apps; the link is still there to copy or share.

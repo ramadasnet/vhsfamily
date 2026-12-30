@@ -76,6 +76,8 @@ export async function deleteFamily(family: Family, options: {keepAccounts: true}
 
     // Cancel background imports: an item already running fails its write check and removes its own objects.
     await db.delete(tables.importJobs).where(eq(tables.importJobs.familyId, family.id))
+    // Stop films being made, so their containers write nothing after the files are listed below.
+    await discardHighlights(eq(tables.highlightJobs.familyId, family.id))
 
     // Snapshot uploads after the claim: an upload opened later finds the family claimed and aborts itself.
     const familyVideos = await db.select({objectKey: tables.videos.objectKey, uploadId: tables.videos.uploadId}).from(tables.videos).where(eq(tables.videos.familyId, family.id))
@@ -190,4 +192,6 @@ export async function deleteOwnAccount(user: User, family: Family, deleteFamilyC
         db.delete(tables.users).where(and(userWhere, eligible)).returning({id: tables.users.id})
     ])
     if (!deleted.length) throw membershipChanged()
+    // Unsaved cloud films go with the account; saved ones are videos of the family. The regular sweep retries what fails here.
+    await discardOrphanHighlights().catch(() => console.warn("[highlights] films of a deleted account are left to the sweep"))
 }

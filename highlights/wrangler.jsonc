@@ -1,0 +1,15 @@
+{
+    // The highlights service: owns the film container. Only reachable from the app through its service binding.
+    "name": "vhsfamily-highlights",
+    "main": "src/index.ts",
+    "compatibility_date": "2026-12-01",
+    "workers_dev": false,
+    "preview_urls": false,
+    // Requests of the container name stored files, so only what the code logs itself is kept.
+    "observability": {"enabled": true, "logs": {"invocation_logs": false}},
+    "r2_buckets": [{"binding": "MEDIA", "bucket_name": "vhsfamily-media"}],
+    "ai": {"binding": "AI"},
+    "containers": [{"class_name": "FilmContainer", "scheduling_policy": "durable_object", "images": {"base": {"dockerfile": "./Dockerfile"}}}],
+    "durable_objects": {"bindings": [{"name": "FILM", "class_name": "FilmContainer"}]},
+    "exports": {"FilmContainer": {"type": "durable-object", "storage": "sqlite"}}
+}

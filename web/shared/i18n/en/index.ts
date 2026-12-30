@@ -468,7 +468,7 @@ const en = {
         size: "Size",
         addedBy: "Added by",
         source: "Source",
-        sources: {upload: "Upload", google_photos: "Google Photos", apple_photos: "Apple Photos"},
+        sources: {upload: "Upload", google_photos: "Google Photos", apple_photos: "Apple Photos", highlights: "Highlights"},
         editDetails: "Edit details",
         deleteVideo: "Delete video",
         moreFrom: "More from this album",

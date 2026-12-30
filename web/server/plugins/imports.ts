@@ -8,6 +8,7 @@ import {runTask} from "nitropack/runtime"
 export default defineNitroPlugin((nitro) => {
     if (import.meta.preset === "cloudflare-module") {
         nitro.hooks.hook("cloudflare:queue", async ({batch}) => {
+            if (batch.queue === HIGHLIGHT_QUEUE) return
             await initWorkerConfig()
             // A consumer has 15 minutes per batch; an item still running at the deadline is stopped and retried.
             const deadline = Date.now() + QUEUE_ITEM_BUDGET_MS
