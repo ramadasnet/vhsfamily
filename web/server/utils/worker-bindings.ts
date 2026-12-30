@@ -1,6 +1,14 @@
 import type {D1Database, Queue, R2Bucket, SendEmail} from "@cloudflare/workers-types"
+import type {HighlightMessage, HighlightService} from "./highlights/engine"
 
-type Bindings = {DB: D1Database; BLOB: R2Bucket; IMPORTS?: Queue<{itemId: string}>; EMAIL?: SendEmail}
+type Bindings = {
+    DB: D1Database
+    BLOB: R2Bucket
+    IMPORTS?: Queue<{itemId: string}>
+    EMAIL?: SendEmail
+    HIGHLIGHTS?: HighlightService
+    HIGHLIGHT_STEPS?: Queue<HighlightMessage>
+}
 
 export function workerBinding<Key extends keyof Bindings>(key: Key): NonNullable<Bindings[Key]> {
     const binding = optionalWorkerBinding(key)

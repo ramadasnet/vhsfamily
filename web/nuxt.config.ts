@@ -107,7 +107,7 @@ const webConfig = defineNuxtConfig({
                 anyhow: fileURLToPath(new URL("./scripts/worker-logger.cjs", import.meta.url)),
                 eventemitter3: createRequire(import.meta.url).resolve("eventemitter3")
             },
-            scheduledTasks: {"*/5 2-23 * * *": ["billing:storage"], "*/5 * * * *": ["imports:resume"]}
+            scheduledTasks: {"*/5 2-23 * * *": ["billing:storage"], "*/5 * * * *": ["imports:resume", "highlights:sweep"]}
         } : {}),
         replace: {
             "process.env.NITRO_BUN_IDLE_TIMEOUT": JSON.stringify("120"),

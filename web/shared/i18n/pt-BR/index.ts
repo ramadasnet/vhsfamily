@@ -470,7 +470,7 @@ const ptBR: Messages = {
         size: "Tamanho",
         addedBy: "Adicionado por",
         source: "Origem",
-        sources: {upload: "Envio", google_photos: "Google Fotos", apple_photos: "Apple Photos"},
+        sources: {upload: "Envio", google_photos: "Google Fotos", apple_photos: "Apple Photos", highlights: "Destaques"},
         editDetails: "Editar detalhes",
         deleteVideo: "Excluir vídeo",
         moreFrom: "Mais deste álbum",
