@@ -13,6 +13,7 @@ Private "Netflix for family videos". One backend (Nuxt 4 on Workers or Bun, Clou
 | `ios/`        | SwiftUI app, iOS 26, no dependencies                                                                   | Xcode 26, or push a branch: `ios.yml` tests on a Mac (`ios/README.md`)   |
 | `android/`    | Kotlin + Compose app, minSdk 33, targetSdk 37                                                          | `cd android && ./gradlew assembleDebug lintDebug testDebugUnitTest`      |
 | `ripper/`     | Tauri 2 desktop VHS capture app (Windows)                                                              | `ripper/README.md`                                                       |
+| `highlights/` | Album highlights film engine (Python + ffmpeg container, R2 gateway), not deployed yet                 | `highlights/README.md`                                                   |
 
 Paths like `server/utils/…` below are relative to `web/`. `bun run lint` calls ESLint, which is not installed in this repo; typecheck and tests are the working backend checks.
 
