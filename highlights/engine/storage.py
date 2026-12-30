@@ -2,6 +2,7 @@
 
 import json
 import os
+import tempfile
 from pathlib import Path
 from urllib.parse import quote
 from urllib.request import Request, urlopen
@@ -16,12 +17,14 @@ def url(key: str) -> str:
 
 
 def download(key: str, target: Path) -> Path:
+    """Copies a file once. It is written in a folder of its own, so a file that exists is always complete."""
     if not target.exists():
-        partial = target.with_name(f"partial-{target.name}")
-        with urlopen(url(key), timeout=120) as response, partial.open("wb") as file:
-            while block := response.read(1 << 20):
-                file.write(block)
-        partial.rename(target)
+        with tempfile.TemporaryDirectory(dir=target.parent) as folder:
+            partial = Path(folder) / target.name
+            with urlopen(url(key), timeout=120) as response, partial.open("wb") as file:
+                while block := response.read(1 << 20):
+                    file.write(block)
+            partial.rename(target)
     return target
 
 

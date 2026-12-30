@@ -2,6 +2,7 @@
 
 import json
 import subprocess
+import tempfile
 from dataclasses import dataclass
 from pathlib import Path
 
@@ -69,15 +70,19 @@ def probe(source: str) -> Info:
 
 
 def photo_to_jpeg(source: Path, target: Path) -> Path:
-    """Decodes any photo upright to JPEG. HEIC goes through libheif: ffmpeg would silently return a single tile."""
+    """Decodes any photo upright to JPEG. HEIC goes through libheif: ffmpeg would silently return a single tile.
+
+    [target] only appears once it is complete, and never when decoding fails."""
     head = source.read_bytes()[:12]
-    if head[4:8] == b"ftyp" and head[8:12] not in (b"avif", b"avis"):
-        run(["heif-dec", "-q", "95", str(source), str(target)], 60)
-        if not target.exists():  # Files with several images are written as name-1.jpg, name-2.jpg...
-            first = target.with_name(f"{target.stem}-1{target.suffix}")
-            if not first.exists():
-                raise MediaError("unreadable photo")
-            first.rename(target)
-    else:
-        ffmpeg("-i", str(source), "-frames:v", "1", "-q:v", "2", str(target), timeout=60)
+    with tempfile.TemporaryDirectory(dir=target.parent) as folder:
+        made = Path(folder) / target.name
+        if head[4:8] == b"ftyp" and head[8:12] not in (b"avif", b"avis"):
+            run(["heif-dec", "-q", "95", str(source), str(made)], 60)
+            if not made.exists():  # Files with several images are written as name-1.jpg, name-2.jpg...
+                made = made.with_name(f"{made.stem}-1{made.suffix}")
+        else:
+            ffmpeg("-i", str(source), "-frames:v", "1", "-q:v", "2", str(made), timeout=60)
+        if not made.exists():
+            raise MediaError("unreadable photo")
+        made.rename(target)
     return target

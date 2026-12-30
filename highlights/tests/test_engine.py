@@ -1,11 +1,20 @@
 """Runs inside the engine image: python3 -m unittest discover -s tests"""
 
 import tempfile
+import threading
+import time
 import unittest
+from collections import Counter
+from concurrent.futures import ThreadPoolExecutor
+from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
+from unittest.mock import patch
+from urllib.parse import urlsplit
 
+import cv2
 import numpy as np
 
+from engine import server, storage
 from engine.analyze import analyze_photo, analyze_video, read_media
 from engine.media import MediaError, ffmpeg, photo_to_jpeg, probe, run
 from engine.moment import Moment
@@ -123,6 +132,80 @@ class Films(unittest.TestCase):
     def test_damaged_file_is_an_error_not_a_crash(self):
         with self.assertRaises(MediaError):
             probe(str(self.folder / "broken.mp4"))
+
+
+class Storage(BaseHTTPRequestHandler):
+    """The storage gateway in miniature: slow enough for parallel reads to overlap."""
+
+    files: dict[str, bytes] = {}
+    reads: Counter = Counter()
+
+    def reply(self, data: bytes) -> None:
+        self.send_response(200)
+        self.send_header("Content-Length", str(len(data)))
+        self.end_headers()
+        for start in range(0, len(data), 1 << 16):
+            self.wfile.write(data[start:start + (1 << 16)])
+            time.sleep(0.005)
+
+    def do_GET(self) -> None:
+        self.reads[self.path] += 1
+        self.reply(self.files[self.path])
+
+    def do_PUT(self) -> None:
+        self.files[urlsplit(self.path).path] = self.rfile.read(int(self.headers["Content-Length"]))
+        self.reply(b"{}")
+
+    def do_POST(self) -> None:
+        self.rfile.read(int(self.headers["Content-Length"]))
+        self.reply(b'{"uploadId": "u"}')
+
+    def log_message(self, *_: object) -> None:
+        pass
+
+
+class Jobs(unittest.TestCase):
+    """Jobs that share one container and its files."""
+
+    def setUp(self):
+        temporary = tempfile.TemporaryDirectory()
+        self.addCleanup(temporary.cleanup)
+        self.work = Path(temporary.name)
+        gateway = ThreadingHTTPServer(("127.0.0.1", 0), Storage)
+        threading.Thread(target=gateway.serve_forever, daemon=True).start()
+        self.addCleanup(gateway.server_close)
+        self.addCleanup(gateway.shutdown)
+        for target, name, value in ((server, "WORK", self.work), (storage, "GATEWAY", f"http://127.0.0.1:{gateway.server_port}")):
+            patcher = patch.object(target, name, value)
+            patcher.start()
+            self.addCleanup(patcher.stop)
+        Storage.files, Storage.reads = {}, Counter()
+
+    def photo(self, value: int) -> bytes:
+        noise = np.random.default_rng(value).integers(0, 40, (1500, 2000, 3), np.uint8)
+        return cv2.imencode(".jpg", noise + np.uint8(value))[1].tobytes()
+
+    def test_parallel_readers_of_one_photo_share_one_complete_copy(self):
+        Storage.files["/p"] = self.photo(100)
+        with ThreadPoolExecutor(8) as pool:
+            sizes = set(pool.map(lambda _: cv2.imread(server.fetch("p", "photo")).shape, range(8)))
+        self.assertEqual((sizes, Storage.reads["/p"]), ({(1500, 2000, 3)}, 1))
+
+    def test_parallel_downloads_never_mix(self):
+        Storage.files["/p"] = self.photo(100)
+        with ThreadPoolExecutor(4) as pool:
+            copies = list(pool.map(lambda _: storage.download("p", self.work / "copy").read_bytes(), range(4)))
+        self.assertEqual(set(copies), {Storage.files["/p"]})
+        self.assertEqual([p.name for p in self.work.iterdir()], ["copy"])
+
+    def test_failed_photo_is_not_kept(self):
+        for start in (b"not a photo at all", b"\0\0\0\x18ftypheic broken"):
+            Storage.files["/bad"] = start
+            for _ in range(2):
+                with self.assertRaises(MediaError):
+                    server.fetch("bad", "photo")
+            self.assertEqual([p.name for p in self.work.iterdir()], [server.local("bad").name])
+            server.local("bad").unlink()
 
 
 def probe_size(path: Path) -> tuple[int, int]:

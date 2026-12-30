@@ -5,6 +5,7 @@ POST /jobs/<id> {"op": "analyze" | "stills" | "choose" | "render", ...} starts i
 import json
 import os
 import resource
+import tempfile
 import threading
 import time
 from concurrent.futures import ThreadPoolExecutor
@@ -22,6 +23,7 @@ from .storage import download, upload, url
 
 WORK = Path(os.environ.get("WORK_DIR", "/tmp/work"))
 CORES = os.cpu_count() or 2
+fetching: dict[str, threading.Lock] = {}
 
 
 def local(key: str) -> Path:
@@ -32,11 +34,12 @@ def fetch(key: str, kind: str) -> str:
     """Videos are read in ranges straight from storage; photos and music are small enough to copy."""
     if kind == "video":
         return url(key)
-    copy = download(key, local(key))
-    if kind == "music":
-        return str(copy)
-    jpeg = copy.with_suffix(".jpg")
-    return str(jpeg if jpeg.exists() else photo_to_jpeg(copy, jpeg))
+    with fetching.setdefault(key, threading.Lock()):  # Several threads and jobs may want the same file: only the first one gets it.
+        copy = download(key, local(key))
+        if kind == "music":
+            return str(copy)
+        jpeg = copy.with_suffix(".jpg")
+        return str(jpeg if jpeg.exists() else photo_to_jpeg(copy, jpeg))
 
 
 def analyze(job: dict, progress) -> dict:
