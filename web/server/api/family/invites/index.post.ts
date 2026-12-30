@@ -1,5 +1,5 @@
 import { z } from 'zod'
-import { isLocale, negotiateLocale } from '../../../../shared/i18n'
+import { isLocale, localeCookie, matchLocale, negotiateLocale } from '../../../../shared/i18n'
 import type { CreatedInviteDTO } from '~~/shared/types'
 
 const schema = z.object({
@@ -39,7 +39,9 @@ export default defineEventHandler(async (event): Promise<CreatedInviteDTO> => {
   if (!invite.email) return { ...dto, emailStatus: null }
 
   // The invitee's language is unknown; the inviter's is the best guess.
-  const locale = isLocale(user.locale) ? user.locale : negotiateLocale(getRequestHeader(event, 'accept-language'))
+  const locale = isLocale(user.locale)
+    ? user.locale
+    : (matchLocale(getCookie(event, localeCookie)) ?? negotiateLocale(getRequestHeader(event, 'accept-language')))
   const emailStatus = await sendInviteEmail(
     { ...invite, email: invite.email },
     { inviterName: user.name, familyName: family.name, url: dto.url },

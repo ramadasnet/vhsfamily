@@ -43,12 +43,13 @@ const stubs = {
     readValidatedBody: async (event: H3Event, validate: (body: unknown) => unknown) => validate(event.context.body),
     useRuntimeConfig: () => ({public: {siteUrl: "https://vhs.example/"}}),
     setResponseStatus: () => undefined,
+    getCookie: (event: H3Event) => event.context.localeCookie,
     getRequestHeader: (event: H3Event) => event.context.language
 }
 const originals = Object.fromEntries(Object.keys(stubs).map((key) => [key, globals[key]]))
 Object.assign(globals, stubs)
 const {default: createInvite} = await import("../../server/api/family/invites/index.post")
-const invite = (email?: string, language?: string) => createInvite({context: {body: {email}, language}} as unknown as H3Event) as Promise<CreatedInviteDTO>
+const invite = (email?: string, language?: string, localeCookie?: string) => createInvite({context: {body: {email}, language, localeCookie}} as unknown as H3Event) as Promise<CreatedInviteDTO>
 
 afterAll(() => {
     Object.assign(globals, originals)
@@ -143,7 +144,10 @@ test("names can't inject markup, headers or links, and the email follows the inv
     await invite("mom@example.com", "pt-PT,pt;q=0.9")
     expect(sent[0]!.subject).toBe("Ana convidou você para Silva no VHS Family")
     await db.update(tables.inviteEmails).set({createdAt: new Date(0)})
+    await invite("mom@example.com", "en-US", "pt-BR")
+    expect(sent[1]!.subject).toBe("Ana convidou você para Silva no VHS Family")
+    await db.update(tables.inviteEmails).set({createdAt: new Date(0)})
     user.locale = "en"
-    await invite("mom@example.com", "pt-PT")
-    expect(sent[1]!.subject).toContain("invited you")
+    await invite("mom@example.com", "pt-PT", "pt-BR")
+    expect(sent[2]!.subject).toContain("invited you")
 })
