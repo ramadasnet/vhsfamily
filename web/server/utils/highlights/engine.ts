@@ -97,4 +97,6 @@ export interface HighlightMessage {
     jobId: string
     familyId: string
     tick: number
+    /** The run that sent this message, so an overtaken message only cleans up its own run. */
+    run?: number
 }

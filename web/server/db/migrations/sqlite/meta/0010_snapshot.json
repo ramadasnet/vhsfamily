@@ -1,7 +1,7 @@
 {
   "version": "6",
   "dialect": "sqlite",
-  "id": "560b82b4-77b2-4c91-bd3f-7cd104f04bbf",
+  "id": "9d63ea6f-bd1e-4866-a89b-e2d148e46f6c",
   "prevId": "f283351f-67ed-4837-9f86-38a8ee362cf2",
   "tables": {
     "ai_jobs": {
@@ -789,6 +789,14 @@
           "autoincrement": false,
           "default": 0
         },
+        "cleanup_pending": {
+          "name": "cleanup_pending",
+          "type": "integer",
+          "primaryKey": false,
+          "notNull": true,
+          "autoincrement": false,
+          "default": false
+        },
         "metered_at": {
           "name": "metered_at",
           "type": "integer",
@@ -832,6 +840,7 @@
           "name": "highlight_jobs_request_uidx",
           "columns": [
             "requested_by_id",
+            "album_id",
             "request_key"
           ],
           "isUnique": true
@@ -911,7 +920,7 @@
           "columnsTo": [
             "id"
           ],
-          "onDelete": "set null",
+          "onDelete": "cascade",
           "onUpdate": "no action"
         }
       },

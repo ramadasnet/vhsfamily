@@ -1,5 +1,5 @@
 import {and, eq, exists, inArray, isNull, sql, type SQL} from "drizzle-orm"
-import {families, highlightJobs as jobs, highlightUsage as usage, type HighlightJob} from "../../db/schema"
+import {families, highlightConsents, highlightJobs as jobs, highlightUsage as usage, type HighlightJob} from "../../db/schema"
 import {toMicros, type HighlightSettings} from "./settings"
 
 /**
@@ -41,10 +41,12 @@ export function bookRun(run: Run, cfg: HighlightSettings, only: SQL = sql`1`) {
         ? sql`${committed(sql`month = ${month} and family_id = ${run.familyId}`)} + ${reserve} <= ${toMicros(cfg.budget.family)}`
         : sql`1`
     const active = exists(db.select({id: families.id}).from(families).where(and(eq(families.id, run.familyId), isNull(families.deletingAt))))
+    const agreed = exists(db.select({userId: highlightConsents.userId}).from(highlightConsents)
+        .where(and(eq(highlightConsents.userId, run.userId), eq(highlightConsents.version, cfg.consent.version))))
     // Same order as the columns in the schema.
     return db.insert(usage).select(sql`
         select ${highlightRunId({id: run.jobId, run: run.run})}, ${run.jobId}, ${kind}, ${month}, ${run.familyId}, ${run.albumId}, ${run.userId}, 1, 0, ${reserve}, ${Date.now()}
-        where ${only} and ${active} and ${used} and ${reserve} >= ${LEAST_MICROS} and ${familyLeft}
+        where ${only} and ${active} and ${agreed} and ${used} and ${reserve} >= ${LEAST_MICROS} and ${familyLeft}
           and ${committed(sql`month = ${month}`)} + ${reserve} <= ${toMicros(cfg.budget.monthly)}
     `).returning({id: usage.id})
 }

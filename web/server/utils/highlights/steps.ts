@@ -1,4 +1,4 @@
-import {and, asc, eq, inArray, ne, sql} from "drizzle-orm"
+import {and, asc, eq, inArray, ne, notInArray, sql} from "drizzle-orm"
 import type {BatchItem} from "drizzle-orm/batch"
 import {albums, highlightConsents, highlightJobs as jobs, highlightUsage as usage, mediaAnalysis, videos, type HighlightJob} from "../../db/schema"
 import type {HighlightError} from "~~/shared/types"
@@ -35,6 +35,11 @@ const LOOK_SHARE = 0.6
 const BATCH_MOMENTS = 1500
 /** Most moments sent to the engine at once (about 10 MB). */
 const MAX_MOMENTS = 40_000
+/** Conservative token bounds per Workers AI call, matching `highlights/src/models.ts` (768px stills, bounded max_tokens). */
+const MODEL_PROMPT_TOKENS = 1000
+const MODEL_STILL_TOKENS = 1500
+const WORDS_MAX_OUTPUT_TOKENS = 1500
+const JUDGE_MAX_OUTPUT_TOKENS = 200
 
 /** Someone else moved the film on, or it is gone. */
 class Overtaken extends Error {}
@@ -49,8 +54,8 @@ const sleep = (ms: number) => new Promise((resolve) => setTimeout(resolve, ms))
 const seconds = (from: Date | null) => (from ? Math.max(0, Date.now() - from.getTime()) / 1000 : 0)
 
 /** Sends the film's next wake-up call. */
-export async function wakeHighlight(job: Pick<HighlightJob, "id" | "familyId" | "tick">, delaySeconds = 0) {
-    await workerBinding("HIGHLIGHT_STEPS").send({jobId: job.id, familyId: job.familyId, tick: job.tick}, {delaySeconds})
+export async function wakeHighlight(job: Pick<HighlightJob, "id" | "familyId" | "tick" | "run">, delaySeconds = 0) {
+    await workerBinding("HIGHLIGHT_STEPS").send({jobId: job.id, familyId: job.familyId, tick: job.tick, run: job.run}, {delaySeconds})
 }
 
 /** One step of a film. One that can't go on is retried, failed, or left to the sweep. */
@@ -78,12 +83,17 @@ export async function stepHighlight(message: HighlightMessage): Promise<void> {
     if (delay !== null) await wakeHighlight(job, delay)
 }
 
-/** After losing a film: when it was cancelled or deleted, removes what this step may still have started or stored. */
-async function settle({jobId, familyId}: HighlightMessage) {
+/** After losing a film: when this run was cancelled, deleted or superseded, removes only what this run started or stored. */
+async function settle({jobId, familyId, run}: HighlightMessage) {
     const [job] = await db.select().from(jobs).where(eq(jobs.id, jobId)).limit(1)
-    if (job && (ACTIVE as readonly string[]).includes(job.state)) return
-    await stopHighlight(jobId)
-    await deleteHighlightFiles(familyId, jobId, job ? [job.filmKey, job.posterKey] : [])
+    if (job && (ACTIVE as readonly string[]).includes(job.state) && (run === undefined || job.run === run)) return
+    const targetRun = run ?? job?.run
+    if (targetRun !== undefined) {
+        await stopHighlight(highlightRunId({id: jobId, run: targetRun}))
+        await deleteHighlightFiles(familyId, jobId, job ? [job.filmKey, job.posterKey] : [], {run: targetRun}).catch(() => {})
+    } else {
+        await deleteHighlightFiles(familyId, jobId).catch(() => {})
+    }
 }
 
 class Step {
@@ -93,8 +103,12 @@ class Step {
 
     constructor(private job: HighlightJob, private service: HighlightService, private cfg: HighlightSettings) {}
 
+    private get containerId() {
+        return highlightRunId(this.job)
+    }
+
     private get folder() {
-        return mediaKeys.highlight(this.job.familyId, this.job.id)
+        return mediaKeys.highlightRun(this.job.familyId, this.job.id, this.job.run)
     }
 
     /** Works for a while and returns the seconds until the next step, or null when the film needs no more. */
@@ -171,13 +185,13 @@ class Step {
             const {read, ...rest} = await body()
             // Counted from before the start, so a container started by a step that then crashes is paid for too.
             if (!this.job.meteredAt) await this.save({meteredAt: now()})
-            await this.service.start(this.job.id, {read, write: this.folder, size: container.size, seconds: Math.ceil(left)})
-            await this.service.run(this.job.id, id, rest)
+            await this.service.start(this.containerId, {read, write: this.folder, size: container.size, seconds: Math.ceil(left)})
+            await this.service.run(this.containerId, id, rest)
             await this.save({step: id, stepStartedAt: now()})
         }
         const until = Date.now() + PATIENCE_MS
         for (;;) {
-            const status = await this.service.status(this.job.id, id)
+            const status = await this.service.status(this.containerId, id)
             if (status.state === "gone") throw new Error("container gone")
             if (status.state !== "running") {
                 this.cost += toMicros(status.cpuSeconds * container.price.cpu)
@@ -201,21 +215,24 @@ class Step {
         }
     }
 
-    private async stop() {
-        // A container that can't be stopped now ends by itself; the film goes on or fails without it.
-        await stopHighlight(this.job.id)
+    /** Accounts for container time and returns the cleared container fields; call `stopHighlight(this.containerId)` only after `this.save(...)` confirms ownership. */
+    private finishContainer() {
         this.cost += containerCost(this.job, this.cfg)
         return {meteredAt: null, step: null, stepStartedAt: null}
     }
 
     // -- Steps ----------------------------------------------------------------------------------------------------
 
+    private eligible() {
+        return and(eq(videos.familyId, this.job.familyId), eq(videos.albumId, this.job.albumId!), eq(videos.status, "ready"), ne(videos.source, "highlights"))
+    }
+
     /** The album's photos and videos, without films made here earlier. */
     private items() {
         return db.select({id: videos.id, key: videos.objectKey, kind: videos.mediaType, recordedAt: videos.recordedAt, version: mediaAnalysis.version,
             measuredAt: mediaAnalysis.createdAt, unreadable: sql<number | null>`${mediaAnalysis.moments} = '[]'`})
             .from(videos).leftJoin(mediaAnalysis, eq(mediaAnalysis.videoId, videos.id))
-            .where(and(eq(videos.familyId, this.job.familyId), eq(videos.albumId, this.job.albumId!), eq(videos.status, "ready"), ne(videos.source, "highlights")))
+            .where(this.eligible())
             // Ids are random: when an album has too many items, or measuring all of them costs too much, this is a fair sample.
             .orderBy(asc(videos.id)).limit(this.cfg.limit.items)
     }
@@ -228,9 +245,14 @@ class Step {
         const limit = toMicros(this.cfg.budget.film) * LOOK_SHARE
         const batch = this.job.work?.batch && this.job.step ? items.filter((item) => this.job.work!.batch!.includes(item.id)) : waiting.slice(0, BATCH)
         if (!waiting.length || this.job.work?.enough) {
+            const [total] = await db.select({n: sql<number>`count(*)`}).from(videos).where(this.eligible())
+            const unsampled = Math.max(0, Number(total!.n) - items.length)
+            const skipped = unsampled + items.filter((item) => item.version !== ANALYSIS_VERSION || item.unreadable).length
             // Whatever is still being measured was deleted from the album.
-            const stopped = this.job.step ? await this.stop() : {}
-            await this.save({...stopped, state: "choosing", progress: 0.55, work: null, skipped: items.filter((item) => item.version !== ANALYSIS_VERSION || item.unreadable).length})
+            const hadStep = !!this.job.step
+            const stopped = hadStep ? this.finishContainer() : {}
+            await this.save({...stopped, state: "choosing", progress: 0.55, work: null, skipped})
+            if (hadStep) await stopHighlight(this.containerId)
             return 0
         }
         if (!this.job.step) await this.save({work: {batch: batch.map((item) => item.id)}})
@@ -247,7 +269,8 @@ class Step {
             if (!(error instanceof Hopeless)) throw error
             if (waiting.length === items.length) throw error
             // Enough was measured to make a film of.
-            await this.save({...await this.stop(), work: {enough: true}})
+            await this.save({...this.finishContainer(), work: {enough: true}})
+            await stopHighlight(this.containerId)
             return 0
         }
         if (!result) return POLL_SECONDS
@@ -291,9 +314,20 @@ class Step {
         return !!consent?.ai && consent.version === this.cfg.consent.version
     }
 
-    /** Models only improve a film: whatever goes wrong with one, the film is made without it. */
-    private async ask<T extends {usage: ModelUsage}>(what: "title" | "caption" | "judge", call: Promise<T | null>): Promise<T | null> {
-        const answer = await call.catch((error: unknown) => {
+    private modelEstimate(what: "title" | "caption" | "judge", stills: number) {
+        const bound = what === "judge"
+            ? {input: stills * (MODEL_PROMPT_TOKENS + MODEL_STILL_TOKENS), output: stills * JUDGE_MAX_OUTPUT_TOKENS}
+            : {input: MODEL_PROMPT_TOKENS + stills * MODEL_STILL_TOKENS, output: WORDS_MAX_OUTPUT_TOKENS}
+        return modelCost(bound, this.cfg[what].price)
+    }
+
+    /** Models only improve a film: whatever goes wrong with one, or when the film's budget won't cover it, the film is made without it. */
+    private async ask<T extends {usage: ModelUsage}>(what: "title" | "caption" | "judge", stills: number, call: () => Promise<T | null>): Promise<T | null> {
+        if (this.worst() + this.modelEstimate(what, stills) > toMicros(this.cfg.budget.film)) {
+            console.warn(`[highlights] ${this.job.id} ${what} model skipped: film budget`)
+            return null
+        }
+        const answer = await call().catch((error: unknown) => {
             console.warn(`[highlights] ${this.job.id} ${what} model failed: ${reason(error)}`)
             return null
         })
@@ -333,7 +367,7 @@ class Step {
                 const shown = work.picks.flatMap((pick) => moments.find((moment) => isPick(moment, pick)) ?? [])
                 const stills = await this.stills("judge", shown)
                 if (!stills) return POLL_SECONDS
-                const answer = await this.ask("judge", this.service.judge({model: judge.model, stills: stills.keys}))
+                const answer = await this.ask("judge", stills.keys.length, () => this.service.judge({model: judge.model, stills: stills.keys}))
                 await this.save({work: {judged: true, picks: shown.map((moment, index) => ({source: moment.source, start: moment.start, ...answer?.verdicts[index]}))}})
                 return 0
             }
@@ -367,18 +401,20 @@ class Step {
             } catch (error) {
                 if (error instanceof Overtaken || error instanceof Hopeless || this.job.attempt + 1 < MAX_ATTEMPTS) throw error
                 console.warn(`[highlights] ${this.job.id} words stills failed: ${reason(error)}`)
-                const stopped = this.job.step ? await this.stop() : {}
+                const hadStep = !!this.job.step
+                const stopped = hadStep ? this.finishContainer() : {}
                 await this.save({...stopped, attempt: 0, state: "rendering", progress: 0.65, nextCut: cut})
+                if (hadStep) await stopHighlight(this.containerId)
                 return 0
             }
             if (!stills) return POLL_SECONDS
             const {facts, language} = await filmFacts(this.job, cut)
             if (wantsTitle) {
-                const words = await this.ask("title", this.service.words({model: title.model, stills: stills.keys, want: "title", facts, language}))
+                const words = await this.ask("title", stills.keys.length, () => this.service.words({model: title.model, stills: stills.keys, want: "title", facts, language}))
                 if (words?.title) Object.assign(cut, {title: words.title, subtitle: words.subtitle || cut.subtitle})
             }
             if (caption.model) {
-                const words = await this.ask("caption", this.service.words({model: caption.model, stills: stills.keys, want: "captions", facts, language}))
+                const words = await this.ask("caption", stills.keys.length, () => this.service.words({model: caption.model, stills: stills.keys, want: "captions", facts, language}))
                 // A missing caption would shift the others to the wrong scene.
                 if (words?.captions?.length === cut.scenes.length) cut.scenes.forEach((scene, index) => (scene.caption = words.captions![index]!))
             }
@@ -400,7 +436,7 @@ class Step {
     private async render() {
         const first = this.job.run === 1
         const begin = first ? 0.65 : 0
-        const film = `${this.folder}/film-${this.job.run}.mp4`
+        const film = `${this.folder}/film.mp4`
         const id = `render-${this.job.run}`
         const result = this.job.work?.film ?? await this.operate<{video: number; bytes: number}>(id, async () => {
             const cut = this.job.nextCut!
@@ -423,17 +459,24 @@ class Step {
         try {
             await ensureFamilyWritable(this.job.familyId, async () => {
                 await this.save({work: null}).catch(() => {})
-                await deleteHighlightFiles(this.job.familyId, this.job.id, [this.job.filmKey, this.job.posterKey])
+                await deleteHighlightFiles(this.job.familyId, this.job.id, [this.job.filmKey, this.job.posterKey], {run: this.job.run})
             }, {allowBillingPreflight: true})
         } catch (error) {
             if (this.job.work) await this.save({work: null})
             throw error
         }
         await this.save({
-            ...await this.stop(), state: "ready", progress: 1, error: null, cut: this.job.nextCut, nextCut: null, work: null,
-            filmKey: film, posterKey: poster, filmBytes: result.bytes, filmSeconds: result.video, expiresAt: new Date(Date.now() + this.cfg.draft.days * 86_400_000)
+            ...this.finishContainer(), state: "ready", progress: 1, error: null, cut: this.job.nextCut, nextCut: null, work: null,
+            filmKey: film, posterKey: poster, filmBytes: result.bytes, filmSeconds: result.video,
+            expiresAt: new Date(Date.now() + this.cfg.draft.days * 86_400_000), cleanupPending: true
         }, {close: "delivered"})
-        await deleteHighlightFiles(this.job.familyId, this.job.id, [film, poster])
+        await stopHighlight(this.containerId)
+        try {
+            await deleteHighlightFiles(this.job.familyId, this.job.id, [film, poster], {maxRun: this.job.run})
+            await db.update(jobs).set({cleanupPending: false}).where(and(eq(jobs.id, this.job.id), eq(jobs.run, this.job.run), eq(jobs.state, "ready")))
+        } catch {
+            console.warn(`[highlights] ${this.job.id} files left for the sweep`)
+        }
         this.log("ready")
         await this.watchBudget()
         return null
@@ -445,14 +488,21 @@ class Step {
     async recover(error: unknown): Promise<number | null> {
         const code = error instanceof Hopeless ? error.code : this.job.attempt + 1 >= MAX_ATTEMPTS ? "engine" : null
         console.warn(`[highlights] ${this.job.id} ${this.job.state} ${this.job.step ?? ""} attempt ${this.job.attempt + 1} failed: ${reason(error)}`)
-        const stopped = await this.stop()
+        const stopped = this.finishContainer()
         if (!code) {
             await this.save({...stopped, attempt: this.job.attempt + 1})
+            await stopHighlight(this.containerId)
             return 10 * this.job.attempt
         }
         const edit = this.job.run > 1
-        await this.save({...stopped, state: edit ? "ready" : "failed", error: code, nextCut: null, work: null, progress: edit ? 1 : this.job.progress}, {close: "refunded"})
-        await deleteHighlightFiles(this.job.familyId, this.job.id, [this.job.filmKey, this.job.posterKey])
+        await this.save({...stopped, state: edit ? "ready" : "failed", error: code, nextCut: null, work: null, progress: edit ? 1 : this.job.progress, cleanupPending: true}, {close: "refunded"})
+        await stopHighlight(this.containerId)
+        try {
+            await deleteHighlightFiles(this.job.familyId, this.job.id, [this.job.filmKey, this.job.posterKey], {run: this.job.run})
+            await db.update(jobs).set({cleanupPending: false}).where(and(eq(jobs.id, this.job.id), eq(jobs.run, this.job.run), notInArray(jobs.state, [...ACTIVE])))
+        } catch {
+            console.warn(`[highlights] ${this.job.id} files left for the sweep`)
+        }
         this.log(`failed (${code})`)
         await this.watchBudget()
         return null

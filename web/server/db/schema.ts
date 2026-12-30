@@ -364,7 +364,7 @@ export const highlightJobs = sqliteTable(
     filmSeconds: real(),
     /** Files that couldn't be read or weren't looked at. */
     skipped: integer().notNull().default(0),
-    savedVideoId: text().references(() => videos.id, { onDelete: 'set null' }),
+    savedVideoId: text().references(() => videos.id, { onDelete: 'cascade' }),
     error: text().$type<HighlightError>(),
     /** 1 for the film, 2 and up for its re-edits. */
     run: integer().notNull().default(1),
@@ -375,6 +375,8 @@ export const highlightJobs = sqliteTable(
     /** Results a later step of the same run still needs. */
     work: text({ mode: 'json' }).$type<HighlightWork>(),
     attempt: integer().notNull().default(0),
+    /** True while R2 files for this film still need to be deleted (retried by the sweep on failure). */
+    cleanupPending: integer({ mode: 'boolean' }).notNull().default(false),
     /** While a container runs: how far its time was counted, and when its current operation began. */
     meteredAt: integer({ mode: 'timestamp_ms' }),
     stepStartedAt: integer({ mode: 'timestamp_ms' }),
@@ -383,7 +385,7 @@ export const highlightJobs = sqliteTable(
     updatedAt: timestamp(),
   },
   t => [
-    uniqueIndex('highlight_jobs_request_uidx').on(t.requestedById, t.requestKey),
+    uniqueIndex('highlight_jobs_request_uidx').on(t.requestedById, t.albumId, t.requestKey),
     // One film in the making per album and member.
     uniqueIndex('highlight_jobs_active_uidx')
       .on(t.albumId, t.requestedById)

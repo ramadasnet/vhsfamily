@@ -35,6 +35,7 @@ CREATE TABLE `highlight_jobs` (
 	`step` text,
 	`work` text,
 	`attempt` integer DEFAULT 0 NOT NULL,
+	`cleanup_pending` integer DEFAULT false NOT NULL,
 	`metered_at` integer,
 	`step_started_at` integer,
 	`expires_at` integer,
@@ -43,10 +44,10 @@ CREATE TABLE `highlight_jobs` (
 	FOREIGN KEY (`family_id`) REFERENCES `families`(`id`) ON UPDATE no action ON DELETE cascade,
 	FOREIGN KEY (`album_id`) REFERENCES `albums`(`id`) ON UPDATE no action ON DELETE set null,
 	FOREIGN KEY (`requested_by_id`) REFERENCES `users`(`id`) ON UPDATE no action ON DELETE set null,
-	FOREIGN KEY (`saved_video_id`) REFERENCES `videos`(`id`) ON UPDATE no action ON DELETE set null
+	FOREIGN KEY (`saved_video_id`) REFERENCES `videos`(`id`) ON UPDATE no action ON DELETE cascade
 );
 --> statement-breakpoint
-CREATE UNIQUE INDEX `highlight_jobs_request_uidx` ON `highlight_jobs` (`requested_by_id`,`request_key`);--> statement-breakpoint
+CREATE UNIQUE INDEX `highlight_jobs_request_uidx` ON `highlight_jobs` (`requested_by_id`,`album_id`,`request_key`);--> statement-breakpoint
 CREATE UNIQUE INDEX `highlight_jobs_active_uidx` ON `highlight_jobs` (`album_id`,`requested_by_id`) WHERE state in ('queued', 'looking', 'choosing', 'rendering');--> statement-breakpoint
 CREATE INDEX `highlight_jobs_family_idx` ON `highlight_jobs` (`family_id`);--> statement-breakpoint
 CREATE INDEX `highlight_jobs_state_idx` ON `highlight_jobs` (`state`,`updated_at`);--> statement-breakpoint

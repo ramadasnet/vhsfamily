@@ -42,6 +42,8 @@ export const mediaKeys = {
   albumCover: (familyId: string, albumId: string) => `families/${familyId}/albums/${albumId}/cover.png`,
   /** Folder of one cloud film: temporary files and the film itself, which stays here once it is saved. */
   highlight: (familyId: string, jobId: string) => `families/${familyId}/highlights/${jobId}`,
+  /** Folder of one run of a cloud film, so stale or cancelled runs never touch a newer edit's files. */
+  highlightRun: (familyId: string, jobId: string, run: number) => `families/${familyId}/highlights/${jobId}/run-${run}`,
   albumStory: (familyId: string, albumId: string) => `families/${familyId}/albums/${albumId}/story.mp4`,
 }
 
