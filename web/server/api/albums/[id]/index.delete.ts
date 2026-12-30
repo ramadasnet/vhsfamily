@@ -6,9 +6,12 @@ export default defineEventHandler(async (event) => {
   const id = getRouterParam(event, 'id')!
   const album = await requireAlbumRow(family.id, id)
 
+  // First, so that nothing is being made of the files deleted below.
+  await discardHighlights(eq(tables.highlightJobs.albumId, id))
   const videos = await db.select().from(tables.videos).where(eq(tables.videos.albumId, id))
 
   // Explicit deletes (don't rely on FK cascades being enabled on every SQLite driver).
+  await db.delete(tables.mediaAnalysis).where(inArray(tables.mediaAnalysis.videoId, db.select({ id: tables.videos.id }).from(tables.videos).where(eq(tables.videos.albumId, id))))
   await db.delete(tables.videos).where(eq(tables.videos.albumId, id))
   await db.delete(tables.aiJobs).where(eq(tables.aiJobs.albumId, id))
   await db
