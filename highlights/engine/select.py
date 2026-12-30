@@ -1,5 +1,6 @@
 """Chooses moments and writes the cut list: the only input the renderer needs, and what a re-edit changes."""
 
+import math
 from collections import Counter
 
 from .moment import Moment
@@ -41,7 +42,7 @@ def similar(a: Moment, b: Moment) -> bool:
 def choose(moments: list[Moment], seconds: float, mood: str, judge_weight: float = 0.0) -> list[Moment]:
     """Best moments first, no near-duplicates, less from sources already used; returned in the order they happened."""
     pace, fade = MOODS[mood]
-    count = max(1, int((seconds - CARD_SECONDS) / (pace - fade / 2)))
+    count = max(1, math.ceil((seconds - CARD_SECONDS) / (pace - fade)))
     pool = [m for m in moments if m.metrics["dark"] < 0.8 and m.judged.get("junk", 0) < 0.6]
     chosen: list[Moment] = []
     used: Counter[str] = Counter()
@@ -63,14 +64,16 @@ def cut_list(chosen: list[Moment], seconds: float, mood: str, title: str, subtit
     # Scenes overlap by one fade each, including the one with the title card.
     share = (round(seconds * FPS) - card) / len(chosen) + fade
     scenes: list[dict] = []
-    for index, moment in enumerate(chosen):
+    for moment in chosen:
         longest = moment.duration if moment.kind == "video" else MOODS[mood][0] * 1.5
         frames = max(2 * fade + 2, int(min(share, longest * FPS)))
-        before = chosen[index - 1] if index else None
-        if before and before.source == moment.source and moment.kind == "video" and 0 < moment.start - before.start <= before.duration + 1:
-            # The next seconds of the same video: go on instead of fading into the same picture.
-            scenes[-1]["frames"] += frames - fade
-            continue
+        previous = scenes[-1] if scenes else None
+        if previous and previous["source"] == moment.source and previous["kind"] == moment.kind == "video":
+            reached = previous["start"] + previous["frames"] / FPS
+            if previous["start"] < moment.start <= reached + 1 / FPS:
+                # The next seconds of the same video: go on instead of fading into the same picture.
+                previous["frames"] += frames - fade
+                continue
         scenes.append({"source": moment.source, "kind": moment.kind, "start": round(moment.start, 3), "frames": frames,
                        "focus": [round(f, 3) for f in moment.focus], "caption": ""})
     return {"width": 1080 if portrait else 1920, "height": 1920 if portrait else 1080, "mood": mood, "title": title, "subtitle": subtitle,

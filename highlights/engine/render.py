@@ -4,6 +4,7 @@ Every piece is its own file with an exact frame count. A restarted job skips the
 near one piece instead of growing with the number of scenes."""
 
 import os
+import threading
 from concurrent.futures import ThreadPoolExecutor
 from pathlib import Path
 from typing import Callable
@@ -104,12 +105,15 @@ def render(cut: dict, folder: Path, fetch: Callable[[str, str], str], output: Pa
     fade, count = cut["fade"], len(cut["scenes"]) + 1
     encode = ["-an", "-r", str(FPS), "-c:v", "libx264", "-preset", "veryfast", "-crf", "20", "-g", "60", "-pix_fmt", "yuv420p", "-threads", "2",
               "-video_track_timescale", "30000", "-color_range", "tv", "-color_primaries", "bt709", "-color_trc", "bt709", "-colorspace", "bt709"]
-    done = 0
+    done, lock = 0, threading.Lock()
+    steps = max(1, 3 * count - 2)
 
     def advance(result: Path) -> Path:
         nonlocal done
-        done += 1
-        progress(done / (3 * count))
+        with lock:
+            done += 1
+            current = done
+        progress(current / steps)
         return result
 
     with ThreadPoolExecutor(workers) as pool:

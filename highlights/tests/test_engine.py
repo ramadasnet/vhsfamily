@@ -17,12 +17,12 @@ from urllib.request import urlopen
 import cv2
 import numpy as np
 
-from engine import media, server, storage
-from engine.analyze import analyze_photo, analyze_video, read_media
-from engine.media import MediaError, ffmpeg, photo_to_jpeg, probe, run, stream
+from engine import analyze, media, server, storage
+from engine.analyze import analyze_photo, analyze_video, frame_metrics, new_face_detector, read_media
+from engine.media import TONE_MAP, Info, MediaError, ffmpeg, photo_to_jpeg, probe, run, stream
 from engine.moment import Moment
 from engine.render import check, render
-from engine.select import choose, cut_list, shortlist
+from engine.select import FPS, MOODS, choose, cut_list, shortlist
 
 BASE = {"quality": 0.5, "face": 0.0, "face_area": 0.0, "motion": 0.0, "loudness": -100.0, "speech": 0.0, "dark": 0.0}
 
@@ -51,6 +51,25 @@ class Selection(unittest.TestCase):
         cut = cut_list([moment("a", 5), moment("a", 10), moment("a", 40), moment("b", 45)], 30, "warm", "T")
         self.assertEqual([(s["source"], s["start"]) for s in cut["scenes"]], [("a", 5), ("a", 40), ("b", 45)])
         self.assertGreater(cut["scenes"][0]["frames"], cut["scenes"][1]["frames"])
+
+    def test_neighbouring_moments_are_not_dropped_when_shortened(self):
+        chosen = [moment("a", i * 5.0) for i in range(18)]
+        cut = cut_list(chosen, 60, "warm", "T")
+        self.assertEqual([s["start"] for s in cut["scenes"]], [i * 5.0 for i in range(18)])
+        # Four consecutive full-length windows merge in pairs without drifting past later starts.
+        full = cut_list([moment("a", i * 5.0) for i in range(4)], 30, "warm", "T")
+        self.assertEqual([s["start"] for s in full["scenes"]], [0.0, 10.0])
+        for m in [moment("a", i * 5.0) for i in range(4)]:
+            self.assertTrue(any(s["start"] <= m.start < s["start"] + s["frames"] / FPS for s in full["scenes"]))
+
+    def test_choose_fills_target_length_for_every_mood(self):
+        pool = [moment(f"clip-{i}", hash=(i * 0x9E3779B97F4A7C15) & ((1 << 56) - 1), recorded_at=i) for i in range(40)]
+        for mood in MOODS:
+            chosen = choose(pool, 60, mood)
+            cut = cut_list(chosen, 60, mood, "T")
+            duration = (cut["card"] + sum(s["frames"] - cut["fade"] for s in cut["scenes"])) / FPS
+            self.assertGreaterEqual(duration, 58.5, mood)
+            self.assertLessEqual(duration, 60.0, mood)
 
     def test_length_is_exact(self):
         for mood in ("warm", "upbeat", "calm"):
@@ -89,7 +108,9 @@ class Films(unittest.TestCase):
         work = self.folder / "work"
         work.mkdir()
         fetch = lambda key, _: str(self.folder / key)
-        film = render(cut, work, fetch, self.folder / "film.mp4", workers=2)
+        steps: list[float] = []
+        film = render(cut, work, fetch, self.folder / "film.mp4", workers=2, progress=steps.append)
+        self.assertEqual(steps[-1], 1.0)
         first = check(film, cut)
         colours = run(["ffprobe", "-v", "error", "-select_streams", "v", "-skip_frame", "nokey", "-show_entries", "frame=pix_fmt,color_range,color_space", "-of", "default=nk=1:nw=1", str(film)])
         self.assertEqual(set(colours.decode().split()), {"yuv420p", "tv", "bt709"})
@@ -110,10 +131,59 @@ class Films(unittest.TestCase):
         rotated, upright = str(self.folder / "rotated.mp4"), str(self.folder / "upright.mp4")
         ffmpeg("-i", rotated, "-c:v", "libx264", "-preset", "ultrafast", "-crf", "10", "-g", "24", "-c:a", "copy", upright)
         self.assertEqual((probe(rotated).width, probe(rotated).height), (720, 1280))
-        self.assertEqual(read_media(rotated, probe(rotated))[1][0].shape, (640, 360, 3))
+        self.assertEqual(read_media(rotated, probe(rotated), lambda image: image.shape)[1][0], (640, 360, 3))
         turned, plain = analyze_video(rotated, "k")[0], analyze_video(upright, "k")[0]
         self.assertAlmostEqual(turned.metrics["quality"], plain.metrics["quality"], delta=0.01)
         self.assertLessEqual((turned.hash ^ plain.hash).bit_count(), 3)
+
+    def test_read_media_streams_frames_without_buffering(self):
+        detector = new_face_detector()
+        raw_frames = [np.full((360, 640, 3), 40 + i * 50, np.uint8) for i in range(4)]
+        events: list[str] = []
+
+        def fake_stream(command, size, timeout):
+            for index, frame in enumerate(raw_frames):
+                events.append(f"yield-{index}")
+                yield frame.tobytes()
+
+        def measure(image: np.ndarray) -> dict:
+            events.append(f"measure-{len(events) // 2}")
+            return frame_metrics(image, detector)
+
+        info = Info(4.0, 1280, 720, False, False, False, 1.0)
+        with patch.object(analyze, "stream", side_effect=fake_stream):
+            seconds, metrics, _ = read_media("unused.mp4", info, measure)
+        self.assertEqual(events, ["yield-0", "measure-0", "yield-1", "measure-1", "yield-2", "measure-2", "yield-3", "measure-3"])
+        self.assertEqual(seconds, [0.0, 1.0, 2.0, 3.0])
+        expected = [frame_metrics(frame, detector) for frame in raw_frames]
+        for got, want in zip(metrics, expected):
+            self.assertAlmostEqual(got["quality"], want["quality"])
+            self.assertEqual((got["dark"], got["hash"]), (want["dark"], want["hash"]))
+
+    def test_hdr_and_interlaced_analysis_applies_tonemap_and_deinterlace(self):
+        hdr, vhs = str(self.folder / "hdr.mov"), str(self.folder / "vhs.mpg")
+        hdr_info, vhs_info = probe(hdr), probe(vhs)
+        self.assertTrue(hdr_info.hdr and not hdr_info.interlaced)
+        self.assertTrue(vhs_info.interlaced and not vhs_info.hdr)
+        seen: list[list[str]] = []
+        original = analyze.stream
+
+        def capture(command, size, timeout):
+            seen.append(command)
+            return original(command, size, timeout)
+
+        with patch.object(analyze, "stream", side_effect=capture):
+            hdr_luma = read_media(hdr, hdr_info, lambda image: float(image.mean()))[1]
+            vhs_windows = analyze_video(vhs, "vhs")
+        hdr_vf = seen[0][seen[0].index("-vf") + 1]
+        vhs_vf = seen[1][seen[1].index("-vf") + 1]
+        self.assertIn(TONE_MAP, hdr_vf)
+        self.assertLess(hdr_vf.index("scale="), hdr_vf.index("zscale="))
+        self.assertIn("bwdif=mode=0", vhs_vf)
+        self.assertLess(vhs_vf.index("bwdif=mode=0"), vhs_vf.index("scale="))
+        # Tone-mapped HLG is substantially brighter than raw unmapped 10-bit HLG.
+        self.assertGreater(float(np.mean(hdr_luma)), 170)
+        self.assertTrue(np.isfinite(list(vhs_windows[0].metrics.values())).all())
 
     def test_old_rotate_tag_is_ignored_like_ffmpeg_does(self):
         tagged = self.folder / "tagged.mkv"
@@ -130,11 +200,23 @@ class Films(unittest.TestCase):
         self.assertEqual(info, (4032, 3024))
 
     def test_sound_longer_than_the_picture_is_ignored(self):
-        self.assertAlmostEqual(probe(str(self.folder / "long-sound.mp4")).duration, 6, delta=0.1)
+        source = str(self.folder / "long-sound.mp4")
+        info = probe(source)
+        self.assertAlmostEqual(info.duration, 6, delta=0.1)
+        _, _, audio = read_media(source, info, lambda _: None)
+        self.assertAlmostEqual(len(audio) / 16000, info.duration, delta=0.25)
 
     def test_damaged_file_is_an_error_not_a_crash(self):
         with self.assertRaises(MediaError):
             probe(str(self.folder / "broken.mp4"))
+
+    def test_non_numeric_ffprobe_duration_raises_media_error(self):
+        payload = json.dumps({
+            "format": {"duration": "N/A"},
+            "streams": [{"codec_type": "video", "width": 1280, "height": 720, "duration": "N/A"}],
+        }).encode()
+        with patch.object(media, "run", return_value=payload), self.assertRaises(MediaError):
+            probe("missing.mp4")
 
 
 class Streams(unittest.TestCase):
@@ -171,6 +253,8 @@ class Storage(BaseHTTPRequestHandler):
 
     files: dict[str, bytes] = {}
     reads: Counter = Counter()
+    aborts: list[str] = []
+    fail_on: set[str] = set()
 
     def reply(self, data: bytes) -> None:
         self.send_response(200)
@@ -185,12 +269,27 @@ class Storage(BaseHTTPRequestHandler):
         self.reply(self.files[self.path])
 
     def do_PUT(self) -> None:
-        self.files[urlsplit(self.path).path] = self.rfile.read(int(self.headers["Content-Length"]))
+        data = self.rfile.read(int(self.headers["Content-Length"]))
+        if "PUT" in self.fail_on:
+            self.send_error(500)
+            return
+        self.files[urlsplit(self.path).path] = data
         self.reply(b"{}")
 
     def do_POST(self) -> None:
         self.rfile.read(int(self.headers["Content-Length"]))
+        if "COMPLETE" in self.fail_on and "uploadId=" in self.path:
+            self.send_error(500)
+            return
         self.reply(b'{"uploadId": "u"}')
+
+    def do_DELETE(self) -> None:
+        self.aborts.append(self.path)
+        if "DELETE" in self.fail_on:
+            self.send_error(500)
+            return
+        self.send_response(204)
+        self.end_headers()
 
     def log_message(self, *_: object) -> None:
         pass
@@ -211,7 +310,7 @@ class Jobs(unittest.TestCase):
             patcher = patch.object(target, name, value)
             patcher.start()
             self.addCleanup(patcher.stop)
-        Storage.files, Storage.reads = {}, Counter()
+        Storage.files, Storage.reads, Storage.aborts, Storage.fail_on = {}, Counter(), [], set()
 
     def photo(self, value: int) -> bytes:
         noise = np.random.default_rng(value).integers(0, 40, (1500, 2000, 3), np.uint8)
@@ -238,6 +337,16 @@ class Jobs(unittest.TestCase):
                     server.fetch("bad", "photo")
             self.assertEqual([p.name for p in self.work.iterdir()], [server.local("bad").name])
             server.local("bad").unlink()
+
+    def test_failed_upload_aborts_multipart_upload(self):
+        payload = self.work / "clip.bin"
+        payload.write_bytes(b"hello world")
+        for failure in ({"PUT"}, {"COMPLETE"}, {"PUT", "DELETE"}):
+            Storage.aborts, Storage.fail_on = [], failure
+            with self.assertRaises(HTTPError) as raised:
+                storage.upload(payload, "out/clip.bin", "application/octet-stream")
+            self.assertEqual(raised.exception.code, 500)
+            self.assertEqual(Storage.aborts, ["/out/clip.bin?uploadId=u"])
 
     def test_stills_of_two_jobs_stay_apart(self):
         shades = {"dark": 20, "light": 200}

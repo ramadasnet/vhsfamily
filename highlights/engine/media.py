@@ -1,6 +1,7 @@
 """ffmpeg, ffprobe and libheif wrappers. Sources are local paths or http:// URLs served by the storage gateway."""
 
 import json
+import math
 import select
 import subprocess
 import tempfile
@@ -94,7 +95,14 @@ def probe(source: str) -> Info:
     data = json.loads(run(["ffprobe", "-v", "error", *reading(source), "-show_streams", "-show_format", "-of", "json", source], 120))
     video = next((s for s in data["streams"] if s["codec_type"] == "video" and not s.get("disposition", {}).get("attached_pic")), None)
     # The sound of some phone videos goes on after the picture ends: only the part with a picture counts.
-    lengths = [float(d) for d in (data["format"].get("duration"), (video or {}).get("duration")) if d]
+    lengths = []
+    for value in (data["format"].get("duration"), (video or {}).get("duration")):
+        try:
+            length = float(value)
+        except (TypeError, ValueError):
+            continue
+        if math.isfinite(length):
+            lengths.append(length)
     duration = min(lengths, default=0)
     if not video or duration <= 0:
         raise MediaError("not a playable video")
@@ -114,7 +122,8 @@ def photo_to_jpeg(source: Path, target: Path) -> Path:
     """Decodes any photo upright to JPEG. HEIC goes through libheif: ffmpeg would silently return a single tile.
 
     [target] only appears once it is complete, and never when decoding fails."""
-    head = source.read_bytes()[:12]
+    with source.open("rb") as file:
+        head = file.read(12)
     with tempfile.TemporaryDirectory(dir=target.parent) as folder:
         made = Path(folder) / target.name
         if head[4:8] == b"ftyp" and head[8:12] not in (b"avif", b"avis"):
