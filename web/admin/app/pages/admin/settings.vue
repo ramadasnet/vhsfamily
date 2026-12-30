@@ -66,7 +66,7 @@ function formatDefault(value: string | number | boolean): string {
 }
 
 function isPositiveStatus(text: string): boolean {
-    return !/^(disabled|inactive|none active|not configured)$/i.test(text)
+    return !/^(disabled|inactive|none active|not configured|off: .+)$/i.test(text)
 }
 </script>
 

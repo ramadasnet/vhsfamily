@@ -1,5 +1,6 @@
 import defaults from "../../settings.json"
 import type {AdminSettingGroup, AdminSettingItem, AdminSettings} from "../../shared/types/admin"
+import {parseHighlights} from "./highlights/settings"
 import {configuredLoginProviders} from "./login-providers"
 import {runtimeSettings} from "./runtime-settings"
 import type {Settings} from "./settings"
@@ -27,6 +28,8 @@ interface SettingGroupDescriptor {
 
 export interface AdminSettingsOptions {
     emailBinding?: boolean
+    /** The film Worker and its queue are deployed. */
+    highlightsBinding?: boolean
     isWorker?: boolean
     isDev?: boolean
     infisicalLoaded?: boolean
@@ -74,6 +77,9 @@ function readDefault(path: string): string | number | boolean {
     if (typeof cursor === "string" || typeof cursor === "number" || typeof cursor === "boolean") return cursor
     return ""
 }
+
+/** A highlights step without a model is still done, by plain rules. */
+const modelOff = (model: string) => (["", "off"].includes(model.trim()) ? "off" : null)
 
 /** Explicit allowlist of all settings exposed in the read-only admin Settings view. */
 export const ADMIN_SETTING_GROUPS: SettingGroupDescriptor[] = [
@@ -202,6 +208,44 @@ export const ADMIN_SETTING_GROUPS: SettingGroupDescriptor[] = [
             {key: "openrouter.api.key", envKey: "VHS_openrouter_api_key", label: "OpenRouter API key (fallback)", type: "string", secret: true, read: (s) => s.openrouter.api.key},
             {key: "openrouter.text.model", envKey: "VHS_openrouter_text_model", label: "OpenRouter text model", type: "string", read: (s) => s.openrouter.text.model},
             {key: "openrouter.image.model", envKey: "VHS_openrouter_image_model", label: "OpenRouter image model", type: "string", read: (s) => s.openrouter.image.model}
+        ]
+    },
+    {
+        id: "highlights",
+        title: "Cloud highlights",
+        description: "Album films made on Cloudflare: limits, spending caps, and the model for each step.",
+        status: (s, _r, opts) => {
+            const parsed = parseHighlights(s.highlights)
+            if (!parsed.success) return "Off: invalid settings"
+            if (!parsed.data.enabled) return "Disabled"
+            return opts.highlightsBinding ? "Enabled" : "Off: film service not deployed"
+        },
+        fields: [
+            {key: "highlights.enabled", envKey: "VHS_highlights_enabled", label: "Cloud films", type: "boolean", read: (s) => String(s.highlights.enabled) === "true"},
+            {key: "highlights.limit.films", envKey: "VHS_highlights_limit_films", label: "Films per album and member, per month", type: "number", read: (s) => s.highlights.limit.films},
+            {key: "highlights.limit.edits", envKey: "VHS_highlights_limit_edits", label: "Re-edits per film", type: "number", read: (s) => s.highlights.limit.edits},
+            {key: "highlights.limit.concurrent", envKey: "VHS_highlights_limit_concurrent", label: "Films made at once", type: "number", read: (s) => s.highlights.limit.concurrent},
+            {key: "highlights.limit.items", envKey: "VHS_highlights_limit_items", label: "Photos and videos looked at per film", type: "number", read: (s) => s.highlights.limit.items},
+            {key: "highlights.budget.film", envKey: "VHS_highlights_budget_film", label: "Spending cap per film (USD)", type: "number", read: (s) => s.highlights.budget.film},
+            {key: "highlights.budget.family", envKey: "VHS_highlights_budget_family", label: "Spending cap per family, per month (USD)", type: "number", read: (s) => s.highlights.budget.family},
+            {key: "highlights.budget.monthly", envKey: "VHS_highlights_budget_monthly", label: "Spending cap for everyone, per month (USD)", type: "number", read: (s) => s.highlights.budget.monthly},
+            {key: "highlights.title.model", envKey: "VHS_highlights_title_model", label: "Title model", type: "string", read: (s) => s.highlights.title.model, effective: (s) => modelOff(s.highlights.title.model)},
+            {key: "highlights.title.price.input", envKey: "VHS_highlights_title_price_input", label: "Title model input price (USD per million tokens)", type: "number", read: (s) => s.highlights.title.price.input},
+            {key: "highlights.title.price.output", envKey: "VHS_highlights_title_price_output", label: "Title model output price (USD per million tokens)", type: "number", read: (s) => s.highlights.title.price.output},
+            {key: "highlights.caption.model", envKey: "VHS_highlights_caption_model", label: "Caption model", type: "string", read: (s) => s.highlights.caption.model, effective: (s) => modelOff(s.highlights.caption.model)},
+            {key: "highlights.caption.price.input", envKey: "VHS_highlights_caption_price_input", label: "Caption model input price (USD per million tokens)", type: "number", read: (s) => s.highlights.caption.price.input},
+            {key: "highlights.caption.price.output", envKey: "VHS_highlights_caption_price_output", label: "Caption model output price (USD per million tokens)", type: "number", read: (s) => s.highlights.caption.price.output},
+            {key: "highlights.judge.model", envKey: "VHS_highlights_judge_model", label: "Moment choice model", type: "string", read: (s) => s.highlights.judge.model, effective: (s) => modelOff(s.highlights.judge.model)},
+            {key: "highlights.judge.weight", envKey: "VHS_highlights_judge_weight", label: "Moment choice model weight (0 to 1)", type: "number", read: (s) => s.highlights.judge.weight},
+            {key: "highlights.judge.limit", envKey: "VHS_highlights_judge_limit", label: "Moments shown to the model", type: "number", read: (s) => s.highlights.judge.limit},
+            {key: "highlights.judge.price.input", envKey: "VHS_highlights_judge_price_input", label: "Moment choice model input price (USD per million tokens)", type: "number", read: (s) => s.highlights.judge.price.input},
+            {key: "highlights.judge.price.output", envKey: "VHS_highlights_judge_price_output", label: "Moment choice model output price (USD per million tokens)", type: "number", read: (s) => s.highlights.judge.price.output},
+            {key: "highlights.container.size", envKey: "VHS_highlights_container_size", label: "Container size", type: "string", read: (s) => s.highlights.container.size},
+            {key: "highlights.container.cores", envKey: "VHS_highlights_container_cores", label: "Container CPU cores", type: "number", read: (s) => s.highlights.container.cores},
+            {key: "highlights.container.price.second", envKey: "VHS_highlights_container_price_second", label: "Container price (USD per second)", type: "number", read: (s) => s.highlights.container.price.second},
+            {key: "highlights.container.price.cpu", envKey: "VHS_highlights_container_price_cpu", label: "CPU price (USD per core-second)", type: "number", read: (s) => s.highlights.container.price.cpu},
+            {key: "highlights.draft.days", envKey: "VHS_highlights_draft_days", label: "Days an unsaved film is kept", type: "number", read: (s) => s.highlights.draft.days},
+            {key: "highlights.consent.version", envKey: "VHS_highlights_consent_version", label: "Consent wording version", type: "string", read: (s) => s.highlights.consent.version}
         ]
     },
     {

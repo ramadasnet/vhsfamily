@@ -20,9 +20,11 @@ const schema = z.object({
 
 export type HighlightSettings = z.infer<typeof schema>
 
+export const parseHighlights = (section: unknown) => schema.safeParse(section)
+
 /** The `highlights` section of settings.json with its overrides. A value that makes no sense turns the feature off instead of lifting a limit. */
 export function highlightSettings(): HighlightSettings | null {
-    const parsed = schema.safeParse(publicRuntimeConfig().highlights)
+    const parsed = parseHighlights(publicRuntimeConfig().highlights)
     if (parsed.success) return parsed.data
     console.error(`[highlights] off: invalid ${parsed.error.issues.map((issue) => `VHS_highlights_${issue.path.join("_")}`).join(", ")}`)
     return null

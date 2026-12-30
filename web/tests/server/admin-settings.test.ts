@@ -163,6 +163,30 @@ describe("admin settings allowlist and redaction", () => {
         expect(buildAdminSettings(settings, {isWorker: false, isDev: true}).groups.find((g) => g.id === "mail")?.status).toBe("SMTP ready")
     })
 
+    test("shows cloud highlights as on only when films can be made", () => {
+        const settings = loadSettings(false, false, false)
+        const highlights = settings.highlights as unknown as {enabled: unknown; caption: {model: string}; budget: {monthly: unknown}}
+        const group = (highlightsBinding: boolean) => buildAdminSettings(settings, {highlightsBinding}).groups.find((g) => g.id === "highlights")!
+        const item = (key: string) => group(true).items.find((i) => i.key === `highlights.${key}`)!
+
+        expect(group(true).status).toBe("Disabled")
+        expect(item("budget.monthly").value).toBe(25)
+        expect(item("caption.model").effectiveValue).toBe("off")
+        expect(item("title.model").effectiveValue).toBeUndefined()
+
+        // Overrides can arrive as text.
+        highlights.enabled = "false"
+        expect(group(true).status).toBe("Disabled")
+        expect(item("enabled").value).toBe(false)
+        highlights.enabled = "true"
+        expect(item("enabled").value).toBe(true)
+        expect(group(true).status).toBe("Enabled")
+        expect(group(false).status).toBe("Off: film service not deployed")
+
+        highlights.budget.monthly = ""
+        expect(group(true).status).toBe("Off: invalid settings")
+    })
+
     test("reports Infisical as active on Bun even after preload clears VHS_infisical_clientSecret", () => {
         const settings = loadSettings(true, false, false, {loaded: true, VHS: {public: {site: {url: "https://vhsfamily.com"}}}})
         settings.infisical.clientId = "client-id"

@@ -4,5 +4,6 @@ export default defineEventHandler(async (event): Promise<AdminSettings> => {
     await requireAdmin(event)
     const isWorker = import.meta.preset === "cloudflare-module"
     const emailBinding = isWorker && Boolean(optionalWorkerBinding("EMAIL"))
-    return buildAdminSettings(activeSettings(), {emailBinding, isWorker, isDev: Boolean(import.meta.dev)})
+    const highlightsBinding = Boolean(optionalWorkerBinding("HIGHLIGHTS") && optionalWorkerBinding("HIGHLIGHT_STEPS"))
+    return buildAdminSettings(activeSettings(), {emailBinding, highlightsBinding, isWorker, isDev: Boolean(import.meta.dev)})
 })
