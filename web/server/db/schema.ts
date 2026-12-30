@@ -116,14 +116,12 @@ export const familyInvites = sqliteTable(
 )
 
 /**
- * Invitation emails of the last day, kept apart from the invites so revoking one doesn't reset the
- * sending limits (see server/utils/invite-email.ts, which also removes older rows).
+ * Invitation emails of the last day, kept apart from the invites, users and families so that revoking
+ * or deleting one doesn't reset the sending limits (see server/utils/invite-email.ts, which also removes older rows).
  */
 export const inviteEmails = sqliteTable('invite_emails', {
   id: text().primaryKey(),
-  userId: text()
-    .notNull()
-    .references(() => users.id, { onDelete: 'cascade' }),
+  userId: text().references(() => users.id, { onDelete: 'set null' }),
   familyId: text().references(() => families.id, { onDelete: 'set null' }),
   /** SHA-256 of the lowercased address. */
   recipientHash: text().notNull(),

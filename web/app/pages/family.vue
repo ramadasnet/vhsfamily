@@ -44,14 +44,14 @@ async function rename() {
 const inviteEmail = ref("")
 const creatingInvite = ref(false)
 const copied = ref<string | null>(null)
-const inviteNotice = ref<{sent: boolean; text: string} | null>(null)
+const inviteNotice = ref<{id?: string; sent: boolean; text: string} | null>(null)
 async function createInvite() {
     creatingInvite.value = true
     inviteNotice.value = null
     try {
         const {email, emailStatus, ...invite} = await $fetch<CreatedInviteDTO>("/api/family/invites", {method: "POST", body: {email: inviteEmail.value}})
         const sent = emailStatus === "sent"
-        if (email) inviteNotice.value = {sent, text: t(sent ? "family.emailSent" : emailStatus === "limited" ? "family.emailLimited" : "family.emailFailed", {email})}
+        if (email) inviteNotice.value = {id: invite.id, sent, text: t(sent ? "family.emailSent" : emailStatus === "limited" ? "family.emailLimited" : "family.emailFailed", {email})}
         inviteEmail.value = ""
         await refreshInvites()
         if (!sent) await copy(invite)
@@ -72,6 +72,7 @@ async function copy(invite: Pick<FamilyInviteDTO, "id" | "url">) {
 }
 async function revoke(id: string) {
     await $fetch(`/api/family/invites/${id}`, {method: "DELETE"})
+    if (inviteNotice.value?.id === id) inviteNotice.value = null
     await refreshInvites()
 }
 function share(invite: FamilyInviteDTO) {

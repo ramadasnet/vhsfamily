@@ -61,6 +61,7 @@ beforeEach(async () => {
     errors.mockClear()
     user = {id: "ana", name: "Ana", locale: null}
     family = {id: "silva", name: "Silva"}
+    await db.delete(tables.inviteEmails)
     await db.delete(tables.families)
     await db.insert(tables.families).values([{id: "silva", name: "Silva"}, {id: "costa", name: "Costa"}])
     await db.insert(tables.users).values([{id: "ana", name: "Ana", familyId: "silva"}, {id: "rui", name: "Rui", familyId: "silva"}, {id: "eva", name: "Eva", familyId: "costa"}])
@@ -101,6 +102,12 @@ test("limits hold per address, user and family, also for parallel requests and r
     expect(same.map((result) => result.emailStatus).sort()).toEqual(["limited", "limited", "sent"])
     await db.delete(tables.familyInvites)
     expect((await invite("mom@example.com")).emailStatus).toBe("limited")
+
+    // Neither does deleting the account: the address still counts what it received today.
+    await db.insert(tables.users).values({id: "zoe", name: "Zoe", familyId: "costa"})
+    await db.insert(tables.inviteEmails).values({id: "by-zoe", userId: "zoe", recipientHash: (await db.select().from(tables.inviteEmails))[0]!.recipientHash})
+    await db.delete(tables.users).where(eq(tables.users.id, "zoe"))
+    expect(await db.select().from(tables.inviteEmails)).toHaveLength(2)
 
     // Another family may write to the same address, up to the daily total.
     user = {id: "eva", name: "Eva", locale: null}
