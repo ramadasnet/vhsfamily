@@ -281,6 +281,7 @@ web/server/utils/        auth, media streaming, imports/, ai/, billing + Creem c
 web/server/tasks/        Scheduled Nitro tasks (daily storage usage report)
 web/shared/              Types and helpers shared by client and server (plan limits, formatting)
 web/tests/               Backend unit tests (bun test)
+highlights/              Cloud highlights Worker (FilmContainer DO, StorageGateway, Workers AI) and Python/ffmpeg engine
 ios/                     SwiftUI app
 android/                 Kotlin + Compose app
 ripper/                  Tauri desktop VHS capture app
@@ -297,6 +298,16 @@ Set the server-only `VHS_geocoding_locationiq_key` for [LocationIQ](https://loca
 Google Photos imports run on the server, so they keep going when the user leaves the page or closes the browser. `POST /api/imports/:provider/jobs` stores an `import_jobs` row and one `import_items` row per picked video or photo in D1, then sends one `IMPORTS` queue message per item. The consumer (one message at a time, up to four in parallel) claims the item with a 20-minute lease, refreshes the Google token with the stored refresh token, streams the file into R2 in equal 8 MiB multipart parts and marks the item done. Transient failures (network, 5xx, 429) are attempted up to three times in total; others (lost Google access, plan limits) fail the item, and the import page offers to retry failed items. Google media URLs expire after an hour, so older items are re-listed from the picking session first. The `imports:resume` task re-sends items whose message was lost or whose lease ran out. The import page polls `GET /api/imports/:provider/jobs` for progress.
 
 Without the queue binding (Bun, or the local Worker preview), items run in-process and the resume task continues them every minute (Bun) or every five minutes (Worker cron). Each queue invocation has 15 minutes of wall time; the CPU used to copy a file is small, but very large videos on slow Google downloads can exceed that and fail after three attempts. File size follows the plan limit (2 GB Free, 10 GB Premium).
+
+## Cloud highlights
+
+Cloud album highlights render highlight films on Cloudflare instead of on the user's phone. The feature is **off by default** (`VHS_highlights_enabled=false`) and is only available on Cloudflare Workers (Bun/VPS builds leave it disabled).
+
+- **Architecture:** the public Worker owns the job state machine in D1 (`highlight_jobs`, `highlight_usage`, `media_analysis`, `highlight_consents`) and drives each step through the `vhsfamily-highlights` queue (`HIGHLIGHT_STEPS`) plus the `highlights:sweep` cron (every five minutes). A separate private Worker (`highlights/`, bound via service binding `HIGHLIGHTS`, no public route) owns the `FilmContainer` Durable Object, `StorageGateway` (scoped R2 access with no internet or credentials in the container) and Workers AI calls.
+- **Settings:** defaults live under `highlights` in `web/settings.json` and can be overridden with `VHS_highlights_*` (see `web/.env.example`): feature toggle, monthly film/edit/concurrency/item limits, per-film/per-family/monthly USD caps, model names and token prices for `title`, `caption` and `judge` (empty or `off` disables a model step), container instance size/pricing, draft retention days, and consent version. Invalid settings fail safe by disabling the feature.
+- **Enabling in production:** `web/wrangler.toml` does not declare the `HIGHLIGHTS` binding or `vhsfamily-highlights` queue by default so merges stay safe while off. Set the GitHub Actions repository variable `VHS_BUILD_HIGHLIGHTS=true` to create the queue (if missing), build and deploy `vhsfamily-highlights` with its container image, and wire the bindings into the public Worker. The feature remains dormant until `VHS_highlights_enabled=true` is also set in runtime settings / Infisical.
+- **Monitoring:** `GET /api/internal/admin/highlights` (`requireAdmin`) reports aggregate counts by state/error and the current UTC month's spend and caps, with no private identifiers.
+- **Migration rollback:** migration `0010_early_inertia` only adds four new tables (`highlight_consents`, `highlight_jobs`, `highlight_usage`, `media_analysis`) with no backfill or changes to existing tables. To roll back, stop the app, switch back to the previous revision, and drop those four tables.
 
 ## Account and family deletion
 
