@@ -57,6 +57,7 @@ test("SetMeUp loads Infisical once at startup and fills only missing or empty VH
         assert.equal(settings.sharedCloudflareToken, "test-cloudflare-token")
         assert.equal(settings.public.site.url, "https://vhsfamily.com")
         assert.equal(settings.infisical.clientSecret, "")
+        assert.equal(settings.infisicalLoaded, true)
         assert.equal(settings.infisical.environment, "test")
         assert.equal(JSON.parse(process.env.__VHS_INFISICAL_SETTINGS).VHS.infisical, undefined)
         assert.equal(JSON.parse(process.env.__VHS_INFISICAL_SETTINGS).VHS.UNRELATED, undefined)

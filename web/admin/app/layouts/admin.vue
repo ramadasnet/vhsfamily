@@ -7,7 +7,7 @@ const siteUrl = useRuntimeConfig().public.siteUrl
 const admin = useState<AdminMe | null>("admin-account", () => null)
 const forbidden = useState("admin-forbidden", () => false)
 const {clear} = useUserSession()
-const links = [{label: "Dashboard", to: "/admin"}, {label: "Families", to: "/admin/families"}, {label: "Users", to: "/admin/users"}, {label: "Subscriptions", to: "/admin/subscriptions"}]
+const links = [{label: "Dashboard", to: "/admin"}, {label: "Families", to: "/admin/families"}, {label: "Users", to: "/admin/users"}, {label: "Subscriptions", to: "/admin/subscriptions"}, {label: "Settings", to: "/admin/settings"}]
 const menuOpen = ref(false)
 const menu = ref<HTMLDialogElement | null>(null)
 const menuButton = ref<HTMLButtonElement | null>(null)

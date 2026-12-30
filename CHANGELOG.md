@@ -1,5 +1,9 @@
 # Changelog
 
+## 26.533.2346
+
+- NEW! Added a read-only Settings page in the VHS Family admin showing all active backend settings and their `VHS_*` keys, with secret values redacted to configured or not set.
+
 ## 26.533.2134
 
 - Added the cloud album highlights service and API (disabled by default).
