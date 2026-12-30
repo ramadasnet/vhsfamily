@@ -24,6 +24,13 @@ function matchesFilter(item: AdminSettingItem): boolean {
     return true
 }
 
+function displayValue(item: AdminSettingItem): string {
+    if (item.secret) return item.configured ? "Configured" : "Not set"
+    if (item.type === "boolean") return item.value ? "Enabled" : "Disabled"
+    if (item.type === "string" && item.value === "") return "Not set"
+    return String(item.value ?? "")
+}
+
 function matchesSearch(item: AdminSettingItem, group: AdminSettingGroup, term: string): boolean {
     if (!term) return true
     const haystack = [
@@ -31,6 +38,7 @@ function matchesSearch(item: AdminSettingItem, group: AdminSettingGroup, term: s
         item.label,
         item.envKey,
         item.key,
+        displayValue(item),
         item.secret ? "" : String(item.value ?? ""),
         item.effectiveValue ?? ""
     ].join(" ").toLowerCase()
