@@ -47,10 +47,15 @@ const providerLabels: Record<string, string> = {google: "Google", apple: "Apple"
 /** Removes embedded userinfo credentials from a URL string without altering clean URLs. */
 function sanitizeUrl(value: string): string {
     const parsed = URL.parse(value)
-    if (!parsed || (!parsed.username && !parsed.password)) return value
-    parsed.username = ""
-    parsed.password = ""
-    return parsed.href
+    if (parsed) {
+        if (!parsed.username && !parsed.password) return value
+        parsed.username = ""
+        parsed.password = ""
+        return parsed.href
+    }
+    return value
+        .replace(/([a-zA-Z][a-zA-Z0-9+.-]*:\/\/)[^/?#]*@/g, "$1")
+        .replace(/^(\s*\/\/)[^/?#]*@/, "$1")
 }
 
 /** Checks whether a secret setting holds any non-empty credential value. */

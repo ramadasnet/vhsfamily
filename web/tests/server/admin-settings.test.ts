@@ -83,6 +83,10 @@ describe("admin settings allowlist and redaction", () => {
         settings.infisical.projectId = "proj-123"
         settings.public.site.url = `https://${canaries[23]!}:${canaries[24]!}@vhsfamily.com`
         settings.ai.base.url = `https://${canaries[23]!}:${canaries[24]!}@gateway.example.com/v1`
+        settings.infisical.siteUrl = `https://${canaries[23]!}:${canaries[24]!}@bad host:99999/api`
+        settings.oauth.google.redirect.url = `https://${canaries[23]!}:${canaries[24]!}@example.com:invalid/callback`
+        settings.mail.from = "noreply@vhsfamily.com"
+        settings.admin.emails = "admin@vhsfamily.com"
 
         const result = buildAdminSettings(settings)
         const serialized = JSON.stringify(result)
@@ -90,6 +94,11 @@ describe("admin settings allowlist and redaction", () => {
         for (const canary of canaries) {
             expect(serialized).not.toContain(canary)
         }
+        expect(result.infisical.siteUrl).toBe("https://bad host:99999/api")
+        const byKey = new Map(result.groups.flatMap((group) => group.items).map((item) => [item.key, item]))
+        expect(byKey.get("oauth.google.redirect.url")?.value).toBe("https://example.com:invalid/callback")
+        expect(byKey.get("mail.from")?.value).toBe("noreply@vhsfamily.com")
+        expect(byKey.get("admin.emails")?.value).toBe("admin@vhsfamily.com")
 
         const secretItems = result.groups.flatMap((group) => group.items).filter((item) => item.secret)
         expect(secretItems.length).toBe(23)
