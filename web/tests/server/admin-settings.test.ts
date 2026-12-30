@@ -197,6 +197,10 @@ describe("admin settings allowlist and redaction", () => {
         expect(result.source).toBe("infisical")
         expect(result.infisical.configured).toBe(true)
         expect(result.groups.find((g) => g.id === "infisical")?.status).toBe("Connected")
+        const clientSecret = result.groups.find((g) => g.id === "infisical")?.items.find((i) => i.key === "infisical.clientSecret")
+        expect(clientSecret?.configured).toBe(true)
+        expect(clientSecret?.isDefault).toBe(false)
+        expect(clientSecret?.value).toBeNull()
     })
 })
 

@@ -340,7 +340,7 @@ export const ADMIN_SETTING_GROUPS: SettingGroupDescriptor[] = [
             {key: "infisical.secretPath", envKey: "VHS_infisical_secretPath", label: "Secret path", type: "string", read: (s) => s.infisical.secretPath},
             {key: "infisical.projectId", envKey: "VHS_infisical_projectId", label: "Project ID", type: "string", read: (s) => s.infisical.projectId},
             {key: "infisical.clientId", envKey: "VHS_infisical_clientId", label: "Machine identity client ID", type: "string", secret: true, read: (s) => s.infisical.clientId},
-            {key: "infisical.clientSecret", envKey: "VHS_infisical_clientSecret", label: "Machine identity client secret", type: "string", secret: true, read: (s) => s.infisical.clientSecret},
+            {key: "infisical.clientSecret", envKey: "VHS_infisical_clientSecret", label: "Machine identity client secret", type: "string", secret: true, read: (s) => s.infisical.clientSecret || (s.infisicalLoaded ? "configured" : "")},
             {key: "infisical.required", envKey: "VHS_infisical_required", label: "Require Infisical at startup", type: "boolean", read: (s) => s.infisical.required}
         ]
     }
