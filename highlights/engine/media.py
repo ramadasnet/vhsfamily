@@ -37,7 +37,7 @@ def ffmpeg(*args: str, timeout: float = 900) -> bytes:
 
 @dataclass
 class Info:
-    """What rendering and analysis need to know about a video."""
+    """What rendering and analysis need to know about a video. Width and height are as shown, after rotation."""
 
     duration: float
     width: int
@@ -60,7 +60,10 @@ def probe(source: str) -> Info:
                 "-show_entries", "frame=pts_time", "-of", "csv=p=0", source], 120).decode().replace(",", " ").split()
     times = [float(k) for k in keys if k != "N/A"]
     gap = (times[-1] - times[0]) / (len(times) - 1) if len(times) > 1 else 12.0
-    return Info(duration, video["width"], video["height"], video.get("color_transfer") in HDR_TRANSFERS,
+    # Only the display matrix counts: ffmpeg turns the picture by it, and ignores the old "rotate" tag.
+    rotation = next((side["rotation"] for side in video.get("side_data_list", []) if "rotation" in side), 0)
+    width, height = (video["height"], video["width"]) if abs(round(float(rotation))) % 180 == 90 else (video["width"], video["height"])
+    return Info(duration, width, height, video.get("color_transfer") in HDR_TRANSFERS,
                 video.get("field_order", "progressive") not in ("progressive", "unknown"),
                 any(s["codec_type"] == "audio" for s in data["streams"]), gap)
 

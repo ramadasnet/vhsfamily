@@ -15,6 +15,12 @@ WINDOW = 5.0
 cv2.setNumThreads(1)
 
 
+def small(width: int, height: int) -> tuple[int, int]:
+    """The even size to measure at, with the long edge at WIDTH: upright pictures cost and score like wide ones."""
+    scale = WIDTH / max(width, height)
+    return max(2, round(width * scale / 2) * 2), max(2, round(height * scale / 2) * 2)
+
+
 def new_face_detector() -> cv2.FaceDetectorYN:
     """Finds where faces are. It has no notion of who they belong to."""
     return cv2.FaceDetectorYN.create("/models/yunet.onnx", "", (WIDTH, WIDTH), 0.7)
@@ -30,8 +36,8 @@ def frame_metrics(image: np.ndarray, faces: cv2.FaceDetectorYN) -> dict:
     faces.setInputSize((width, height))
     found = faces.detect(image)[1]
     face = max(found, key=lambda f: f[2] * f[3]) if found is not None else None
-    small = cv2.resize(grey, (9, 8), interpolation=cv2.INTER_AREA)
-    bits = (small[:, :-1] > small[:, 1:]).flatten()
+    tiny = cv2.resize(grey, (9, 8), interpolation=cv2.INTER_AREA)
+    bits = (tiny[:, :-1] > tiny[:, 1:]).flatten()
     return {
         "quality": 0.4 * sharpness + 0.25 * exposure + 0.2 * contrast,
         "dark": float(grey.mean()) < 18,
@@ -47,17 +53,17 @@ def read_media(source: str, info: Info) -> tuple[list[float], list[np.ndarray], 
     """Small frames about once a second, and mono sound, in one pass: reading from storage takes longer than decoding.
 
     Dense keyframes are used alone, as decoding 4K in full costs ten times more."""
-    height = max(2, round(WIDTH * info.height / info.width / 2) * 2)
+    width, height = small(info.width, info.height)
     keyframes = info.keyframe_gap <= 2.1
     step = max(1.0, info.keyframe_gap) if keyframes else 1.0
     with tempfile.NamedTemporaryFile(suffix=".pcm") as sound:
         command = ["ffmpeg", "-v", "error", "-nostdin", "-y", "-threads", "1", *reading(source), *(["-skip_frame", "nokey"] if keyframes else []), "-i", source,
-                   "-map", "0:v:0", "-vf", f"fps={1 / step:.5f},scale={WIDTH}:{height}", "-f", "rawvideo", "-pix_fmt", "bgr24", "pipe:1",
+                   "-map", "0:v:0", "-vf", f"fps={1 / step:.5f},scale={width}:{height}", "-f", "rawvideo", "-pix_fmt", "bgr24", "pipe:1",
                    *(["-map", "0:a:0", "-ac", "1", "-ar", "16000", "-f", "s16le", sound.name] if info.audio else [])]
         with subprocess.Popen(command, stdout=subprocess.PIPE, stderr=subprocess.DEVNULL) as process:
-            size, frames = WIDTH * height * 3, []
+            size, frames = width * height * 3, []
             while len(data := process.stdout.read(size)) == size:
-                frames.append(np.frombuffer(data, np.uint8).reshape(height, WIDTH, 3))
+                frames.append(np.frombuffer(data, np.uint8).reshape(height, width, 3))
         audio = np.fromfile(sound.name, np.int16).astype(np.float32) / 32768
     if not frames:
         raise MediaError("no frame could be decoded")
@@ -117,7 +123,7 @@ def analyze_photo(path: str, key: str, recorded_at: int | None = None) -> Moment
     image = cv2.imread(path, cv2.IMREAD_REDUCED_COLOR_4)
     if image is None:
         raise MediaError("unreadable photo")
-    image = cv2.resize(image, (WIDTH, max(2, round(WIDTH * image.shape[0] / image.shape[1]))), interpolation=cv2.INTER_AREA)
+    image = cv2.resize(image, small(image.shape[1], image.shape[0]), interpolation=cv2.INTER_AREA)
     frame = frame_metrics(image, new_face_detector())
     return Moment(key, "photo", 0.0, 0.0, frame["focus"], {
         "quality": frame["quality"], "face": float(frame["faces"] > 0), "face_area": frame["face_area"],

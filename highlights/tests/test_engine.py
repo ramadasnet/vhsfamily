@@ -6,7 +6,7 @@ from pathlib import Path
 
 import numpy as np
 
-from engine.analyze import analyze_photo, analyze_video
+from engine.analyze import analyze_photo, analyze_video, read_media
 from engine.media import MediaError, ffmpeg, photo_to_jpeg, probe, run
 from engine.moment import Moment
 from engine.render import check, render
@@ -93,6 +93,20 @@ class Films(unittest.TestCase):
         self.assertGreater(windows[0].metrics["loudness"], -40)
         self.assertTrue(np.isfinite(list(windows[0].metrics.values())).all())
         self.assertEqual(analyze_photo(str(self.folder / "photo.jpg"), "p").kind, "photo")
+
+    def test_rotated_video_is_measured_upright(self):
+        rotated, upright = str(self.folder / "rotated.mp4"), str(self.folder / "upright.mp4")
+        ffmpeg("-i", rotated, "-c:v", "libx264", "-preset", "ultrafast", "-crf", "10", "-g", "24", "-c:a", "copy", upright)
+        self.assertEqual((probe(rotated).width, probe(rotated).height), (720, 1280))
+        self.assertEqual(read_media(rotated, probe(rotated))[1][0].shape, (640, 360, 3))
+        turned, plain = analyze_video(rotated, "k")[0], analyze_video(upright, "k")[0]
+        self.assertAlmostEqual(turned.metrics["quality"], plain.metrics["quality"], delta=0.01)
+        self.assertLessEqual((turned.hash ^ plain.hash).bit_count(), 3)
+
+    def test_old_rotate_tag_is_ignored_like_ffmpeg_does(self):
+        tagged = self.folder / "tagged.mkv"
+        ffmpeg("-i", str(self.folder / "plain.mp4"), "-c", "copy", "-metadata:s:v", "rotate=90", str(tagged))
+        self.assertEqual((probe(str(tagged)).width, probe(str(tagged)).height), (1280, 720))
 
     def test_tiled_heic_decodes_whole(self):
         heic = self.folder / "tiled.heic"
