@@ -30,6 +30,7 @@ export function toInviteDTO(i: FamilyInvite, invitedByName: string, siteUrl: str
     invitedByName,
     expiresAt: i.expiresAt.getTime(),
     acceptedAt: i.acceptedAt?.getTime() ?? null,
+    emailedAt: i.emailedAt?.getTime() ?? null,
     createdAt: i.createdAt.getTime(),
   }
 }

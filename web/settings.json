@@ -48,6 +48,7 @@
     "cloudflare": {"account": {"id": ""}, "api": {"token": {"id": ""}}},
     "d1": {"database": {"id": ""}, "api": {"token": ""}},
     "r2": {"bucket": "vhsfamily-media", "api": {"token": {"value": "", "id": ""}}},
+    "mail": {"from": "invites@vhsfamily.com"},
     "smtp": {"host": "smtp.mx.cloudflare.net", "port": 465, "secure": true, "user": "api_token", "password": ""},
     "infisical": {
         "clientId": "",

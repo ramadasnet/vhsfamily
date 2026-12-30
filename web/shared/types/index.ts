@@ -73,7 +73,17 @@ export interface FamilyInviteDTO {
     invitedByName: string
     expiresAt: number
     acceptedAt: number | null
+    /** When the invitation email was sent; null when only the link exists. */
+    emailedAt: number | null
     createdAt: number
+}
+
+/** `limited`: too many invitation emails lately; `unavailable`: this server can't send email. */
+export type InviteEmailStatus = "sent" | "failed" | "limited" | "unavailable"
+
+/** A new invite, with what happened to its email; null when no address was given. */
+export interface CreatedInviteDTO extends FamilyInviteDTO {
+    emailStatus: InviteEmailStatus | null
 }
 
 export interface InvitePreviewDTO {

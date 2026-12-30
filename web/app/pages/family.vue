@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import type {FamilyInviteDTO, FamilyMemberDTO} from "~~/shared/types"
+import type {CreatedInviteDTO, FamilyInviteDTO, FamilyMemberDTO} from "~~/shared/types"
 
 const {t, date} = useI18n()
 useSeoMeta({title: () => t("family.title")})
@@ -44,18 +44,24 @@ async function rename() {
 const inviteEmail = ref("")
 const creatingInvite = ref(false)
 const copied = ref<string | null>(null)
+const inviteNotice = ref<{sent: boolean; text: string} | null>(null)
 async function createInvite() {
     creatingInvite.value = true
+    inviteNotice.value = null
     try {
-        const invite = await $fetch<FamilyInviteDTO>("/api/family/invites", {method: "POST", body: {email: inviteEmail.value}})
+        const {email, emailStatus, ...invite} = await $fetch<CreatedInviteDTO>("/api/family/invites", {method: "POST", body: {email: inviteEmail.value}})
+        const sent = emailStatus === "sent"
+        if (email) inviteNotice.value = {sent, text: t(sent ? "family.emailSent" : emailStatus === "limited" ? "family.emailLimited" : "family.emailFailed", {email})}
         inviteEmail.value = ""
         await refreshInvites()
-        await copy(invite)
+        if (!sent) await copy(invite)
+    } catch {
+        inviteNotice.value ??= {sent: false, text: t("family.inviteFailed")}
     } finally {
         creatingInvite.value = false
     }
 }
-async function copy(invite: FamilyInviteDTO) {
+async function copy(invite: Pick<FamilyInviteDTO, "id" | "url">) {
     try {
         await navigator.clipboard.writeText(invite.url)
         copied.value = invite.id
@@ -149,16 +155,17 @@ const roleNames = computed(() => ({owner: t("family.roles.owner"), member: t("fa
             <form class="mt-3 flex flex-col gap-2 sm:flex-row" @submit.prevent="createInvite">
                 <input v-model="inviteEmail" type="email" :placeholder="$t('family.emailPlaceholder')" class="flex-1 rounded-sm border border-ink/15 bg-surface-2 px-3 py-2 text-sm outline-none placeholder:text-muted focus:border-brand" />
                 <button type="submit" class="rounded-sm bg-brand px-5 py-2 text-sm font-bold text-white transition hover:bg-brand-dark disabled:opacity-50" :disabled="creatingInvite">
-                    {{ creatingInvite ? $t("family.creating") : $t("family.createInvite") }}
+                    {{ inviteEmail.trim() ? $t(creatingInvite ? "family.sending" : "family.sendInvite") : $t(creatingInvite ? "family.creating" : "family.createInvite") }}
                 </button>
             </form>
+            <p v-if="inviteNotice" :role="inviteNotice.sent ? 'status' : 'alert'" class="mt-3 rounded-sm border px-3 py-2 text-sm break-words" :class="inviteNotice.sent ? 'border-sage/40 bg-sage/10 text-sage' : 'border-red-800/30 bg-red-500/10 text-red-800'">{{ inviteNotice.text }}</p>
 
             <ul v-if="invites.length" class="mt-4 space-y-2">
                 <li v-for="inv in invites" :key="inv.id" class="flex flex-wrap items-center gap-3 rounded-md border border-ink/15 bg-surface-2 px-4 py-3">
-                    <div class="min-w-0 flex-1">
+                    <div class="w-full min-w-0 sm:w-auto sm:flex-1">
                         <p class="truncate font-mono text-xs text-ink">{{ inv.url }}</p>
-                        <p class="text-xs text-muted">
-                            <template v-if="inv.email">{{ $t("family.forEmail", {email: inv.email}) }} · </template>{{ $t("family.invitedBy", {name: inv.invitedByName}) }} · {{ $t("family.expires", {date: date(inv.expiresAt)}) }}
+                        <p class="text-xs break-words text-muted">
+                            <template v-if="inv.email">{{ $t(inv.emailedAt ? "family.emailedTo" : "family.forEmailUnsent", {email: inv.email}) }} · </template>{{ $t("family.invitedBy", {name: inv.invitedByName}) }} · {{ $t("family.expires", {date: date(inv.expiresAt)}) }}
                         </p>
                     </div>
                     <button type="button" class="rounded-sm bg-ink/5 px-3 py-1.5 text-xs font-semibold hover:bg-ink/5" @click="copy(inv)">{{ copied === inv.id ? $t("common.copied") : $t("common.copy") }}</button>

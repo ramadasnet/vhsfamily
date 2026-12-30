@@ -1,5 +1,9 @@
 # Changelog
 
+## 26.533.1001
+
+- NEW! Enter an email address when inviting someone to your family, and VHS Family emails the invitation. Works on the website and in the iOS and Android apps; the link is still there to copy or share.
+
 ## 26.533.303
 
 - The Features page now lists photo uploads, and inviting and managing family members in the iOS and Android apps.

@@ -157,9 +157,15 @@ Rename `CLOUDFLARE_ACCOUNT_ID` → `VHS_cloudflare_account_id`, `CLOUDFLARE_D1_D
 
 ### Outbound email
 
-The transport defaults to Cloudflare SMTP (`smtp.mx.cloudflare.net:465`, implicit TLS, user `api_token`). Set `VHS_smtp_password` or use `CLOUDFLARE_API_TOKEN` with **Email Sending: Edit**. Configure a sender domain in Cloudflare; free-plan recipients must be verified. A custom `VHS_smtp_host` or `VHS_smtp_user` never receives the shared token. Use `VHS_smtp_port` and `VHS_smtp_secure` to configure the relay; when implicit TLS is disabled the transport requires STARTTLS. No invite emails are sent automatically.
+VHS Family emails family invitations. When someone enters an address on the Family page or in the mobile apps, `POST /api/family/invites` saves the invite, sends the email and returns the link with an `emailStatus`: `sent` (accepted by the mail service, not yet proof of delivery), `failed`, `limited` or `unavailable`. The link works in every case, and an invite without an address sends nothing.
 
-The public Worker does not use this SMTP transport. If server-side email is added to the Worker, use a Worker-compatible HTTPS sending API (such as Cloudflare Email Sending) or a separately verified Workers TCP integration. The current invite flow returns a link and does not send email.
+- **Sender:** `VHS_mail_from` (default `invites@vhsfamily.com`). Replies go to the contact address in `web/shared/legal/index.ts`.
+- **Worker:** uses the `EMAIL` [send binding](https://developers.cloudflare.com/email-service/configuration/send-bindings/) in `wrangler.toml`; it needs no token. Onboard the sender's domain under **Compute > Email Service > Email Sending**. The [Workers Paid plan](https://developers.cloudflare.com/email-service/platform/pricing/) is required to email any address: on Workers Free only verified destination addresses are accepted, and other invitations fail with `E_RECIPIENT_PLAN_RESTRICTED` in the Worker logs.
+- **Bun:** uses SMTP, by default Cloudflare's (`smtp.mx.cloudflare.net:465`, implicit TLS, user `api_token`). Set `VHS_smtp_password` or use `CLOUDFLARE_API_TOKEN` with **Email Sending: Edit**. A custom `VHS_smtp_host` or `VHS_smtp_user` never receives the shared token. Use `VHS_smtp_port` and `VHS_smtp_secure` to configure the relay; when implicit TLS is disabled the transport requires STARTTLS.
+- **Development:** sends only with an explicit `VHS_smtp_password`, because anyone who reaches a dev server can sign in as a dummy user. `wrangler dev --local` writes the emails to local files instead of sending them.
+- **Limits** (`web/server/utils/invite-email.ts`): 20 emails a day per user, 40 per family and 3 per address, and 10 minutes before a family can email the same address again. The `invite_emails` table counts them with hashed addresses and drops rows after a day, at the next email.
+
+Migration `0009_invite_emails` adds that table and the nullable `family_invites.emailed_at`, without a backfill. To roll it back in development or testing, stop the app, switch back to the previous revision, and drop the table and the column.
 
 ## Deploying the public app to Cloudflare Workers
 

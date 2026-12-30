@@ -1,6 +1,6 @@
-import type {D1Database, Queue, R2Bucket} from "@cloudflare/workers-types"
+import type {D1Database, Queue, R2Bucket, SendEmail} from "@cloudflare/workers-types"
 
-type Bindings = {DB: D1Database; BLOB: R2Bucket; IMPORTS?: Queue<{itemId: string}>}
+type Bindings = {DB: D1Database; BLOB: R2Bucket; IMPORTS?: Queue<{itemId: string}>; EMAIL?: SendEmail}
 
 export function workerBinding<Key extends keyof Bindings>(key: Key): NonNullable<Bindings[Key]> {
     const binding = optionalWorkerBinding(key)
