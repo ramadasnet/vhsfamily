@@ -69,3 +69,17 @@ export interface AdminSubscriptions extends AdminPage<AdminFamily & {ownerEmail:
     promoEndsAt: number
     premiumPromoActive: boolean
 }
+
+export interface AdminHighlights {
+    enabled: boolean
+    /** UTC month of `runs` and `cost`, `2026-12`. */
+    month: string
+    /** Films by state, and failed runs by error, over the last 90 days. */
+    states: Record<string, number>
+    errors: Record<string, number>
+    /** When the film in the making that has been quiet the longest last did something. */
+    oldestSignOfLife: number | null
+    runs: {films: number; edits: number; withoutFilm: number}
+    /** US dollars. */
+    cost: {spent: number; reserved: number; highestRun: number; monthlyLimit: number}
+}

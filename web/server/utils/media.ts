@@ -40,6 +40,8 @@ export const mediaKeys = {
     `families/${familyId}/photos/${photoId}/source.${ext.replace(/^\./, '') || 'jpg'}`,
   photoThumbnail: (familyId: string, photoId: string) => `families/${familyId}/photos/${photoId}/thumbnail.jpg`,
   albumCover: (familyId: string, albumId: string) => `families/${familyId}/albums/${albumId}/cover.png`,
+  /** Folder of one cloud film: temporary files and the film itself, which stays here once it is saved. */
+  highlight: (familyId: string, jobId: string) => `families/${familyId}/highlights/${jobId}`,
   albumStory: (familyId: string, albumId: string) => `families/${familyId}/albums/${albumId}/story.mp4`,
 }
 
