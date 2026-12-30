@@ -351,10 +351,26 @@ class Step {
             return 0
         }
 
-        const cut = this.job.nextCut
+        let cut = this.job.nextCut
         const wantsTitle = !!title.model && !this.job.title
         if ((wantsTitle || caption.model) && await this.mayAskModels()) {
-            const stills = await this.stills("words", cut.scenes.map((scene) => ({...scene, duration: scene.frames / 30})))
+            if (this.job.step !== "words") {
+                const scenes = await this.presentScenes(cut)
+                if (scenes.length !== cut.scenes.length) {
+                    cut = {...cut, scenes}
+                    await this.save({nextCut: cut})
+                }
+            }
+            let stills: {keys: string[]} | null
+            try {
+                stills = await this.stills("words", cut.scenes.map((scene) => ({...scene, duration: scene.frames / 30})))
+            } catch (error) {
+                if (error instanceof Overtaken || error instanceof Hopeless || this.job.attempt + 1 < MAX_ATTEMPTS) throw error
+                console.warn(`[highlights] ${this.job.id} words stills failed: ${reason(error)}`)
+                const stopped = this.job.step ? await this.stop() : {}
+                await this.save({...stopped, attempt: 0, state: "rendering", progress: 0.65, nextCut: cut})
+                return 0
+            }
             if (!stills) return POLL_SECONDS
             const {facts, language} = await filmFacts(this.job, cut)
             if (wantsTitle) {
@@ -371,19 +387,24 @@ class Step {
         return 0
     }
 
+    /** Leaves out moments whose photo or video was deleted since they were chosen. */
+    private async presentScenes(cut: CutList) {
+        const left = await db.select({id: videos.id}).from(videos).where(and(eq(videos.familyId, this.job.familyId), eq(videos.status, "ready"),
+            sql`${videos.id} in (select value from json_each(${JSON.stringify(cut.scenes.map((scene) => scene.mediaId))}))`))
+        const present = new Set(left.map((video) => video.id))
+        const scenes = cut.scenes.filter((scene) => present.has(scene.mediaId))
+        if (!scenes.length) throw new Hopeless("no_moments")
+        return scenes
+    }
+
     private async render() {
         const first = this.job.run === 1
         const begin = first ? 0.65 : 0
         const film = `${this.folder}/film-${this.job.run}.mp4`
         const id = `render-${this.job.run}`
         const result = this.job.work?.film ?? await this.operate<{video: number; bytes: number}>(id, async () => {
-            // Leaves out what was deleted since the moments were chosen.
             const cut = this.job.nextCut!
-            const left = await db.select({id: videos.id}).from(videos).where(and(eq(videos.familyId, this.job.familyId), eq(videos.status, "ready"),
-                sql`${videos.id} in (select value from json_each(${JSON.stringify(cut.scenes.map((scene) => scene.mediaId))}))`))
-            const present = new Set(left.map((video) => video.id))
-            const scenes = cut.scenes.filter((scene) => present.has(scene.mediaId))
-            if (!scenes.length) throw new Hopeless("no_moments")
+            const scenes = await this.presentScenes(cut)
             const music = cut.choice && await highlightMusicKey(cut.choice, this.job.familyId)
             await this.save({nextCut: {...cut, scenes, music}})
             return {read: [...new Set(scenes.map((scene) => scene.source)), ...(music ? [music] : [])], op: "render", cut: this.job.nextCut, output: film}
@@ -398,8 +419,16 @@ class Step {
         if (!still) return 1
         const poster = still.keys[0] ?? null
 
-        // A family deletion that started before the film was stored won't see it.
-        await ensureFamilyWritable(this.job.familyId, () => deleteHighlightFiles(this.job.familyId, this.job.id, [this.job.filmKey, this.job.posterKey]))
+        // A family deletion that started before the film was stored won't see it. A billing preflight can roll back and has not listed objects yet.
+        try {
+            await ensureFamilyWritable(this.job.familyId, async () => {
+                await this.save({work: null}).catch(() => {})
+                await deleteHighlightFiles(this.job.familyId, this.job.id, [this.job.filmKey, this.job.posterKey])
+            }, {allowBillingPreflight: true})
+        } catch (error) {
+            if (this.job.work) await this.save({work: null})
+            throw error
+        }
         await this.save({
             ...await this.stop(), state: "ready", progress: 1, error: null, cut: this.job.nextCut, nextCut: null, work: null,
             filmKey: film, posterKey: poster, filmBytes: result.bytes, filmSeconds: result.video, expiresAt: new Date(Date.now() + this.cfg.draft.days * 86_400_000)

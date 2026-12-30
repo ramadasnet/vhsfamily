@@ -193,6 +193,8 @@ const wake = (job: HighlightJob) => wakeHighlight(job).catch(() => console.warn(
 /** Changes a finished film and renders it again. The old one stays until the new one is ready. */
 export async function editHighlight(job: HighlightJob, family: Family, edit: z.infer<typeof highlightEdit>): Promise<HighlightJob> {
     const cfg = requireCloud(family)
+    const consent = job.requestedById ? await consentOf(job.requestedById) : undefined
+    if (consent?.version !== cfg.consent.version) throw refuse(409, "consent_required", "Agree to making films in the cloud first")
     if (job.state !== "ready" || !job.cut) throw refuse(409, "highlight_not_ready", "This film can't be changed now")
     if (edit.music) await requireMusic(edit.music, family.id)
     const scenes = new Map(job.cut.scenes.map((scene) => [scene.id, scene]))

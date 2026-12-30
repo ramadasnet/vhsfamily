@@ -378,6 +378,57 @@ describe("failures", () => {
         expect(await finished()).toMatchObject({state: "ready", posterUrl: null})
     })
 
+    test("media deleted before words stills is left out, and all deleted fails cleanly", async () => {
+        const film = await start()
+        during = (name) => { if (name === "choose") wait(61_000) }
+        await stepHighlight(queue.shift()!)
+        during = null
+        expect(await row(film.id)).toMatchObject({state: "choosing"})
+        expect((await row(film.id)).nextCut!.scenes.map((scene) => scene.mediaId)).toEqual(["album-photo", "album-video"])
+        await db.delete(tables.videos).where(eq(tables.videos.id, "album-photo"))
+        stored.delete("families/fam/videos/album-photo")
+        answers = (op, id) => op === "stills" && id === "words" && calls.at(-1)?.body.moments.some((m: any) => !stored.has(m.source))
+            ? {state: "failed", error: "404", cpuSeconds: 1} : undefined
+        await deliver()
+        const done = await call("get", "owner", {id: film.id})
+        expect(done).toMatchObject({state: "ready", title: "Waves"})
+        expect(done.scenes.map((scene) => scene.mediaId)).toEqual(["album-video"])
+        expect(calls.find((item) => item.name === "stills" && item.id === "words")!.body.moments.map((m: any) => m.source)).toEqual(["families/fam/videos/album-video"])
+
+        // When every chosen item is deleted before words stills, it fails with no_moments and refunds the allowance.
+        config.limit.films = 2
+        const empty = await start()
+        during = (name) => { if (name === "choose") wait(61_000) }
+        await stepHighlight(queue.shift()!)
+        during = null
+        await db.delete(tables.videos).where(eq(tables.videos.id, "album-video"))
+        stored.delete("families/fam/videos/album-video")
+        await deliver()
+        expect(await call("get", "owner", {id: empty.id})).toMatchObject({state: "failed", error: "no_moments"})
+        expect((await call<AlbumHighlightsResponse>("list", "owner", {id: "album"})).cloud.filmsLeft).toBe(1)
+    })
+
+    test("media deleted mid-words stills recovers on retry, and persistent words stills failure falls back to plain words", async () => {
+        const film = await start()
+        during = async (name, id) => {
+            if (name === "stills" && id === "words" && stored.has("families/fam/videos/album-photo")) {
+                await db.delete(tables.videos).where(eq(tables.videos.id, "album-photo"))
+                stored.delete("families/fam/videos/album-photo")
+            }
+        }
+        answers = (op, id, attempt) => op === "stills" && id === "words" && attempt === 1 ? {state: "failed", error: "404", cpuSeconds: 1} : undefined
+        await deliver()
+        const recovered = await call("get", "owner", {id: film.id})
+        expect(recovered).toMatchObject({state: "ready", title: "Waves"})
+        expect(recovered.scenes.map((scene) => scene.mediaId)).toEqual(["album-video"])
+
+        config.limit.films = 2
+        during = null
+        answers = (op, id) => op === "stills" && id === "words" ? {state: "failed", error: "404", cpuSeconds: 1} : undefined
+        expect(await finished()).toMatchObject({state: "ready", title: "Private name"})
+        expect(logged()).toContain("words stills failed")
+    })
+
     test("a lost message is sent again by the sweep, and a repeated one does nothing", async () => {
         const film = await start()
         const [message] = queue
@@ -602,6 +653,24 @@ describe("re-edit", () => {
         await deliver()
         expect((await call("get", "owner", {id: film.id})).scenes.map((scene) => scene.mediaId)).toEqual(["album-video"])
     })
+
+    test("requires active consent for the current version", async () => {
+        const film = await finished()
+        await call("withdraw", "owner")
+        expect(await code(call("edit", "owner", {id: film.id}, {title: "New"}))).toBe("consent_required")
+        expect(await ledger()).toHaveLength(1)
+        expect((await row(film.id)).state).toBe("ready")
+
+        await agree("owner")
+        config.consent.version = "2"
+        expect(await code(call("edit", "owner", {id: film.id}, {title: "New"}))).toBe("consent_required")
+        expect(await ledger()).toHaveLength(1)
+
+        await agree("owner")
+        expect(await code(call("edit", "owner", {id: film.id}, {title: "New"}))).toBe("ok")
+        await deliver()
+        expect(await call("get", "owner", {id: film.id})).toMatchObject({state: "ready", title: "New"})
+    })
 })
 
 describe("stopping, keeping and deleting", () => {
@@ -684,6 +753,43 @@ describe("stopping, keeping and deleting", () => {
             expect((await db.select().from(tables.mediaAnalysis)).length).toBe(what === "account" ? 3 : 0)
         })
     }
+
+    test("a billing preflight lets an in-flight render finish, while confirmed deletion clears cached work.film", async () => {
+        const preflight = await start()
+        during = async (name, id) => {
+            if (name === "stills" && id.startsWith("poster")) {
+                during = null
+                await db.update(tables.families).set({deletingAt: new Date(-Date.now())}).where(eq(tables.families.id, "fam"))
+            }
+        }
+        await deliver()
+        const done = await call("get", "owner", {id: preflight.id})
+        expect(done.state).toBe("ready")
+        expect(stored.has(done.filmUrl!.replace("signed:", ""))).toBe(true)
+
+        await db.update(tables.families).set({deletingAt: null}).where(eq(tables.families.id, "fam"))
+        config.limit.films = 2
+        calls = []
+        const confirmed = await start()
+        during = async (name, id) => {
+            if (name === "stills" && id.startsWith("poster")) {
+                during = null
+                await db.update(tables.families).set({deletingAt: new Date(Date.now())}).where(eq(tables.families.id, "fam"))
+            }
+        }
+        await stepHighlight(queue.shift()!)
+        expect([...stored].filter((key) => key.includes(confirmed.id))).toEqual([])
+        expect((await row(confirmed.id)).work).toBeNull()
+        expect((await row(confirmed.id)).attempt).toBe(1)
+
+        // If the retry runs after deletion clears, it re-renders instead of marking ready with a deleted file.
+        await db.update(tables.families).set({deletingAt: null}).where(eq(tables.families.id, "fam"))
+        await deliver()
+        const retried = await call("get", "owner", {id: confirmed.id})
+        expect(retried.state).toBe("ready")
+        expect(stored.has(retried.filmUrl!.replace("signed:", ""))).toBe(true)
+        expect(calls.filter((item) => item.name === "render")).toHaveLength(2)
+    })
 })
 
 test("monitoring shows counts and money, and nothing about a film", async () => {
