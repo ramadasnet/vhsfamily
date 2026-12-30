@@ -3,7 +3,7 @@ import {extend, flattenSettings} from "setmeup/lib/utils.js"
 import defaults from "../../settings.json"
 import devDefaults from "../../settings.development.json"
 
-type Settings = typeof defaults & {
+export type Settings = typeof defaults & {
     sharedCloudflareToken?: string
     session: {cookie?: typeof defaults.admin.defaults.session.cookie}
 }

@@ -69,3 +69,42 @@ export interface AdminSubscriptions extends AdminPage<AdminFamily & {ownerEmail:
     promoEndsAt: number
     premiumPromoActive: boolean
 }
+
+export interface AdminSettingItem {
+    key: string
+    envKey: string
+    label: string
+    type: "string" | "number" | "boolean"
+    secret: boolean
+    configured: boolean
+    value: string | number | boolean | null
+    defaultValue: string | number | boolean | null
+    effectiveValue?: string | null
+    isDefault: boolean
+}
+
+export interface AdminSettingGroup {
+    id: string
+    title: string
+    description: string
+    status?: string
+    items: AdminSettingItem[]
+}
+
+export interface AdminSettings {
+    readOnly: true
+    source: "infisical" | "environment"
+    infisical: {
+        configured: boolean
+        environment: string
+        secretPath: string
+        siteUrl: string
+    }
+    summary: {
+        total: number
+        customized: number
+        secretsTotal: number
+        secretsConfigured: number
+    }
+    groups: AdminSettingGroup[]
+}

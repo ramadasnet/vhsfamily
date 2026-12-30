@@ -19,6 +19,9 @@ describe("admin service boundary", () => {
 
     test("only forwards supported paths and methods", () => {
         expect(adminBackendPath("users", "GET")).toBe("users")
+        expect(adminBackendPath("settings", "GET")).toBe("settings")
+        expect(adminBackendPath("settings", "PATCH")).toBeNull()
+        expect(adminBackendPath("settings", "DELETE")).toBeNull()
         expect(adminBackendPath("users/b20a-4f2b", "PATCH")).toBe("users/b20a-4f2b")
         expect(adminBackendPath("families/b20a-4f2b", "DELETE")).toBe("families/b20a-4f2b")
         expect(adminBackendPath("stats", "DELETE")).toBeNull()

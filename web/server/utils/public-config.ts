@@ -2,9 +2,10 @@ import {useRuntimeConfig} from "nitropack/runtime"
 import {adminApiEnabled} from "./admin"
 import {configuredLoginProviders} from "./login-providers"
 import {runtimeSettings} from "./runtime-settings"
-import {loadSettings, readInfisicalSettings} from "./settings"
+import {getSettings, loadSettings, readInfisicalSettings, type Settings} from "./settings"
 
 let workerConfig: ReturnType<typeof runtimeSettings> | undefined
+let workerSettings: Settings | undefined
 let workerStartup: Promise<ReturnType<typeof runtimeSettings>> | undefined
 
 export function validatePublicConfig(
@@ -26,11 +27,13 @@ export function initWorkerConfig() {
         const preview = process.env.VHS_WORKER_PREVIEW === "true"
         const {infisical} = loadSettings(true, preview, false, {})
         const secrets = await readInfisicalSettings({...infisical, required: !preview})
-        const config = runtimeSettings(loadSettings(true, preview, false, secrets))
+        const settings = loadSettings(true, preview, false, secrets)
+        const config = runtimeSettings(settings)
         config.session.cookie.path ??= "/"
         config.session.cookie.httpOnly ??= true
         config.session.cookie.secure ??= !preview
         validatePublicConfig(config, preview)
+        workerSettings = settings
         workerConfig = config
         return config
     })().catch((error: unknown) => {
@@ -44,4 +47,9 @@ export function initWorkerConfig() {
 
 export function publicRuntimeConfig() {
     return workerConfig ?? useRuntimeConfig()
+}
+
+/** Returns the active live Settings snapshot (including Infisical and environment overrides). */
+export function activeSettings(): Settings {
+    return workerSettings ?? getSettings()
 }

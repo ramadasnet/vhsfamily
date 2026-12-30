@@ -2,7 +2,7 @@ import type {H3Event} from "h3"
 
 /** Allow only the operations provided by the Worker admin API. */
 export function adminBackendPath(path: string, method: string): string | null {
-    if (method === "GET" && /^(me|stats|subscriptions|families|users)$/.test(path)) return path
+    if (method === "GET" && /^(me|stats|subscriptions|families|users|settings)$/.test(path)) return path
     if (["GET", "PATCH", "DELETE"].includes(method) && /^(families|users)\/[a-zA-Z0-9_-]{1,128}$/.test(path)) return path
     return null
 }
