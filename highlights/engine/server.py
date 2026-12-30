@@ -110,7 +110,12 @@ def film(job: dict, progress) -> dict:
 
 OPERATIONS = {"analyze": analyze, "stills": stills, "choose": choice, "render": film}
 jobs: dict[str, dict] = {}
-starting = threading.Lock()
+guard = threading.Lock()  # Held for every change or copy of a job: its own threads change it while requests read it.
+
+
+def update(status: dict, **changes: object) -> None:
+    with guard:
+        status.update(changes)
 
 
 def cpu_seconds() -> float:
@@ -127,18 +132,15 @@ def work(job_id: str, job: dict) -> None:
 
     def watch() -> None:
         while not finished.wait(0.5):
-            status["memoryMb"] = max(status["memoryMb"], memory_used())
+            update(status, memoryMb=max(status["memoryMb"], memory_used()))
 
     threading.Thread(target=watch, daemon=True).start()
     try:
-        status["result"] = OPERATIONS[job["op"]](job, lambda part: status.update(progress=round(part, 3)))
-        status["state"] = "done"
+        outcome = {"state": "done", "result": OPERATIONS[job["op"]](job, lambda part: update(status, progress=round(part, 3)))}
     except Exception as error:  # The Worker decides whether to try again; it needs an answer whatever went wrong.
-        status["error"] = f"{type(error).__name__}: {error}"[:500]
-        status["state"] = "failed"
-    finally:
-        finished.set()
-        status.update(seconds=round(time.monotonic() - start, 2), cpuSeconds=round(cpu_seconds() - cpu, 2))
+        outcome = {"state": "failed", "error": f"{type(error).__name__}: {error}"[:500]}
+    finished.set()
+    update(status, **outcome, seconds=round(time.monotonic() - start, 2), cpuSeconds=round(cpu_seconds() - cpu, 2))
 
 
 class Handler(BaseHTTPRequestHandler):
@@ -153,7 +155,8 @@ class Handler(BaseHTTPRequestHandler):
     def do_GET(self) -> None:
         if self.path == "/health":
             return self.answer(200, {"cores": CORES, "memoryMb": memory_used()})
-        job = jobs.get(self.path.removeprefix("/jobs/"))
+        with guard:
+            job = dict(jobs.get(self.path.removeprefix("/jobs/"), {}))
         self.answer(200 if job else 404, job or {"error": "unknown job"})
 
     def do_POST(self) -> None:
@@ -161,11 +164,12 @@ class Handler(BaseHTTPRequestHandler):
         job = json.loads(self.rfile.read(int(self.headers["Content-Length"])))
         if job.get("op") not in OPERATIONS:
             return self.answer(400, {"error": "unknown operation"})
-        with starting:
+        with guard:
             if jobs.get(job_id, {}).get("state") not in ("running", "done"):
                 jobs[job_id] = {"state": "running", "progress": 0.0, "memoryMb": 0}
                 threading.Thread(target=work, args=(job_id, job), daemon=True).start()
-        self.answer(202, {"state": jobs[job_id]["state"]})
+            state = jobs[job_id]["state"]
+        self.answer(202, {"state": state})
 
     def log_message(self, *_: object) -> None:
         """No access log: keys would end up in it."""

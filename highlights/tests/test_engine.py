@@ -1,5 +1,6 @@
 """Runs inside the engine image: python3 -m unittest discover -s tests"""
 
+import json
 import tempfile
 import threading
 import time
@@ -9,7 +10,9 @@ from concurrent.futures import ThreadPoolExecutor
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
 from unittest.mock import patch
+from urllib.error import HTTPError
 from urllib.parse import urlsplit
+from urllib.request import urlopen
 
 import cv2
 import numpy as np
@@ -249,6 +252,38 @@ class Jobs(unittest.TestCase):
             for key in made[name]:
                 self.assertAlmostEqual(cv2.imdecode(np.frombuffer(Storage.files[f"/{key}"], np.uint8), 1).mean(), value + 20, delta=5)
         self.assertEqual(len(list(self.work.iterdir())), 4)  # Two photos and their JPEGs: no stills are left.
+
+    def test_a_job_read_while_it_ends_is_always_whole(self):
+        def operation(job: dict, progress) -> dict:
+            for step in range(20):
+                progress(step / 20)
+            if job["fail"]:
+                raise MediaError("no")
+            return {"value": 1}
+
+        engine = ThreadingHTTPServer(("127.0.0.1", 0), server.Handler)
+        threading.Thread(target=engine.serve_forever, daemon=True).start()
+        self.addCleanup(engine.server_close)
+        self.addCleanup(engine.shutdown)
+        address = f"http://127.0.0.1:{engine.server_port}/jobs/"
+
+        def follow(index: int) -> dict:
+            body = json.dumps({"op": "test", "fail": index % 2}).encode()
+            with urlopen(f"{address}{index}", body) as response:
+                self.assertEqual(response.status, 202)
+            while True:
+                with urlopen(f"{address}{index}") as response:
+                    status = json.load(response)
+                if status["state"] != "running":
+                    return status
+
+        with patch.dict(server.OPERATIONS, test=operation), patch.dict(server.jobs), ThreadPoolExecutor(8) as pool:
+            for index, status in enumerate(pool.map(follow, range(100))):
+                self.assertEqual((status["state"], "error" in status, "result" in status), ("failed", True, False) if index % 2 else ("done", False, True))
+                self.assertLessEqual({"seconds", "cpuSeconds", "memoryMb", "progress"}, status.keys())
+        with self.assertRaises(HTTPError) as missing:
+            urlopen(f"{address}unknown")
+        self.assertEqual(missing.exception.code, 404)
 
 
 def probe_size(path: Path) -> tuple[int, int]:
