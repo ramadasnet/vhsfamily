@@ -3,7 +3,7 @@ import { isLocale, negotiateLocale } from '../../../../shared/i18n'
 import type { CreatedInviteDTO } from '~~/shared/types'
 
 const schema = z.object({
-  email: z.string().trim().max(254).email().optional().or(z.literal('')),
+  email: z.string().trim().max(254).pipe(z.union([z.literal(''), z.string().email()])).optional(),
 })
 
 const INVITE_TTL_MS = 7 * 24 * 60 * 60 * 1000

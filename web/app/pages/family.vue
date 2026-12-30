@@ -49,7 +49,7 @@ async function createInvite() {
     creatingInvite.value = true
     inviteNotice.value = null
     try {
-        const {email, emailStatus, ...invite} = await $fetch<CreatedInviteDTO>("/api/family/invites", {method: "POST", body: {email: inviteEmail.value}})
+        const {email, emailStatus, ...invite} = await $fetch<CreatedInviteDTO>("/api/family/invites", {method: "POST", body: {email: inviteEmail.value.trim()}})
         const sent = emailStatus === "sent"
         if (email) inviteNotice.value = {id: invite.id, sent, text: t(sent ? "family.emailSent" : emailStatus === "limited" ? "family.emailLimited" : "family.emailFailed", {email})}
         inviteEmail.value = ""

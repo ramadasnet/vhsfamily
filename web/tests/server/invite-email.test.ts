@@ -77,7 +77,8 @@ test("an address gets the email, and the link comes back either way", async () =
     const [row] = await db.select().from(tables.familyInvites)
     expect(row!.emailedAt).toBeInstanceOf(Date)
 
-    expect(invite("not an address")).rejects.toThrow("Enter a valid email address")
+    await expect(invite("not an address")).rejects.toThrow("Enter a valid email address")
+    expect(await invite("   ")).toMatchObject({email: null, emailStatus: null, emailedAt: null, url: expect.stringContaining("https://vhs.example/invite/")})
     expect(await invite()).toMatchObject({email: null, emailStatus: null, emailedAt: null, url: expect.stringContaining("https://vhs.example/invite/")})
     expect(sent).toHaveLength(1)
 })
