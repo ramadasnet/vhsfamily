@@ -14,6 +14,7 @@ const INVITE_TTL_MS = 7 * 24 * 60 * 60 * 1000
  */
 export default defineEventHandler(async (event): Promise<CreatedInviteDTO> => {
   const { user, family } = await requireUser(event)
+  if (family.deletingAt) throw createError({ statusCode: 409, statusMessage: 'This family is being deleted' })
   // The apps show this message as it is.
   const { data: body } = await readValidatedBody(event, input => schema.safeParse(input))
   if (!body) throw createError({ statusCode: 400, statusMessage: 'Enter a valid email address' })

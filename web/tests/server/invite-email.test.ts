@@ -31,7 +31,7 @@ const mailSender = spyOn(mail, "mailSender").mockImplementation(() => send)
 const errors = spyOn(console, "error").mockImplementation(() => {})
 
 let user = {id: "ana", name: "Ana", locale: null as string | null}
-let family = {id: "silva", name: "Silva"}
+let family = {id: "silva", name: "Silva", deletingAt: null as Date | null}
 const globals = globalThis as Record<string, unknown>
 const stubs = {
     publicRuntimeConfig: () => ({mailFrom: "invites@vhs.example"}),
@@ -60,7 +60,7 @@ beforeEach(async () => {
     send = async (message) => { sent.push(message) }
     errors.mockClear()
     user = {id: "ana", name: "Ana", locale: null}
-    family = {id: "silva", name: "Silva"}
+    family = {id: "silva", name: "Silva", deletingAt: null}
     await db.delete(tables.inviteEmails)
     await db.delete(tables.families)
     await db.insert(tables.families).values([{id: "silva", name: "Silva"}, {id: "costa", name: "Costa"}])
@@ -80,6 +80,10 @@ test("an address gets the email, and the link comes back either way", async () =
     await expect(invite("not an address")).rejects.toThrow("Enter a valid email address")
     expect(await invite("   ")).toMatchObject({email: null, emailStatus: null, emailedAt: null, url: expect.stringContaining("https://vhs.example/invite/")})
     expect(await invite()).toMatchObject({email: null, emailStatus: null, emailedAt: null, url: expect.stringContaining("https://vhs.example/invite/")})
+    expect(sent).toHaveLength(1)
+
+    family.deletingAt = new Date()
+    await expect(invite("mom@example.com")).rejects.toThrow("This family is being deleted")
     expect(sent).toHaveLength(1)
 })
 
@@ -112,11 +116,11 @@ test("limits hold per address, user and family, also for parallel requests and r
 
     // Another family may write to the same address, up to the daily total.
     user = {id: "eva", name: "Eva", locale: null}
-    family = {id: "costa", name: "Costa"}
+    family = {id: "costa", name: "Costa", deletingAt: null}
     expect((await invite("mom@example.com")).emailStatus).toBe("sent")
 
     user = {id: "ana", name: "Ana", locale: null}
-    family = {id: "silva", name: "Silva"}
+    family = {id: "silva", name: "Silva", deletingAt: null}
     const byAna = await Promise.all(Array.from({length: inviteEmailLimits.perUser}, (_, i) => invite(`a${i}@example.com`)))
     expect(byAna.filter((result) => result.emailStatus === "sent")).toHaveLength(inviteEmailLimits.perUser - 1)
     user = {id: "rui", name: "Rui", locale: null}
