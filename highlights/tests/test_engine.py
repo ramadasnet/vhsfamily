@@ -89,7 +89,9 @@ class Films(unittest.TestCase):
         work = self.folder / "work"
         work.mkdir()
         fetch = lambda key, _: str(self.folder / key)
-        film = render(cut, work, fetch, self.folder / "film.mp4", workers=2)
+        steps: list[float] = []
+        film = render(cut, work, fetch, self.folder / "film.mp4", workers=2, progress=steps.append)
+        self.assertEqual(steps[-1], 1.0)
         first = check(film, cut)
         colours = run(["ffprobe", "-v", "error", "-select_streams", "v", "-skip_frame", "nokey", "-show_entries", "frame=pix_fmt,color_range,color_space", "-of", "default=nk=1:nw=1", str(film)])
         self.assertEqual(set(colours.decode().split()), {"yuv420p", "tv", "bt709"})
