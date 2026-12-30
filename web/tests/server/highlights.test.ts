@@ -600,6 +600,11 @@ describe("who may", () => {
         config.budget.family = -1
         await off()
         config.budget.family = 2
+        config.container.cores = 0
+        await off()
+        config.container.cores = 1.5
+        await off()
+        config.container.cores = 4
         bound = false
         await off()
         expect(calls).toEqual([])
