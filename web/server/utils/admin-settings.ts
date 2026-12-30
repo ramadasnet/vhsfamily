@@ -27,6 +27,8 @@ interface SettingGroupDescriptor {
 
 export interface AdminSettingsOptions {
     emailBinding?: boolean
+    isWorker?: boolean
+    isDev?: boolean
 }
 
 const providerLabels: Record<string, string> = {google: "Google", apple: "Apple", microsoft: "Microsoft"}
@@ -209,7 +211,8 @@ export const ADMIN_SETTING_GROUPS: SettingGroupDescriptor[] = [
         status: (s, _r, opts) => {
             if (!s.mail.from.trim()) return "Disabled"
             if (opts.emailBinding) return "Worker binding"
-            const smtpAuth = Boolean(s.smtp.password || (s.smtp.host === defaults.smtp.host && s.smtp.user === defaults.smtp.user && s.sharedCloudflareToken))
+            if (opts.isWorker) return "Not configured"
+            const smtpAuth = Boolean(s.smtp.password || (!opts.isDev && s.smtp.host === defaults.smtp.host && s.smtp.user === defaults.smtp.user && s.sharedCloudflareToken))
             return smtpAuth ? "SMTP ready" : "Not configured"
         },
         fields: [

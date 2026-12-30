@@ -135,6 +135,24 @@ describe("admin settings allowlist and redaction", () => {
         expect(result.groups.find((g) => g.id === "mail")?.status).toBe("Worker binding")
         expect(result.groups.find((g) => g.id === "geocoding")?.status).toBe("Disabled")
     })
+
+    test("matches mailSender() Worker and dev restrictions for email readiness", () => {
+        const settings = loadSettings(false, false, false)
+        settings.sharedCloudflareToken = "cf-shared-token"
+
+        // Workers without EMAIL binding never fall back to SMTP even if credentials exist.
+        expect(buildAdminSettings(settings, {isWorker: true, emailBinding: false}).groups.find((g) => g.id === "mail")?.status).toBe("Not configured")
+        settings.smtp.password = "explicit-pass"
+        expect(buildAdminSettings(settings, {isWorker: true, emailBinding: false}).groups.find((g) => g.id === "mail")?.status).toBe("Not configured")
+        expect(buildAdminSettings(settings, {isWorker: true, emailBinding: true}).groups.find((g) => g.id === "mail")?.status).toBe("Worker binding")
+
+        // Development blocks the shared Cloudflare token fallback without an explicit SMTP password.
+        settings.smtp.password = ""
+        expect(buildAdminSettings(settings, {isWorker: false, isDev: true}).groups.find((g) => g.id === "mail")?.status).toBe("Not configured")
+        expect(buildAdminSettings(settings, {isWorker: false, isDev: false}).groups.find((g) => g.id === "mail")?.status).toBe("SMTP ready")
+        settings.smtp.password = "explicit-pass"
+        expect(buildAdminSettings(settings, {isWorker: false, isDev: true}).groups.find((g) => g.id === "mail")?.status).toBe("SMTP ready")
+    })
 })
 
 describe("internal admin settings handler", () => {
