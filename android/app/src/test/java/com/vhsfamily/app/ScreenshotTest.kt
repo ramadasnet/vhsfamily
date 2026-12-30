@@ -116,13 +116,35 @@ class ScreenshotTest {
     }
 
     @Test
-    fun familySettings() = capture("family-settings") {
+    fun familySettings() = capture("family-settings") { FamilySettings() }
+
+    // Tall enough to show the invites, which sit below the fold of the scrolling sheet.
+    @Test
+    @Config(qualifiers = "+h1250dp")
+    fun familyInviteSent() = capture("family-invite-sent") { FamilySettings("sent") }
+
+    @Test
+    @Config(qualifiers = "+h1250dp")
+    fun familyInviteNotSent() = capture("family-invite-not-sent") { FamilySettings("failed") }
+
+    @Test
+    @Config(qualifiers = "+pt-rBR-h1250dp")
+    fun familyInviteLimitedPortuguese() = capture("family-invite-limited-pt-BR") { FamilySettings("limited") }
+
+    /** [emailStatus] is the result of the invite just created, if any. */
+    @Composable
+    private fun FamilySettings(emailStatus: String? = null) {
+        val invite = FamilyInviteDTO(
+            "i1", "tok", "mom@example.com", "https://vhsfamily.com/invite/tok", "Ana Ramadas", 1_800_000_000_000.0,
+            emailedAt = if (emailStatus == "sent") 1_799_000_000_000.0 else null, emailStatus = emailStatus,
+        )
         Box(Modifier.fillMaxSize().background(androidx.compose.material3.MaterialTheme.colorScheme.surface)) {
             FamilySettingsContent(
                 FamilySettingsUiState(
                     loading = false,
                     details = FamilyDetailsResponse(family, members, usage = PlanUsage(4, 12, 1_500_000_000.0, 2)),
-                    invites = listOf(FamilyInviteDTO("i1", "tok", "mom@example.com", "https://vhsfamily.com/invite/tok", "Ana Ramadas", 1_800_000_000_000.0)),
+                    invites = listOf(invite),
+                    emailedInvite = invite.takeIf { emailStatus != null },
                     currentUserId = user.id,
                     isOwner = true,
                 ),
