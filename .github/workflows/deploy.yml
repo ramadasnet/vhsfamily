@@ -33,6 +33,18 @@ jobs:
               run: bun run test
             - name: Check highlights service
               run: bunx --no-install tsc -p ../highlights && bun test ../highlights/tests
+            - uses: docker/setup-buildx-action@v4
+            - name: Build highlights engine image
+              uses: docker/build-push-action@v7
+              with:
+                  context: highlights
+                  load: true
+                  tags: highlights-engine:test
+                  cache-from: type=gha,scope=highlights-engine
+                  cache-to: type=gha,scope=highlights-engine,mode=max
+            - name: Test highlights engine
+              working-directory: highlights
+              run: docker run --rm --network none -e PYTHONDONTWRITEBYTECODE=1 -v "$PWD/tests:/app/tests:ro" highlights-engine:test python3 -m unittest discover -s tests
 
     build:
         needs: check
