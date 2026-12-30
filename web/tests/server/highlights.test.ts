@@ -616,6 +616,8 @@ describe("re-edit", () => {
     test("changes order, words, mood and moments, once, and replaces the old film only when it worked", async () => {
         const film = await finished()
         const [first, second] = film.scenes
+        await expect(call("edit", "owner", {id: film.id}, {})).rejects.toThrow()
+        await expect(call("edit", "owner", {id: film.id}, {unknown: true})).rejects.toThrow()
         expect(await code(call("edit", "owner", {id: film.id}, {scenes: [{id: "s9"}]}))).toBe("unknown_scene")
         expect(await code(call("edit", "owner", {id: film.id}, {scenes: [{id: "s1"}, {id: "s1"}]}))).toBe("unknown_scene")
         expect(await code(call("edit", "owner", {id: film.id}, {music: {kind: "track", id: "any"}}))).toBe("music_unavailable")

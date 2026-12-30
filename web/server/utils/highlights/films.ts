@@ -37,7 +37,7 @@ export const highlightEdit = z.object({
     music: music.optional(),
     /** The scenes to keep, in their new order. */
     scenes: z.array(z.object({id: z.string().max(16), caption: line(90).optional()})).min(1).max(100).optional()
-})
+}).refine((edit) => Object.values(edit).some((value) => value !== undefined), {message: "At least one edit field is required"})
 
 export const highlightAgreement = z.object({version: z.string().max(40), ai: z.boolean()})
 
