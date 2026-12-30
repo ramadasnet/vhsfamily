@@ -26,7 +26,7 @@ const groups = [
     { id: 'trips', available: ['ios', 'android'] },
   ] },
   { id: 'account', rows: [
-    { id: 'invite', available: ['web'] },
+    { id: 'invite', available: platforms },
     { id: 'billing', available: ['web'] },
     { id: 'languages', available: platforms },
   ] },
