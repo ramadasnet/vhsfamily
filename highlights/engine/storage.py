@@ -28,15 +28,24 @@ def download(key: str, target: Path) -> Path:
     return target
 
 
-def call(method: str, address: str, body: bytes = b"") -> dict:
-    with urlopen(Request(address, body, {"Content-Type": "application/octet-stream"}, method=method), timeout=300) as response:
+def call(method: str, address: str, body: bytes | None = b"", timeout: float = 300) -> dict:
+    headers = {"Content-Type": "application/octet-stream"} if body is not None else {}
+    with urlopen(Request(address, body, headers, method=method), timeout=timeout) as response:
         return json.loads(response.read() or b"{}")
 
 
 def upload(source: Path, key: str, content_type: str) -> None:
     upload_id = call("POST", f"{url(key)}?uploads&type={quote(content_type, '')}")["uploadId"]
-    parts = []
-    with source.open("rb") as file:
-        while block := file.read(PART):
-            parts.append(call("PUT", f"{url(key)}?uploadId={quote(upload_id, '')}&partNumber={len(parts) + 1}", block))
-    call("POST", f"{url(key)}?uploadId={quote(upload_id, '')}", json.dumps(parts).encode())
+    target = f"{url(key)}?uploadId={quote(upload_id, '')}"
+    try:
+        parts = []
+        with source.open("rb") as file:
+            while block := file.read(PART):
+                parts.append(call("PUT", f"{target}&partNumber={len(parts) + 1}", block))
+        call("POST", target, json.dumps(parts).encode())
+    except BaseException:
+        try:
+            call("DELETE", target, None, timeout=30)
+        except Exception:
+            pass
+        raise

@@ -32,6 +32,15 @@ export const objectResponse = (object: R2ObjectBody | R2Object | null, ranged: b
     return new Response(object.body, {status: ranged ? 206 : 200, headers})
 }
 
+const isRangeError = (error: unknown): boolean => {
+    if (typeof error === "object" && error !== null) {
+        const record = error as {code?: unknown; v4Code?: unknown; status?: unknown}
+        if (record.code === 10039 || record.v4Code === 10039 || record.status === 416) return true
+    }
+    const message = error instanceof Error ? error.message : String(error)
+    return /\(10039\)|range\b.*not satisfiable|invalid\s*range/i.test(message)
+}
+
 /** The container's only way out: `http://media.r2/<key>`. It holds no credentials, and can't name another family's file. */
 export class StorageGateway extends WorkerEntrypoint<GatewayEnv, GatewayProps> {
     override async fetch(request: Request): Promise<Response> {
@@ -46,7 +55,7 @@ export class StorageGateway extends WorkerEntrypoint<GatewayEnv, GatewayProps> {
             try {
                 return objectResponse(await this.env.MEDIA.get(key, {range: request.headers}), ranged)
             } catch (error) {
-                if (ranged) return new Response("Range not satisfiable", {status: 416})
+                if (ranged && isRangeError(error)) return new Response("Range not satisfiable", {status: 416})
                 throw error
             }
         }
@@ -61,8 +70,12 @@ export class StorageGateway extends WorkerEntrypoint<GatewayEnv, GatewayProps> {
             return Response.json({uploadId: upload.uploadId})
         }
         if (!uploadId) return new Response("Bad request", {status: 400})
-        if (request.method !== "PUT" && request.method !== "POST") return new Response("Method not allowed", {status: 405})
+        if (request.method !== "PUT" && request.method !== "POST" && request.method !== "DELETE") return new Response("Method not allowed", {status: 405})
         const upload = this.env.MEDIA.resumeMultipartUpload(key, uploadId)
+        if (request.method === "DELETE") {
+            await upload.abort()
+            return new Response(null, {status: 204})
+        }
         if (request.method === "PUT") return Response.json(await upload.uploadPart(Number(url.searchParams.get("partNumber")), await request.arrayBuffer()))
         await upload.complete(await request.json())
         return Response.json({ok: true})
