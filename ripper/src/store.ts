@@ -53,7 +53,8 @@ export async function initStore() {
   listeners = await Promise.all([
     events.onAuthChanged(me => {
       store.me = me
-      if (me) store.view = 'device'
+      // Signing in again must not lose a running capture or an unsent recording.
+      if (me) store.view = store.capture ? 'record' : store.session ? 'edit' : 'device'
       else store.view = 'login'
       store.notice = ''
     }),
@@ -76,10 +77,14 @@ export async function initStore() {
     }),
     events.onCaptureEnded(r => {
       store.capture = null
-      if (r.ok && store.view === 'record') {
-        store.session = { master: r.output, simulated: r.simulated, durationSec: 0, width: 0, height: 0 }
-        store.view = 'edit'
-      } else if (!r.ok) {
+      if (r.ok) {
+        // Whatever view is open, a new recording must never be left behind.
+        if (store.session?.master !== r.output) {
+          store.session = { master: r.output, simulated: r.simulated, durationSec: 0, width: 0, height: 0 }
+        }
+        if (r.error) store.notice = t('captureCutShort', { error: r.error.split('\n').pop() ?? '' })
+        if (store.me) store.view = 'edit'
+      } else {
         store.notice = r.error ? t('captureFailed', { error: r.error.split('\n').pop() ?? '' }) : t('captureFailedGeneric')
         store.view = 'device'
       }

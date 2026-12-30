@@ -39,10 +39,10 @@ pub struct App {
     pub capture: Mutex<Option<Capture>>,
     pub ffmpeg: Mutex<Option<Ffmpeg>>,
     pub ffmpeg_downloading: AtomicBool,
-    /// Set when the user starts a sign-in; deep-link codes are only accepted
-    /// while a login is pending, so a stray vhsfamily:// link can't silently
-    /// swap the signed-in account.
-    pub pending_login: AtomicBool,
+    /// Random `state` of the sign-in the user started. The site echoes it in
+    /// the deep link, so a vhsfamily:// link from anywhere else can't sign the
+    /// app into another account.
+    pub pending_login: Mutex<Option<String>>,
     pub queue: Notify,
 }
 
@@ -168,9 +168,9 @@ fn set_site_url(url: String, app: State<'_, Arc<App>>) -> Result<(), String> {
 #[tauri::command]
 fn start_login(app: State<'_, Arc<App>>) -> Result<(), String> {
     let site = app.store.lock().unwrap().settings.site_url.clone();
-    open::that(format!("{site}/auth/app")).map_err(|e| e.to_string())?;
-    app.pending_login.store(true, Ordering::SeqCst);
-    Ok(())
+    let login_state = Uuid::new_v4().simple().to_string();
+    *app.pending_login.lock().unwrap() = Some(login_state.clone());
+    open::that(format!("{site}/auth/app?state={login_state}")).map_err(|e| e.to_string())
 }
 
 #[tauri::command]
@@ -337,14 +337,16 @@ fn start_monitor(app: Arc<App>) {
 
         let c = slot.take().unwrap();
         let tail = c.stderr_tail.lock().unwrap().join("\n");
-        let ok = status.success() && c.output.exists();
+        // A capture that broke off (device unplugged, disk full) still holds
+        // everything recorded so far: hand it over with the error.
+        let ok = c.output.exists() && (status.success() || !stub);
         let _ = app.handle.emit(
             "capture-ended",
             serde_json::json!({
                 "ok": ok,
                 "output": c.output.to_string_lossy(),
                 "simulated": c.simulated,
-                "error": if ok { String::new() } else { tail },
+                "error": if status.success() { String::new() } else { tail },
             }),
         );
         return;
@@ -645,27 +647,24 @@ async fn restore_session(app: Arc<App>) {
 // App wiring: tray, deep link, single instance, window close-to-tray
 // ---------------------------------------------------------------------------
 
-/// Feeds a `vhsfamily://auth?code=…` URL (from deep link or forwarded argv)
-/// into the token exchange.
+/// Reads the code and state out of `vhsfamily://auth?code=…&state=…`.
+fn parse_auth_url(raw: &str) -> Option<(String, String)> {
+    let url = tauri::Url::parse(raw).ok().filter(|u| u.scheme() == "vhsfamily")?;
+    let param = |name: &str| url.query_pairs().find(|(k, v)| k == name && !v.is_empty()).map(|(_, v)| v.into_owned());
+    Some((param("code")?, param("state")?))
+}
+
+/// Feeds a sign-in URL (from deep link or forwarded argv) into the token
+/// exchange, if it answers the sign-in the user started here.
 fn handle_auth_url(app: &AppHandle, raw: &str) {
-    if !raw.starts_with("vhsfamily://") {
-        return;
-    }
-    let Some(code) = raw
-        .split("code=")
-        .nth(1)
-        .and_then(|s| s.split('&').next())
-        .filter(|s| !s.is_empty())
-        .map(|s| s.to_string())
-    else {
+    let Some((code, login_state)) = parse_auth_url(raw) else {
         return;
     };
     let Some(state) = app.try_state::<Arc<App>>() else {
         return;
     };
     let state = state.inner().clone();
-    // Ignore deep links that didn't follow an explicit Sign in click.
-    if !state.pending_login.swap(false, Ordering::SeqCst) {
+    if state.pending_login.lock().unwrap().take_if(|pending| *pending == login_state).is_none() {
         return;
     }
     tauri::async_runtime::spawn(async move {
@@ -717,7 +716,7 @@ pub fn run() {
                 capture: Mutex::new(None),
                 ffmpeg: Mutex::new(ffmpeg::locate(&data_dir)),
                 ffmpeg_downloading: AtomicBool::new(false),
-                pending_login: AtomicBool::new(false),
+                pending_login: Mutex::new(None),
                 queue: Notify::new(),
             });
             app.manage(state.clone());
@@ -816,4 +815,17 @@ pub fn run() {
         })
         .run(tauri::generate_context!())
         .expect("error while running VHS Ripper");
+}
+
+#[cfg(test)]
+mod tests {
+    use super::parse_auth_url;
+
+    #[test]
+    fn auth_links_need_a_code_and_the_state() {
+        assert_eq!(parse_auth_url("vhsfamily://auth?code=a%2Bb&state=s1"), Some(("a+b".into(), "s1".into())));
+        assert_eq!(parse_auth_url("vhsfamily://auth?code=a"), None);
+        assert_eq!(parse_auth_url("vhsfamily://auth?state=s1"), None);
+        assert_eq!(parse_auth_url("https://vhsfamily.com/auth?code=a&state=s1"), None);
+    }
 }
