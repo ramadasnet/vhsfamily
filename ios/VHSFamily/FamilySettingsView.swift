@@ -269,6 +269,7 @@ struct FamilySettingsView: View {
         do {
             try await session.api.send("/api/family/invites/\(invite.id)", method: "DELETE")
             invites.removeAll { $0.id == invite.id }
+            if emailedInvite?.id == invite.id { emailedInvite = nil }
         } catch {
             self.error = error.localizedDescription
         }

@@ -193,7 +193,11 @@ fun FamilySettingsRoute(onDismiss: () -> Unit) {
                     state = state.copy(busyInviteId = invite.id, error = null)
                     try {
                         app.api.requestNoContent("/api/family/invites/${invite.id}", "DELETE")
-                        state = state.copy(busyInviteId = null, invites = state.invites.filterNot { it.id == invite.id })
+                        state = state.copy(
+                            busyInviteId = null,
+                            invites = state.invites.filterNot { it.id == invite.id },
+                            emailedInvite = state.emailedInvite?.takeIf { it.id != invite.id },
+                        )
                     } catch (error: ApiException) {
                         state = state.copy(busyInviteId = null, error = error.message)
                     }
