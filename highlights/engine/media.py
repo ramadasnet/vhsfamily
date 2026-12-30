@@ -122,7 +122,8 @@ def photo_to_jpeg(source: Path, target: Path) -> Path:
     """Decodes any photo upright to JPEG. HEIC goes through libheif: ffmpeg would silently return a single tile.
 
     [target] only appears once it is complete, and never when decoding fails."""
-    head = source.read_bytes()[:12]
+    with source.open("rb") as file:
+        head = file.read(12)
     with tempfile.TemporaryDirectory(dir=target.parent) as folder:
         made = Path(folder) / target.name
         if head[4:8] == b"ftyp" and head[8:12] not in (b"avif", b"avis"):
