@@ -1,0 +1,119 @@
+"""Runs inside the engine image: python3 -m unittest discover -s tests"""
+
+import tempfile
+import unittest
+from pathlib import Path
+
+import numpy as np
+
+from engine.analyze import analyze_photo, analyze_video
+from engine.media import MediaError, ffmpeg, photo_to_jpeg, probe, run
+from engine.moment import Moment
+from engine.render import check, render
+from engine.select import choose, cut_list, shortlist
+
+BASE = {"quality": 0.5, "face": 0.0, "face_area": 0.0, "motion": 0.0, "loudness": -100.0, "speech": 0.0, "dark": 0.0}
+
+
+def moment(source="a", start=0.0, hash=0, kind="video", recorded_at=None, judged=None, **metrics):
+    return Moment(source, kind, start, 5.0 if kind == "video" else 0.0, (0.5, 0.5), BASE | metrics, hash, recorded_at, judged or {})
+
+
+class Selection(unittest.TestCase):
+    def test_chronological_without_duplicates_or_junk(self):
+        same = moment("b", hash=0b111, quality=0.6, recorded_at=2)
+        moments = [moment("a", hash=0, quality=0.7, recorded_at=9), same, moment("c", hash=(1 << 40) - 1, recorded_at=1),
+                   moment("d", hash=(1 << 63) - 1 << 1, judged={"keep": 1.0, "junk": 0.9})]
+        self.assertEqual([m.source for m in choose(moments, 30, "warm", 0.5)], ["c", "a"])
+
+    def test_judge_changes_the_choice_only_when_it_answered(self):
+        plain, liked = moment("a", quality=0.8), moment("b", hash=(1 << 40) - 1, quality=0.4, judged={"keep": 1.0})
+        self.assertEqual(choose([plain, liked], 4, "warm", 0.0)[0].source, "a")
+        self.assertEqual(choose([plain, liked], 4, "warm", 0.8)[0].source, "b")
+
+    def test_shortlist_leaves_room_for_every_source(self):
+        tape = [moment("tape", start=i * 5, quality=0.6) for i in range(100)]
+        self.assertIn("clip", {m.source for m in shortlist([*tape, moment("clip", quality=0.55)], 10)})
+
+    def test_neighbouring_moments_become_one_scene(self):
+        cut = cut_list([moment("a", 5), moment("a", 10), moment("a", 40), moment("b", 45)], 30, "warm", "T")
+        self.assertEqual([(s["source"], s["start"]) for s in cut["scenes"]], [("a", 5), ("a", 40), ("b", 45)])
+        self.assertGreater(cut["scenes"][0]["frames"], cut["scenes"][1]["frames"])
+
+    def test_length_is_exact(self):
+        for mood in ("warm", "upbeat", "calm"):
+            cut = cut_list([moment(str(i)) for i in range(12)], 40, mood, "T")
+            self.assertLessEqual(cut["card"] + sum(s["frames"] - cut["fade"] for s in cut["scenes"]), 40 * 30)
+            self.assertTrue(all(s["frames"] > 2 * cut["fade"] for s in cut["scenes"]))
+
+
+class Films(unittest.TestCase):
+    """Renders awkward formats for real: 4K HDR, rotated, interlaced non-square VHS, silent, HEIC and damaged files."""
+
+    @classmethod
+    def setUpClass(cls):
+        cls.temporary = tempfile.TemporaryDirectory()
+        cls.folder = folder = Path(cls.temporary.name)
+        tone = ["-f", "lavfi", "-i", "sine=f=440:d=6"]
+        ffmpeg("-f", "lavfi", "-i", "testsrc2=s=1280x720:r=24000/1001:d=6", *tone, "-c:v", "libx264", "-preset", "ultrafast", "-g", "24", "-c:a", "aac", str(folder / "plain.mp4"))
+        ffmpeg("-display_rotation", "90", "-i", str(folder / "plain.mp4"), "-c", "copy", str(folder / "rotated.mp4"))
+        ffmpeg("-i", str(folder / "plain.mp4"), "-an", "-c", "copy", str(folder / "silent.mp4"))
+        ffmpeg("-f", "lavfi", "-i", "testsrc2=s=3840x2160:r=30:d=3", "-vf", "format=yuv420p10le", "-c:v", "libx265", "-preset", "ultrafast",
+               "-x265-params", "log-level=error:colorprim=bt2020:transfer=arib-std-b67:colormatrix=bt2020nc", "-tag:v", "hvc1", str(folder / "hdr.mov"))
+        ffmpeg("-f", "lavfi", "-i", "testsrc2=s=720x576:r=50:d=6", *tone, "-vf", "interlace,setsar=16/15", "-flags", "+ildct+ilme", "-c:v", "mpeg2video", "-b:v", "5M", "-c:a", "mp2", str(folder / "vhs.mpg"))
+        ffmpeg("-f", "lavfi", "-i", "testsrc2=s=4032x3024:d=1", "-frames:v", "1", str(folder / "photo.jpg"))
+        ffmpeg("-i", str(folder / "plain.mp4"), "-f", "lavfi", "-i", "sine=d=20", "-map", "0:v", "-map", "1:a", "-c:v", "copy", "-c:a", "aac", str(folder / "long-sound.mp4"))
+        (folder / "broken.mp4").write_bytes((folder / "plain.mp4").read_bytes()[:2000])
+
+    @classmethod
+    def tearDownClass(cls):
+        cls.temporary.cleanup()
+
+    def test_every_format_renders_to_an_exact_film_and_resumes(self):
+        names = ["plain.mp4", "rotated.mp4", "silent.mp4", "hdr.mov", "vhs.mpg", "photo.jpg"]
+        moments = [moment(n, kind="photo" if n.endswith("jpg") else "video", start=0.5) for n in names]
+        cut = cut_list(moments, 24, "nostalgic", "Grandma's 80th: 100% \\ 'fun' %{pts}", "Lisbon", music="plain.mp4")
+        cut["scenes"][0]["caption"] = "It's [here]; a:b,c"
+        work = self.folder / "work"
+        work.mkdir()
+        fetch = lambda key, _: str(self.folder / key)
+        film = render(cut, work, fetch, self.folder / "film.mp4", workers=2)
+        first = check(film, cut)
+        colours = run(["ffprobe", "-v", "error", "-select_streams", "v", "-skip_frame", "nokey", "-show_entries", "frame=pix_fmt,color_range,color_space", "-of", "default=nk=1:nw=1", str(film)])
+        self.assertEqual(set(colours.decode().split()), {"yuv420p", "tv", "bt709"})
+        stamps = {p.name: p.stat().st_mtime_ns for p in work.glob("scene-*.mkv")}
+        film.unlink()
+        (work / "part-002-b.mp4").unlink()
+        self.assertEqual(check(render(cut, work, fetch, film, workers=2), cut)["frames"], first["frames"])
+        self.assertEqual(stamps, {p.name: p.stat().st_mtime_ns for p in work.glob("scene-*.mkv")})
+
+    def test_analysis_measures_video_and_photo(self):
+        windows = analyze_video(str(self.folder / "plain.mp4"), "k")
+        self.assertEqual(len(windows), 1)
+        self.assertGreater(windows[0].metrics["loudness"], -40)
+        self.assertTrue(np.isfinite(list(windows[0].metrics.values())).all())
+        self.assertEqual(analyze_photo(str(self.folder / "photo.jpg"), "p").kind, "photo")
+
+    def test_tiled_heic_decodes_whole(self):
+        heic = self.folder / "tiled.heic"
+        try:
+            run(["heif-enc", "-q", "50", "--cut-tiles", "512", str(self.folder / "photo.jpg"), "-o", str(heic)])
+        except MediaError:
+            self.skipTest("no HEVC encoder for libheif in this image")
+        info = probe_size(photo_to_jpeg(heic, self.folder / "heic.jpg"))
+        self.assertEqual(info, (4032, 3024))
+
+    def test_sound_longer_than_the_picture_is_ignored(self):
+        self.assertAlmostEqual(probe(str(self.folder / "long-sound.mp4")).duration, 6, delta=0.1)
+
+    def test_damaged_file_is_an_error_not_a_crash(self):
+        with self.assertRaises(MediaError):
+            probe(str(self.folder / "broken.mp4"))
+
+
+def probe_size(path: Path) -> tuple[int, int]:
+    return tuple(int(v) for v in run(["ffprobe", "-v", "error", "-show_entries", "stream=width,height", "-of", "csv=p=0", str(path)]).decode().strip().split(","))
+
+
+if __name__ == "__main__":
+    unittest.main()
