@@ -23,8 +23,10 @@ export const objectResponse = (object: R2ObjectBody | R2Object | null, ranged: b
         return new Response(null, {headers})
     }
     const range = object.range as {offset?: number; length?: number; suffix?: number} | undefined
-    const start = range?.suffix !== undefined ? object.size - range.suffix : (range?.offset ?? 0)
-    const length = range?.suffix ?? range?.length ?? object.size - start
+    const suffix = range?.suffix !== undefined ? Math.min(range.suffix, object.size) : undefined
+    const start = suffix !== undefined ? object.size - suffix : Math.min(range?.offset ?? 0, object.size)
+    const length = Math.max(0, Math.min(suffix ?? range?.length ?? object.size - start, object.size - start))
+    if (ranged && (object.size === 0 || length === 0)) return new Response("Range not satisfiable", {status: 416})
     headers.set("content-length", String(length))
     if (ranged) headers.set("content-range", `bytes ${start}-${start + length - 1}/${object.size}`)
     return new Response(object.body, {status: ranged ? 206 : 200, headers})

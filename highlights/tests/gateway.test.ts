@@ -9,7 +9,7 @@ mock.module("cloudflare:workers", () => ({
         ) {}
     }
 }))
-const {StorageGateway} = await import("../src/gateway")
+const {StorageGateway, objectResponse} = await import("../src/gateway")
 
 const file = new Uint8Array(1000)
 const bucket = {
@@ -50,6 +50,25 @@ test("answers partial reads the way ffmpeg expects", async () => {
         headers: {range: "bytes=-50"}
     })
     expect(end.headers.get("content-range")).toBe("bytes 950-999/1000")
+    const largeSuffix = await request("families/a/one.mp4", {
+        headers: {range: "bytes=-5000"}
+    })
+    expect([largeSuffix.status, largeSuffix.headers.get("content-range"), largeSuffix.headers.get("content-length")]).toEqual([206, "bytes 0-999/1000", "1000"])
+    const pastEnd = await request("families/a/one.mp4", {
+        headers: {range: "bytes=900-5000"}
+    })
+    expect([pastEnd.status, pastEnd.headers.get("content-range"), pastEnd.headers.get("content-length")]).toEqual([206, "bytes 900-999/1000", "100"])
+    expect(
+        objectResponse(
+            {
+                size: 0,
+                httpEtag: '"e"',
+                writeHttpMetadata: () => {},
+                body: new Uint8Array(0)
+            } as any,
+            true
+        ).status
+    ).toBe(416)
     expect((await request("families/a/one.mp4")).status).toBe(200)
     expect((await request("families/a/one.mp4", {headers: {range: "bytes=5000-"}})).status).toBe(416)
     expect((await request("missing")).status).toBe(404)
