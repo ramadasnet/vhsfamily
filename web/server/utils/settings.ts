@@ -5,10 +5,11 @@ import devDefaults from "../../settings.development.json"
 
 export type Settings = typeof defaults & {
     sharedCloudflareToken?: string
+    infisicalLoaded?: boolean
     session: {cookie?: typeof defaults.admin.defaults.session.cookie}
 }
 
-type InfisicalSettings = {VHS?: Record<string, unknown>; CLOUDFLARE?: {API?: {TOKEN?: string}}}
+type InfisicalSettings = {loaded?: boolean; VHS?: Record<string, unknown>; CLOUDFLARE?: {API?: {TOKEN?: string}}}
 
 export async function loadStartupSecrets() {
     // The bundled preload and the Nuxt dev child share this snapshot without another Infisical request.
@@ -37,7 +38,7 @@ export async function readInfisicalSettings({required, ...options}: Settings["in
     const settings = Object.fromEntries(Object.entries(loaded ?? {}).filter(([key]) => Object.hasOwn(defaults, key)))
     extend(loaded?.VHS, settings, true)
     delete settings.infisical
-    return {VHS: settings, CLOUDFLARE: {API: {TOKEN: loaded?.CLOUDFLARE?.API?.TOKEN}}}
+    return {loaded: true, VHS: settings, CLOUDFLARE: {API: {TOKEN: loaded?.CLOUDFLARE?.API?.TOKEN}}}
 }
 
 export function loadSettings(
@@ -53,6 +54,7 @@ export function loadSettings(
     if (admin) store.loadJson(settings.admin.defaults)
     if (includeEnv) {
         infisical ??= JSON.parse(process.env.__VHS_INFISICAL_SETTINGS ?? "{}") as InfisicalSettings
+        settings.infisicalLoaded = Boolean(infisical.loaded)
         store.loadJson(infisical, {rootKey: "VHS"})
         const emptyOverrides = flattenSettings(infisical.VHS, "VHS_")
             .map(([key]) => key)

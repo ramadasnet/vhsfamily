@@ -29,6 +29,17 @@ export interface AdminSettingsOptions {
     emailBinding?: boolean
     isWorker?: boolean
     isDev?: boolean
+    infisicalLoaded?: boolean
+}
+
+function isInfisicalActive(settings: Settings, opts: AdminSettingsOptions): boolean {
+    if (opts.infisicalLoaded !== undefined) return opts.infisicalLoaded
+    return Boolean(
+        settings.infisicalLoaded ||
+        (isSecretConfigured(settings.infisical.clientId) &&
+            isSecretConfigured(settings.infisical.clientSecret) &&
+            settings.infisical.projectId.trim())
+    )
 }
 
 const providerLabels: Record<string, string> = {google: "Google", apple: "Apple", microsoft: "Microsoft"}
@@ -273,7 +284,7 @@ export const ADMIN_SETTING_GROUPS: SettingGroupDescriptor[] = [
         id: "infisical",
         title: "Infisical",
         description: "Bootstrap configuration used to load secrets and overrides at startup.",
-        status: (s) => (isSecretConfigured(s.infisical.clientId) && isSecretConfigured(s.infisical.clientSecret) && s.infisical.projectId.trim() ? "Connected" : "Inactive"),
+        status: (s, _r, opts) => (isInfisicalActive(s, opts) ? "Connected" : "Inactive"),
         fields: [
             {key: "infisical.siteUrl", envKey: "VHS_infisical_siteUrl", label: "Infisical site URL", type: "string", read: (s) => s.infisical.siteUrl},
             {key: "infisical.environment", envKey: "VHS_infisical_environment", label: "Environment", type: "string", read: (s) => s.infisical.environment},
@@ -289,11 +300,7 @@ export const ADMIN_SETTING_GROUPS: SettingGroupDescriptor[] = [
 /** Builds the read-only, secret-redacted settings payload for the admin dashboard. */
 export function buildAdminSettings(settings: Settings, opts: AdminSettingsOptions = {}): AdminSettings {
     const runtime = runtimeSettings(settings)
-    const infisicalConfigured = Boolean(
-        isSecretConfigured(settings.infisical.clientId) &&
-        isSecretConfigured(settings.infisical.clientSecret) &&
-        settings.infisical.projectId.trim()
-    )
+    const infisicalConfigured = isInfisicalActive(settings, opts)
 
     let total = 0
     let customized = 0

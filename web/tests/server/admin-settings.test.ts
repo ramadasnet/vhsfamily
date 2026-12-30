@@ -153,6 +153,18 @@ describe("admin settings allowlist and redaction", () => {
         settings.smtp.password = "explicit-pass"
         expect(buildAdminSettings(settings, {isWorker: false, isDev: true}).groups.find((g) => g.id === "mail")?.status).toBe("SMTP ready")
     })
+
+    test("reports Infisical as active on Bun even after preload clears VHS_infisical_clientSecret", () => {
+        const settings = loadSettings(true, false, false, {loaded: true, VHS: {public: {site: {url: "https://vhsfamily.com"}}}})
+        settings.infisical.clientId = "client-id"
+        settings.infisical.clientSecret = ""
+        settings.infisical.projectId = "proj-123"
+
+        const result = buildAdminSettings(settings)
+        expect(result.source).toBe("infisical")
+        expect(result.infisical.configured).toBe(true)
+        expect(result.groups.find((g) => g.id === "infisical")?.status).toBe("Connected")
+    })
 })
 
 describe("internal admin settings handler", () => {
