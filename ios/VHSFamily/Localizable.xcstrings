@@ -3378,18 +3378,130 @@
         }
       }
     },
-    "Share a link to invite someone to %@.": {
+    "Enter an email to send an invitation to %@, or leave it empty to create a link you can share.": {
       "localizations": {
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Share a link to invite someone to %@."
+            "value": "Enter an email to send an invitation to %@, or leave it empty to create a link you can share."
           }
         },
         "pt-BR": {
           "stringUnit": {
             "state": "translated",
-            "value": "Compartilhe um link para convidar alguém para %@."
+            "value": "Informe um e-mail para enviar um convite para %@ ou deixe em branco para criar um link e compartilhar."
+          }
+        }
+      }
+    },
+    "Send invitation": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Send invitation"
+          }
+        },
+        "pt-BR": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Enviar convite"
+          }
+        }
+      }
+    },
+    "Invitation sent to %@. If it doesn't show up in a few minutes, check the spam folder or share the link below.": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Invitation sent to %@. If it doesn't show up in a few minutes, check the spam folder or share the link below."
+          }
+        },
+        "pt-BR": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Convite enviado para %@. Se não chegar em alguns minutos, verifique a pasta de spam ou compartilhe o link abaixo."
+          }
+        }
+      }
+    },
+    "The invitation was not emailed to %@. Share the link below instead.": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "The invitation was not emailed to %@. Share the link below instead."
+          }
+        },
+        "pt-BR": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "O convite não foi enviado por e-mail para %@. Compartilhe o link abaixo."
+          }
+        }
+      }
+    },
+    "The invitation was not emailed to %@: too many invitations were sent recently. Share the link below instead.": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "The invitation was not emailed to %@: too many invitations were sent recently. Share the link below instead."
+          }
+        },
+        "pt-BR": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "O convite não foi enviado por e-mail para %@: muitos convites foram enviados recentemente. Compartilhe o link abaixo."
+          }
+        }
+      }
+    },
+    "Emailed to %@": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Emailed to %@"
+          }
+        },
+        "pt-BR": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Enviado para %@"
+          }
+        }
+      }
+    },
+    "For %@ (not emailed)": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "For %@ (not emailed)"
+          }
+        },
+        "pt-BR": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Para %@ (não enviado por e-mail)"
+          }
+        }
+      }
+    },
+    "Sending…": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Sending…"
+          }
+        },
+        "pt-BR": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Enviando…"
           }
         }
       }

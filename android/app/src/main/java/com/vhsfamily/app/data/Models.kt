@@ -55,6 +55,10 @@ data class FamilyInviteDTO(
     val expiresAt: Double,
     val acceptedAt: Double? = null,
     val createdAt: Double = 0.0,
+    /** When the invitation email was sent; null when only the link exists. */
+    val emailedAt: Double? = null,
+    /** Only in the answer to a new invite: "sent", "limited", or another reason the email didn't go out. */
+    val emailStatus: String? = null,
 )
 
 @Serializable

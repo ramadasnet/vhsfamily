@@ -152,6 +152,8 @@ class ApiClient(private val context: Context, private val settings: AppSettings)
 
     private suspend fun send(path: String, method: String, body: String?): String = withContext(Dispatchers.IO) {
         val builder = Request.Builder().url(resolve(path))
+            // The server writes invitation emails in this language when the user hasn't saved one.
+            .header("Accept-Language", context.resources.configuration.locales[0].toLanguageTag())
             .method(method, body?.toRequestBody(JSON) ?: if (method == "GET") null else ByteArray(0).toRequestBody(JSON))
         val bearer = token
         bearer?.let { builder.header("Authorization", "Bearer $it") }

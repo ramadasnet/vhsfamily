@@ -108,10 +108,25 @@ export const familyInvites = sqliteTable(
     expiresAt: integer({ mode: 'timestamp_ms' }).notNull(),
     acceptedAt: integer({ mode: 'timestamp_ms' }),
     acceptedById: text().references(() => users.id, { onDelete: 'set null' }),
+    /** When the invitation email was handed to the mail service; null when only the link exists. */
+    emailedAt: integer({ mode: 'timestamp_ms' }),
     createdAt: timestamp(),
   },
   t => [uniqueIndex('invites_token_uidx').on(t.token), index('invites_family_idx').on(t.familyId)],
 )
+
+/**
+ * Invitation emails of the last day, kept apart from the invites, users and families so that revoking
+ * or deleting one doesn't reset the sending limits (see server/utils/invite-email.ts, which also removes older rows).
+ */
+export const inviteEmails = sqliteTable('invite_emails', {
+  id: text().primaryKey(),
+  userId: text().references(() => users.id, { onDelete: 'set null' }),
+  familyId: text().references(() => families.id, { onDelete: 'set null' }),
+  /** SHA-256 of the lowercased address. */
+  recipientHash: text().notNull(),
+  createdAt: timestamp(),
+})
 
 // ---------------------------------------------------------------------------
 // Media

@@ -22,6 +22,10 @@ migrations_table = "_hub_migrations"
 binding = "BLOB"
 bucket_name = "vhsfamily-media"
 
+# Invitation emails. The sender domain (VHS_mail_from) must be onboarded in Cloudflare Email Sending.
+[[send_email]]
+name = "EMAIL"
+
 # Background imports (Google Photos): one picked item per message. Create the queue once with
 # `bunx wrangler queues create vhsfamily-imports` before deploying.
 [[queues.producers]]

@@ -7,6 +7,7 @@ import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
@@ -84,6 +85,8 @@ data class FamilySettingsUiState(
     val savedName: Boolean = false,
     val creatingInvite: Boolean = false,
     val inviteCreatedCount: Int = 0,
+    /** The last invite created with an email address, to tell whether that email went out. */
+    val emailedInvite: FamilyInviteDTO? = null,
     val busyMemberId: String? = null,
     val busyInviteId: String? = null,
     val copiedInviteId: String? = null,
@@ -168,15 +171,16 @@ fun FamilySettingsRoute(onDismiss: () -> Unit) {
             },
             onCreateInvite = { email ->
                 scope.launch {
-                    state = state.copy(creatingInvite = true, error = null)
+                    state = state.copy(creatingInvite = true, emailedInvite = null, error = null)
                     try {
                         val invite: FamilyInviteDTO = app.api.request("/api/family/invites", "POST", CreateInviteBody(email.trim()))
                         state = state.copy(
                             creatingInvite = false,
                             inviteCreatedCount = state.inviteCreatedCount + 1,
                             invites = listOf(invite) + state.invites,
+                            emailedInvite = invite.takeIf { !it.email.isNullOrBlank() },
                         )
-                        copyInvite(invite)
+                        if (invite.emailStatus != "sent") copyInvite(invite)
                     } catch (error: ApiException) {
                         state = state.copy(creatingInvite = false, error = error.message)
                     }
@@ -189,7 +193,11 @@ fun FamilySettingsRoute(onDismiss: () -> Unit) {
                     state = state.copy(busyInviteId = invite.id, error = null)
                     try {
                         app.api.requestNoContent("/api/family/invites/${invite.id}", "DELETE")
-                        state = state.copy(busyInviteId = null, invites = state.invites.filterNot { it.id == invite.id })
+                        state = state.copy(
+                            busyInviteId = null,
+                            invites = state.invites.filterNot { it.id == invite.id },
+                            emailedInvite = state.emailedInvite?.takeIf { it.id != invite.id },
+                        )
                     } catch (error: ApiException) {
                         state = state.copy(busyInviteId = null, error = error.message)
                     }
@@ -338,7 +346,23 @@ fun FamilySettingsContent(
                 ) {
                     Icon(Icons.Outlined.PersonAdd, null, Modifier.size(18.dp))
                     Spacer(Modifier.size(8.dp))
-                    Text(stringResource(if (state.creatingInvite) R.string.family_creating_invite else R.string.family_create_invite))
+                    val label = if (inviteEmail.isBlank()) {
+                        if (state.creatingInvite) R.string.family_creating_invite else R.string.family_create_invite
+                    } else {
+                        if (state.creatingInvite) R.string.family_sending_invite else R.string.family_send_invite
+                    }
+                    Text(stringResource(label))
+                }
+                state.emailedInvite?.let { invite ->
+                    val email = invite.email.orEmpty()
+                    when (invite.emailStatus) {
+                        "sent" -> Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                            Icon(Icons.Outlined.CheckCircle, null, tint = Tape, modifier = Modifier.size(18.dp))
+                            Text(stringResource(R.string.family_invite_sent, email), color = Tape, style = MaterialTheme.typography.bodySmall)
+                        }
+                        "limited" -> ErrorBanner(stringResource(R.string.family_invite_limited, email))
+                        else -> ErrorBanner(stringResource(R.string.family_invite_not_sent, email))
+                    }
                 }
                 if (state.invites.isNotEmpty()) {
                     val dateFormat = remember { DateFormat.getDateInstance(DateFormat.MEDIUM) }
@@ -347,11 +371,13 @@ fun FamilySettingsContent(
                         Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
                             Text(invite.url, style = Mono, maxLines = 1, overflow = TextOverflow.Ellipsis)
                             val detail = buildString {
-                                invite.email?.takeIf { it.isNotBlank() }?.let { append(it).append(" · ") }
+                                invite.email?.takeIf { it.isNotBlank() }?.let {
+                                    append(stringResource(if (invite.emailedAt != null) R.string.family_invite_emailed_to else R.string.family_invite_not_emailed, it)).append(" · ")
+                                }
                                 append(stringResource(R.string.family_invite_expires, dateFormat.format(Date(invite.expiresAt.toLong()))))
                             }
                             Text(detail, style = MaterialTheme.typography.bodySmall, color = Secondary)
-                            Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                            FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                                 FilledTonalButton(onClick = { onCopyInvite(invite) }) {
                                     Icon(Icons.Outlined.ContentCopy, null, Modifier.size(16.dp))
                                     Spacer(Modifier.size(6.dp))

@@ -30,6 +30,10 @@ struct FamilyInviteDTO: Codable, Identifiable, Sendable {
     let expiresAt: Double
     let acceptedAt: Double?
     let createdAt: Double
+    /// When the invitation email was sent; nil when only the link exists.
+    let emailedAt: Double?
+    /// Only in the answer to a new invite: "sent", "limited", or another reason the email didn't go out.
+    let emailStatus: String?
 }
 
 struct FamilyDetailsResponse: Codable, Sendable {
