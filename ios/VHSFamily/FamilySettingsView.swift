@@ -12,6 +12,8 @@ struct FamilySettingsView: View {
     @State private var savedName = false
     @State private var inviteEmail = ""
     @State private var creatingInvite = false
+    /// The last invite created with an email address, to tell whether that email went out.
+    @State private var emailedInvite: FamilyInviteDTO?
     @State private var copiedInviteID: String?
     @State private var busyInviteID: String?
     @State private var busyMemberID: String?
@@ -22,6 +24,20 @@ struct FamilySettingsView: View {
             return details.members.contains { $0.id == userID && $0.role == "owner" }
         }
         return session.user?.role == "owner"
+    }
+
+    private var inviteButtonTitle: String {
+        if inviteEmail.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty {
+            return creatingInvite ? String(localized: "Creating…") : String(localized: "Create invite link")
+        }
+        return creatingInvite ? String(localized: "Sending…") : String(localized: "Send invitation")
+    }
+
+    private func inviteDetail(_ invite: FamilyInviteDTO, expiry: String) -> String {
+        let expires = String(localized: "Expires \(expiry)")
+        guard let email = invite.email else { return expires }
+        let recipient = invite.emailedAt != nil ? String(localized: "Emailed to \(email)") : String(localized: "For \(email) (not emailed)")
+        return "\(recipient) · \(expires)"
     }
 
     var body: some View {
@@ -109,7 +125,7 @@ struct FamilySettingsView: View {
                 }
 
                 Section {
-                    Text("Share a link to invite someone to \(details.family.name).")
+                    Text("Enter an email to send an invitation to \(details.family.name), or leave it empty to create a link you can share.")
                         .font(.caption)
                         .foregroundStyle(.secondary)
                     TextField("Email (optional)", text: $inviteEmail)
@@ -119,9 +135,21 @@ struct FamilySettingsView: View {
                     Button {
                         Task { await createInvite() }
                     } label: {
-                        Label(creatingInvite ? String(localized: "Creating…") : String(localized: "Create invite link"), systemImage: "person.badge.plus")
+                        Label(inviteButtonTitle, systemImage: "person.badge.plus")
                     }
                     .disabled(creatingInvite)
+                    if let invite = emailedInvite, let email = invite.email {
+                        switch invite.emailStatus {
+                        case "sent":
+                            Label("Invitation sent to \(email). If it doesn't show up in a few minutes, check the spam folder or share the link below.", systemImage: "checkmark.circle")
+                                .font(.caption)
+                                .foregroundStyle(Color.tape)
+                        case "limited":
+                            ErrorBanner(message: String(localized: "The invitation was not emailed to \(email): too many invitations were sent recently. Share the link below instead."))
+                        default:
+                            ErrorBanner(message: String(localized: "The invitation was not emailed to \(email). Share the link below instead."))
+                        }
+                    }
                     ForEach(invites) { invite in
                         VStack(alignment: .leading, spacing: 8) {
                             Text(invite.url)
@@ -129,7 +157,7 @@ struct FamilySettingsView: View {
                                 .lineLimit(1)
                                 .truncationMode(.middle)
                             let expiry = Date(timeIntervalSince1970: invite.expiresAt / 1000).formatted(date: .abbreviated, time: .omitted)
-                            Text(invite.email.map { "\($0) · \(String(localized: "Expires \(expiry)"))" } ?? String(localized: "Expires \(expiry)"))
+                            Text(inviteDetail(invite, expiry: expiry))
                                 .font(.caption2)
                                 .foregroundStyle(.secondary)
                             HStack(spacing: 12) {
@@ -212,6 +240,7 @@ struct FamilySettingsView: View {
 
     private func createInvite() async {
         creatingInvite = true
+        emailedInvite = nil
         error = nil
         defer { creatingInvite = false }
         do {
@@ -223,8 +252,11 @@ struct FamilySettingsView: View {
             )
             inviteEmail = ""
             invites.insert(invite, at: 0)
-            UIPasteboard.general.string = invite.url
-            copiedInviteID = invite.id
+            emailedInvite = invite.email == nil ? nil : invite
+            if invite.emailStatus != "sent" {
+                UIPasteboard.general.string = invite.url
+                copiedInviteID = invite.id
+            }
         } catch {
             self.error = error.localizedDescription
         }
