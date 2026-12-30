@@ -77,7 +77,7 @@ const en = {
         },
         rows: {
             albums: "Browse and create albums",
-            upload: "Upload videos",
+            upload: "Upload videos and photos",
             queue: "Background uploads with retry",
             google: "Import from Google Photos",
             manage: "Edit or delete albums and videos",

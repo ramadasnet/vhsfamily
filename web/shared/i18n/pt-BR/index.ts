@@ -79,7 +79,7 @@ const ptBR: Messages = {
         },
         rows: {
             albums: "Navegar e criar álbuns",
-            upload: "Enviar vídeos",
+            upload: "Enviar vídeos e fotos",
             queue: "Envio em segundo plano com reenvio",
             google: "Importar do Google Fotos",
             manage: "Editar ou excluir álbuns e vídeos",

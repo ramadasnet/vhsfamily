@@ -1,6 +1,6 @@
 {
     "name": "vhsfamily",
-    "version": "26.531.201",
+    "version": "26.533.303",
     "private": true,
     "type": "module",
     "packageManager": "bun@1.4.5",
@@ -29,7 +29,7 @@
         "aws4fetch": "^1.0.20",
         "drizzle-orm": "^0.45.4",
         "exifr": "^7.1.3",
-        "iron-webcrypto": "^2.0.0",
+        "iron-webcrypto": "^2.0.2",
         "nodemailer": "^11.4.1",
         "nuxt": "^4.7.1",
         "nuxt-auth-utils": "^0.5.34",

@@ -1,5 +1,10 @@
 # Changelog
 
+## 26.533.303
+
+- The Features page now lists photo uploads, and inviting and managing family members in the iOS and Android apps.
+- Updated dependencies.
+
 ## 26.531.201
 
 - Updated dependencies.
