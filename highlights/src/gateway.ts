@@ -45,8 +45,9 @@ export class StorageGateway extends WorkerEntrypoint<GatewayEnv, GatewayProps> {
             const ranged = request.headers.has("range")
             try {
                 return objectResponse(await this.env.MEDIA.get(key, {range: request.headers}), ranged)
-            } catch {
-                return new Response("Range not satisfiable", {status: 416})
+            } catch (error) {
+                if (ranged) return new Response("Range not satisfiable", {status: 416})
+                throw error
             }
         }
         if (!writable) return new Response("Forbidden", {status: 403})
@@ -60,6 +61,7 @@ export class StorageGateway extends WorkerEntrypoint<GatewayEnv, GatewayProps> {
             return Response.json({uploadId: upload.uploadId})
         }
         if (!uploadId) return new Response("Bad request", {status: 400})
+        if (request.method !== "PUT" && request.method !== "POST") return new Response("Method not allowed", {status: 405})
         const upload = this.env.MEDIA.resumeMultipartUpload(key, uploadId)
         if (request.method === "PUT") return Response.json(await upload.uploadPart(Number(url.searchParams.get("partNumber")), await request.arrayBuffer()))
         await upload.complete(await request.json())

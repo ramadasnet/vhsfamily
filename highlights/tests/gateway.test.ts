@@ -15,6 +15,7 @@ const file = new Uint8Array(1000)
 const bucket = {
     get: async (key: string, {range}: {range: Headers}) => {
         if (key === "missing") return null
+        if (key === "broken") throw new Error("r2 outage")
         const [, from, to] = range.get("range")?.match(/bytes=(\d*)-(\d*)/) ?? []
         if (from && Number(from) >= file.length) throw new Error("range")
         const offset = from ? Number(from) : 0
@@ -33,7 +34,7 @@ const bucket = {
 const gateway = new StorageGateway(
     {
         props: {
-            read: ["families/a/one.mp4", "missing"],
+            read: ["families/a/one.mp4", "missing", "broken"],
             write: "families/a/drafts/1"
         }
     } as any,
@@ -72,6 +73,7 @@ test("answers partial reads the way ffmpeg expects", async () => {
     expect((await request("families/a/one.mp4")).status).toBe(200)
     expect((await request("families/a/one.mp4", {headers: {range: "bytes=5000-"}})).status).toBe(416)
     expect((await request("missing")).status).toBe(404)
+    await expect(request("broken")).rejects.toThrow("r2 outage")
 })
 
 test("only serves the files of its own film and only writes to its own folder", async () => {
@@ -86,5 +88,6 @@ test("only serves the files of its own film and only writes to its own folder", 
         ).status
     ).toBe(403)
     expect((await request("families/a/drafts/1/film.mp4", {method: "DELETE"})).status).toBe(400)
+    expect((await request("families/a/drafts/1/film.mp4?uploadId=u1", {method: "DELETE"})).status).toBe(405)
     expect((await request("families/a/drafts/1/film.mp4?uploads", {method: "POST"})).status).toBe(200)
 })
