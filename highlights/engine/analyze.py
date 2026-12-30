@@ -1,13 +1,17 @@
 """Plain-algorithm analysis: sharpness, light, movement, faces, loudness and speech. No data leaves the container."""
 
+import contextlib
 import tempfile
+from typing import Callable, TypeVar
 
 import cv2
 import numpy as np
 import onnxruntime
 
-from .media import Info, MediaError, probe, reading, stream
+from .media import TONE_MAP, Info, MediaError, probe, reading, stream
 from .moment import Moment
+
+T = TypeVar("T")
 
 WIDTH = 640
 WINDOW = 5.0
@@ -48,19 +52,22 @@ def frame_metrics(image: np.ndarray, faces: cv2.FaceDetectorYN) -> dict:
     }
 
 
-def read_media(source: str, info: Info) -> tuple[list[float], list[np.ndarray], np.ndarray]:
+def read_media(source: str, info: Info, measure: Callable[[np.ndarray], T]) -> tuple[list[float], list[T], np.ndarray]:
     """Small frames about once a second, and mono sound, in one pass: reading from storage takes longer than decoding.
 
-    Dense keyframes are used alone, as decoding 4K in full costs ten times more."""
+    Dense keyframes are used alone, as decoding 4K in full costs ten times more. Each decoded frame is passed straight
+    to [measure] and discarded so long tapes never pile raw frames up in memory."""
     width, height = small(info.width, info.height)
     keyframes = info.keyframe_gap <= 2.1
     step = max(1.0, info.keyframe_gap) if keyframes else 1.0
+    filters = [f"fps={1 / step:.5f}", *(["bwdif=mode=0"] if info.interlaced else []), f"scale={width}:{height}", *([TONE_MAP] if info.hdr else [])]
     with tempfile.NamedTemporaryFile(suffix=".pcm") as sound:
         command = ["ffmpeg", "-v", "error", "-nostdin", "-y", "-threads", "1", *reading(source), *(["-skip_frame", "nokey"] if keyframes else []), "-i", source,
-                   "-map", "0:v:0", "-vf", f"fps={1 / step:.5f},scale={width}:{height}", "-f", "rawvideo", "-pix_fmt", "bgr24", "pipe:1",
-                   *(["-map", "0:a:0", "-ac", "1", "-ar", "16000", "-f", "s16le", sound.name] if info.audio else [])]
+                   "-map", "0:v:0", "-vf", ",".join(filters), "-f", "rawvideo", "-pix_fmt", "bgr24", "pipe:1",
+                   *(["-map", "0:a:0", "-t", str(info.duration), "-ac", "1", "-ar", "16000", "-f", "s16le", sound.name] if info.audio else [])]
         # A slow core needs up to ten seconds for one second of 4K, so the limit grows with the video.
-        frames = [np.frombuffer(data, np.uint8).reshape(height, width, 3) for data in stream(command, width * height * 3, 900 + 10 * info.duration)]
+        with contextlib.closing(stream(command, width * height * 3, 900 + 10 * info.duration)) as raw:
+            frames = [measure(np.frombuffer(data, np.uint8).reshape(height, width, 3)) for data in raw]
         audio = np.fromfile(sound.name, np.int16).astype(np.float32) / 32768
     if not frames:
         raise MediaError("no frame could be decoded")
@@ -92,8 +99,7 @@ def quiet_start(speech: np.ndarray, start: float, latest: float) -> float:
 def analyze_video(source: str, key: str, recorded_at: int | None = None) -> list[Moment]:
     """Splits a video into five-second windows and measures each one."""
     info, detector = probe(source), new_face_detector()
-    seconds, images, audio = read_media(source, info)
-    frames = [frame_metrics(image, detector) for image in images]
+    seconds, frames, audio = read_media(source, info, lambda image: frame_metrics(image, detector))
     speech = speech_probability(audio)
     window, moments = min(WINDOW, info.duration), []
     for index in range(max(1, int(info.duration // window))):
