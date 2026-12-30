@@ -71,6 +71,7 @@ const JUNK = "Is this unusable: a finger over the lens, a pocket, the floor, a b
 const LEVELS = ["Not at all: nothing happens, or it is unusable", "A little: ordinary filler", "Somewhat: pleasant", "Very much: lively, warm or funny", "It must be in: a highlight they would show to others"]
 
 const share = (value: unknown, most = 1) => {
+    if (typeof value !== "number" && (typeof value !== "string" || !value.trim())) return null
     const number = Number(value) / most
     return Number.isFinite(number) ? Math.min(1, Math.max(0, number)) : null
 }

@@ -72,4 +72,16 @@ describe("judgeStills", () => {
         const result = await judgeStills(env, {model: "@cf/google/gemma-4-26b-a4b-it", stills: ["s1.jpg"]})
         expect(result).toEqual({usage: {input: 80, output: 10}, verdicts: [{keep: 1, junk: 0}]})
     })
+
+    test("returns null verdict for null, blank, or non-numeric judge scores", async () => {
+        const badAnswers = [
+            {answers: {keep: {score: null}, junk: {noul: 0.2}}, usage: {input_tokens: 10, output_tokens: 0}},
+            {answers: {keep: {score: ""}, junk: {noul: false}}, usage: {input_tokens: 10, output_tokens: 0}},
+            {answers: {keep: {score: "   "}, junk: {noul: []}}, usage: {input_tokens: 10, output_tokens: 0}}
+        ]
+        let idx = 0
+        const env = fakeEnv(async () => badAnswers[idx++]!, ["s1.jpg", "s2.jpg", "s3.jpg"])
+        const result = await judgeStills(env, {model: "@cf/cloudflare/clef-flash", stills: ["s1.jpg", "s2.jpg", "s3.jpg"]})
+        expect(result.verdicts).toEqual([null, null, null])
+    })
 })
