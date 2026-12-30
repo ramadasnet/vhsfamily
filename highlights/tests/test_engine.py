@@ -207,6 +207,20 @@ class Jobs(unittest.TestCase):
             self.assertEqual([p.name for p in self.work.iterdir()], [server.local("bad").name])
             server.local("bad").unlink()
 
+    def test_stills_of_two_jobs_stay_apart(self):
+        shades = {"dark": 20, "light": 200}
+        for name, value in shades.items():
+            Storage.files[f"/{name}"] = self.photo(value)
+        def stills(name: str) -> list[str]:
+            return server.stills({"output": f"out/{name}", "moments": [{"kind": "photo", "source": name}] * 6}, None)["keys"]
+        with ThreadPoolExecutor(2) as pool:
+            made = dict(zip(shades, pool.map(stills, shades)))
+        for name, value in shades.items():
+            self.assertEqual(made[name], [f"out/{name}/still-{i:03}.jpg" for i in range(6)])
+            for key in made[name]:
+                self.assertAlmostEqual(cv2.imdecode(np.frombuffer(Storage.files[f"/{key}"], np.uint8), 1).mean(), value + 20, delta=5)
+        self.assertEqual(len(list(self.work.iterdir())), 4)  # Two photos and their JPEGs: no stills are left.
+
 
 def probe_size(path: Path) -> tuple[int, int]:
     return tuple(int(v) for v in run(["ffprobe", "-v", "error", "-show_entries", "stream=width,height", "-of", "csv=p=0", str(path)]).decode().strip().split(","))

@@ -82,7 +82,7 @@ def stills(job: dict, progress) -> dict:
     """One small picture per moment: all a model ever gets to see."""
     def one(item: tuple[int, dict]) -> str:
         index, m = item
-        target = WORK / f"still-{index:03}.jpg"
+        target = Path(folder) / f"still-{index:03}.jpg"
         fit = "scale=768:768:force_original_aspect_ratio=decrease"
         if m["kind"] == "photo":
             ffmpeg("-i", fetch(m["source"], "photo"), "-vf", fit, "-q:v", "4", str(target))
@@ -95,7 +95,7 @@ def stills(job: dict, progress) -> dict:
         upload(target, key, "image/jpeg")
         return key
 
-    with ThreadPoolExecutor(CORES) as pool:
+    with tempfile.TemporaryDirectory(dir=WORK) as folder, ThreadPoolExecutor(CORES) as pool:
         return {"keys": list(pool.map(one, enumerate(job["moments"])))}
 
 
