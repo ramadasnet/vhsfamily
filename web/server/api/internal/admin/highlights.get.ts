@@ -1,5 +1,7 @@
-import {count, desc, eq, inArray, isNotNull, sql} from "drizzle-orm"
+import {and, count, desc, eq, gte, inArray, isNotNull, sql} from "drizzle-orm"
 import type {AdminHighlights} from "~~/shared/types/admin"
+
+const WINDOW_MS = 90 * 86_400_000
 
 /** Health and cost of the cloud films. Counts and amounts only: nothing about a single film, album or family. */
 export default defineEventHandler(async (event): Promise<AdminHighlights> => {
@@ -7,9 +9,10 @@ export default defineEventHandler(async (event): Promise<AdminHighlights> => {
     const {highlightJobs: jobs, highlightUsage: usage} = tables
     const cfg = highlightSettings()
     const month = highlightMonth()
+    const since = new Date(Date.now() - WINDOW_MS)
     const [states, errors, [runs], [slowest]] = await Promise.all([
-        db.select({state: jobs.state, n: count()}).from(jobs).groupBy(jobs.state),
-        db.select({error: jobs.error, n: count()}).from(jobs).where(isNotNull(jobs.error)).groupBy(jobs.error).orderBy(desc(count())),
+        db.select({state: jobs.state, n: count()}).from(jobs).where(gte(jobs.updatedAt, since)).groupBy(jobs.state),
+        db.select({error: jobs.error, n: count()}).from(jobs).where(and(isNotNull(jobs.error), gte(jobs.updatedAt, since))).groupBy(jobs.error).orderBy(desc(count())),
         db.select({
             films: sql<number>`coalesce(sum(${usage.kind} = 'film' and ${usage.counted}), 0)`,
             edits: sql<number>`coalesce(sum(${usage.kind} = 'edit' and ${usage.counted}), 0)`,

@@ -798,10 +798,13 @@ describe("stopping, keeping and deleting", () => {
 })
 
 test("monitoring shows counts and money, and nothing about a film", async () => {
+    const stale = await finished()
+    await db.update(tables.highlightJobs).set({state: "failed", error: "engine", updatedAt: new Date(Date.now() - 91 * 86_400_000)}).where(eq(tables.highlightJobs.id, stale.id))
+    config.limit.films = 2
     await finished()
     await start("member")
     const seen = await call<AdminHighlights>("admin", "owner")
-    expect(seen).toMatchObject({enabled: true, month: "2026-12", states: {ready: 1, queued: 1}, runs: {films: 2, edits: 0, withoutFilm: 0}, oldestSignOfLife: Date.now()})
+    expect(seen).toMatchObject({enabled: true, month: "2026-12", states: {ready: 1, queued: 1}, errors: {}, runs: {films: 3, edits: 0, withoutFilm: 0}, oldestSignOfLife: Date.now()})
     expect(seen.cost.reserved).toBe(0.5)
     expect(seen.cost.spent).toBeGreaterThan(0)
     expect(JSON.stringify(seen)).not.toMatch(/fam|album|Private/)
