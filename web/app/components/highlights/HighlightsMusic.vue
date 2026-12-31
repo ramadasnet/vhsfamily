@@ -21,7 +21,8 @@ watch([data, () => props.mood], () => {
 const list = ref<HTMLElement | null>(null)
 watch(data, () => {
     const input = !props.suggest && list.value?.querySelector<HTMLElement>("input:checked")
-    if (input) list.value!.scrollTop = input.closest("div")!.offsetTop - 36
+    const row = input && input.closest("div")
+    if (row && row !== list.value) list.value!.scrollTop = Math.max(0, row.offsetTop - 36)
 }, {flush: "post", once: true})
 
 const id = ({kind, id}: HighlightMusic) => `${kind}:${id}`
@@ -100,7 +101,7 @@ async function remove(item: MusicUploadDTO) {
 <template>
     <fieldset class="min-w-0">
         <legend class="font-semibold">{{ $t("highlights.music.title") }}</legend>
-        <audio ref="player" preload="none" @pause="playing = null" @ended="playing = null" />
+        <audio ref="player" preload="none" @pause="player?.paused && (playing = null)" @ended="playing = null" />
         <div ref="list" class="relative mt-2 max-h-72 overflow-y-auto rounded-md border border-ink/15">
             <label class="flex min-h-12 cursor-pointer items-center gap-3 px-3 py-2 has-checked:bg-brand/5">
                 <input v-model="selected" type="radio" name="highlights-music" value="" class="size-5 shrink-0 accent-brand">
