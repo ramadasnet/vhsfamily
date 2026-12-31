@@ -15,7 +15,9 @@ import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.cancel
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.launch
 import kotlinx.coroutines.runBlocking
 import kotlinx.coroutines.withTimeout
 import okhttp3.HttpUrl.Companion.toHttpUrl
@@ -45,6 +47,7 @@ class CloudHighlightsTest {
     private val threads = Executors.newCachedThreadPool()
     private lateinit var server: HttpServer
     private lateinit var cloud: CloudHighlights
+    private lateinit var api: ApiClient
 
     private var given = false
     private var films = "[]"
@@ -78,7 +81,8 @@ class CloudHighlightsTest {
             start()
         }
         val settings = AppSettings(context).apply { setServerUrl("http://127.0.0.1:${server.address.port}".toHttpUrl()) }
-        cloud = CloudHighlights(context, ApiClient(context, settings).apply { token = "tok" }, scope, "a1")
+        api = ApiClient(context, settings).apply { token = "tok" }
+        cloud = CloudHighlights(context, api, scope, "a1", pollMs = 50)
     }
 
     @After
@@ -239,6 +243,40 @@ class CloudHighlightsTest {
         cloud.removeMusic(done.library.uploads.single())
         assertNull(until { it.library!!.uploads.isEmpty() }.form.music)
         assertFalse("no copies stay behind", context.cacheDir.list()!!.any { it.startsWith("music-") })
+    }
+
+    @Test
+    fun nothingIsSentForAnotherAccount() = runBlocking {
+        given = true
+        open()
+        val file = File(context.cacheDir, "song.mp3").apply { writeBytes(ByteArray(4)) }
+        api.token = "someone else"
+        cloud.setRights(true)
+        cloud.uploadMusic(Uri.fromFile(file))
+        until { it.musicError != null && !it.uploading }
+        cloud.submit()
+        idle()
+        assertFalse(requests.any { it.first.startsWith("POST") })
+        assertFalse("no copies stay behind", context.cacheDir.list()!!.any { it.startsWith("music-") })
+    }
+
+    @Test
+    fun aFailedFirstLookIsRepeatedButAMissingFeatureIsNot() = runBlocking {
+        val look = "GET /api/albums/a1/highlights"
+        refused[look] = 503 to "x"
+        val watching = scope.launch { cloud.watch() }
+        until { it.stale }
+        refused.clear()
+        until { it.offered }
+        watching.cancel()
+
+        requests.clear()
+        refused[look] = 404 to "x"
+        val other = CloudHighlights(context, api, scope, "a1", pollMs = 50)
+        val watchingOther = scope.launch { other.watch() }
+        delay(500)
+        watchingOther.cancel()
+        assertEquals(1, sent(look).size)
     }
 
     @Test

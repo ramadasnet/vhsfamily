@@ -7,6 +7,7 @@ import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineStart
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.awaitCancellation
+import kotlinx.coroutines.currentCoroutineContext
 import kotlinx.coroutines.ensureActive
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
@@ -32,10 +33,17 @@ import okhttp3.RequestBody.Companion.toRequestBody
 import java.io.File
 import java.io.IOException
 import java.util.concurrent.TimeUnit
+import kotlin.coroutines.AbstractCoroutineContextElement
+import kotlin.coroutines.CoroutineContext
 
 /** API failure with a message ready to show; [status] is the HTTP status when the server answered, [code] its machine-readable reason. */
 class ApiException(message: String, val status: Int? = null, val code: String? = null) : IOException(message) {
     val transient: Boolean get() = status == null || status == 408 || status == 429 || status >= 500
+}
+
+/** In a coroutine's context: its API requests only go out while this [token] is signed in, so work that outlives its screen never reaches another account. */
+class SignedInAs(val token: String?) : AbstractCoroutineContextElement(SignedInAs) {
+    companion object Key : CoroutineContext.Key<SignedInAs>
 }
 
 /** Bearer-token JSON client for the VHS Family API, restricted to the configured server origin. */
@@ -170,6 +178,8 @@ class ApiClient(private val context: Context, private val settings: AppSettings)
             .header("Accept-Language", context.resources.configuration.locales[0].toLanguageTag())
             .method(method, body)
         val bearer = token
+        val account = currentCoroutineContext()[SignedInAs]
+        if (account != null && account.token != bearer) throw ApiException(string(R.string.session_expired), 401)
         bearer?.let { builder.header("Authorization", "Bearer $it") }
         val response = try {
             client.newCall(builder.build()).execute()

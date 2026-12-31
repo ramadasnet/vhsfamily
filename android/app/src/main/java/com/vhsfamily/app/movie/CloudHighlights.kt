@@ -16,6 +16,7 @@ import com.vhsfamily.app.data.ConsentText
 import com.vhsfamily.app.data.MusicChoice
 import com.vhsfamily.app.data.MusicItem
 import com.vhsfamily.app.data.MusicLibrary
+import com.vhsfamily.app.data.SignedInAs
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
@@ -26,6 +27,7 @@ import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.plus
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
 import kotlinx.coroutines.withContext
@@ -145,15 +147,18 @@ internal fun Context.cloudError(error: Exception): String {
 
 /**
  * Cloud films of one album. The server makes and keeps them, so this only asks how far they are: leaving the screen or
- * closing the app changes nothing. Requests run in [scope], which outlives the screen, so they aren't cut off halfway.
+ * closing the app changes nothing. Requests run in a scope that outlives the screen, so they aren't cut off halfway, but
+ * only for the account that opened it.
  */
 class CloudHighlights(
     private val context: Context,
     private val api: ApiClient,
-    private val scope: CoroutineScope,
+    scope: CoroutineScope,
     private val albumId: String,
     private val onSaved: () -> Unit = {},
+    private val pollMs: Long = 5000,
 ) {
+    private val scope = scope + SignedInAs(api.token)
     private val mutable = MutableStateFlow(CloudHighlightsState())
     val state: StateFlow<CloudHighlightsState> = mutable.asStateFlow()
     private val refreshing = Mutex()
@@ -164,6 +169,9 @@ class CloudHighlights(
     /** A new film starts with a track that suits its mood, until the member chooses something. */
     private var musicChosen = false
 
+    /** The last look failed in a way that may pass, or films are known; a server that has no cloud films isn't asked again. */
+    private var retry = false
+
     // One request each, so an older answer never replaces a newer one.
     private var consentJob: Job? = null
     private var musicJob: Job? = null
@@ -172,9 +180,8 @@ class CloudHighlights(
     suspend fun watch() {
         refresh()
         while (true) {
-            delay(POLL_MS)
-            val current = state.value
-            if (current.making || (current.stale && current.album != null)) refresh()
+            delay(pollMs)
+            if (state.value.making || retry) refresh()
         }
     }
 
@@ -182,6 +189,7 @@ class CloudHighlights(
     suspend fun refresh() = refreshing.withLock {
         try {
             val album: AlbumHighlights = api.request("/api/albums/$albumId/highlights")
+            retry = false
             if (album.making) requestKey = UUID.randomUUID().toString()
             mutable.update {
                 val next = it.copy(album = album, stale = false, starting = false)
@@ -192,6 +200,7 @@ class CloudHighlights(
             if (state.value.available && state.value.library == null && musicJob?.isActive != true) loadMusic() else suggestMusic()
         } catch (error: Exception) {
             if (error is CancellationException) throw error
+            retry = state.value.album != null || (error as? ApiException)?.transient == true
             mutable.update { it.copy(stale = true) }
         }
     }
@@ -442,9 +451,5 @@ class CloudHighlights(
                 mutable.update { it.copy(musicError = context.cloudError(error)) }
             }
         }
-    }
-
-    private companion object {
-        const val POLL_MS = 5000L
     }
 }
