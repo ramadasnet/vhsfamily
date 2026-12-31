@@ -239,7 +239,8 @@ final class CloudHighlights {
     }
 
     /// Puts the film in the album, where it is a video like any other.
-    func save(_ film: CloudFilm) async {
+    @discardableResult
+    func save(_ film: CloudFilm) async -> Bool {
         await act {
             try await api.send("/api/highlights/\(film.id)/save", method: "POST")
             notice = String(localized: "The film is saved. Your whole family can now see it in this album.")

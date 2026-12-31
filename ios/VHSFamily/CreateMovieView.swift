@@ -7,6 +7,7 @@ import OSLog
 struct CreateMovieView: View {
     let album: AlbumDTO
     let media: [VideoDTO]
+    let onSaved: () -> Void
     @Environment(Session.self) private var session
     @Environment(UploadQueue.self) private var uploads
     @Environment(MovieCreation.self) private var job
@@ -23,9 +24,10 @@ struct CreateMovieView: View {
     @State private var cloud: CloudHighlights
     @State private var inCloud = false
 
-    init(album: AlbumDTO, media: [VideoDTO]) {
+    init(album: AlbumDTO, media: [VideoDTO], onSaved: @escaping () -> Void = {}) {
         self.album = album
         self.media = media
+        self.onSaved = onSaved
         _cloud = State(initialValue: CloudHighlights(albumID: album.id, api: Session.shared.api))
     }
 
@@ -43,7 +45,7 @@ struct CreateMovieView: View {
                         }.pickerStyle(.segmented)
                     }
                     if cloud.offered && inCloud {
-                        CloudHighlightsView(album: album, media: media, model: cloud, mood: $mood, length: $length)
+                        CloudHighlightsView(album: album, media: media, model: cloud, mood: $mood, length: $length, onSaved: onSaved)
                     } else {
                         if let stage = job.stage, job.albumID == album.id {
                             progressView(stage)

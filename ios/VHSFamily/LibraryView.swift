@@ -207,10 +207,6 @@ struct AlbumDetailView: View {
         uploads.jobs.filter { $0.userID == session.user?.id && $0.server == session.api.baseURL && $0.albumId == album.id }.reversed()
     }
 
-    private var hasReadyMedia: Bool {
-        detail?.allMedia.contains { $0.status == "ready" && $0.source != "highlights" } == true
-    }
-
     private var mediaSummary: String {
         let videoCount = detail?.videos.count ?? album.videoCount
         let photoCount = detail?.photos.count ?? 0
@@ -250,12 +246,14 @@ struct AlbumDetailView: View {
 
                         NavigationLink {
                             // A film saved from the cloud is not material for the next one.
-                            CreateMovieView(album: album, media: (detail?.allMedia ?? []).filter { $0.source != "highlights" })
+                            CreateMovieView(album: album, media: (detail?.allMedia ?? []).filter { $0.source != "highlights" }) {
+                                Task { await load() }
+                            }
                         } label: {
                             Label("Create highlights", systemImage: "sparkles").frame(maxWidth: .infinity).padding(.vertical, 8)
                         }
                         .buttonStyle(.glass)
-                        .disabled(!hasReadyMedia)
+                        .disabled(detail == nil)
                     }
                     UploadStatusBanner(jobs: albumJobs, storageError: uploads.storageError) { showUploads = true }
                     if queued && albumJobs.allSatisfy(\.terminal) {

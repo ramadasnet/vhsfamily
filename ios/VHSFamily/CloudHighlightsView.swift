@@ -8,6 +8,7 @@ struct CloudHighlightsView: View {
     @Bindable var model: CloudHighlights
     @Binding var mood: MovieMood
     @Binding var length: Int
+    var onSaved: () -> Void = {}
     @State private var title = ""
     @State private var chosen: MusicChoice?
     @State private var hasChosen = false
@@ -31,7 +32,7 @@ struct CloudHighlightsView: View {
                 Text("We can't check on your film right now. It's still being made, and we keep trying.").font(.caption).foregroundStyle(.secondary)
             }
             ForEach(model.films) { film in
-                CloudFilmCard(film: film, model: model) { changing = film }
+                CloudFilmCard(film: film, model: model, onSaved: onSaved) { changing = film }
             }
             if let cloud = model.cloud {
                 if cloud.available { if !model.making { newFilm(cloud) } }
@@ -131,6 +132,7 @@ private struct MusicRow: View {
 private struct CloudFilmCard: View {
     let film: CloudFilm
     let model: CloudHighlights
+    let onSaved: () -> Void
     let change: () -> Void
     @State private var playing = false
     @State private var confirmingDelete = false
@@ -188,7 +190,7 @@ private struct CloudFilmCard: View {
                 .font(.callout).foregroundStyle(.secondary)
         }
         if film.skipped > 0 { Text("\(film.skipped) items couldn't be used.").font(.caption).foregroundStyle(.secondary) }
-        Button { Task { await model.save(film) } } label: {
+        Button { Task { if await model.save(film) { onSaved() } } } label: {
             Label("Save to album", systemImage: "rectangle.stack.badge.plus").frame(maxWidth: .infinity).padding(.vertical, 6)
         }.buttonStyle(.glassProminent)
         if film.editsLeft > 0 && model.cloud?.available == true && !model.making {
