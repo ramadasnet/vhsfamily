@@ -1,5 +1,11 @@
 # Changelog
 
+## 26.534.57
+
+- Windows Ripper: a recording that stops early (unplugged device, full disk) is kept, so you can edit and upload what was captured.
+- Windows Ripper: the original recording is deleted only after every clip has been checked.
+- Windows Ripper: safer sign-in, a verified ffmpeg download, and updated dependencies.
+
 ## 26.533.2346
 
 - NEW! Added a read-only Settings page in the VHS Family admin showing all active backend settings and their `VHS_*` keys, with secret values redacted to configured or not set.

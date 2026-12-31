@@ -1,6 +1,6 @@
 [package]
 name = "vhs-ripper"
-version = "0.1.0"
+version = "0.26.534"
 description = "Rip VHS tapes and upload them to VHS Family"
 edition = "2021"
 rust-version = "1.92"
