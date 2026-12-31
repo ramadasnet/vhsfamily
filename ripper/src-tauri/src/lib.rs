@@ -335,17 +335,23 @@ fn start_monitor(app: Arc<App>) {
             }
         }
 
-        let c = slot.take().unwrap();
-        drop(slot); // probing a long tape can take a while
-        let tail = c.stderr_tail.lock().unwrap().join("\n");
         // A capture that broke off (device unplugged, disk full) still holds
         // everything recorded so far: hand it over with the error if it plays.
-        let ok = c.output.exists()
+        // Probing a long tape can take a while, so it runs without the lock but
+        // with the slot still filled: no new capture can start meanwhile.
+        let output = c.output.clone();
+        drop(slot);
+        let ok = output.exists()
             && (status.success()
                 || app
                     .ffmpeg()
-                    .and_then(|ff| ffmpeg::probe(&ff.ffprobe, &c.output))
+                    .and_then(|ff| ffmpeg::probe(&ff.ffprobe, &output))
                     .is_ok_and(|p| p.duration_sec > 0.0));
+        // Empty when `stop_capture` handed this recording over first.
+        let Some(c) = app.capture.lock().unwrap().take_if(|c| c.output == output) else {
+            return;
+        };
+        let tail = c.stderr_tail.lock().unwrap().join("\n");
         let _ = app.handle.emit(
             "capture-ended",
             serde_json::json!({
