@@ -245,7 +245,7 @@ private struct ChangeCloudFilmView: View {
             .navigationTitle("Change your film").navigationBarTitleDisplayMode(.inline)
             .toolbar {
                 ToolbarItem(placement: .cancellationAction) { Button("Cancel") { dismiss() }.disabled(model.pending) }
-                ToolbarItem(placement: .confirmationAction) {
+                ToolbarItem(placement: .bottomBar) {
                     Button { if model.cloud?.consent.given == true { Task { await apply() } } else { agreeing = true } } label: {
                         if model.pending { ProgressView() } else { Text("Make the new film") }
                     }.buttonStyle(.glassProminent).disabled(model.pending || kept.isEmpty)
@@ -259,8 +259,9 @@ private struct ChangeCloudFilmView: View {
 
     private func moment(_ id: String, _ mediaID: String, number: Int) -> some View {
         let on = kept.contains(id)
+        let item = media.first { $0.id == mediaID }
         return Button { if on { kept.remove(id) } else { kept.insert(id) } } label: {
-            AuthenticatedImage(path: media.first { $0.id == mediaID }?.thumbnailUrl).frame(height: 62)
+            AuthenticatedImage(path: item?.thumbnailUrl ?? (item?.isPhoto == true ? item?.streamUrl : nil)).frame(height: 62)
                 .clipShape(.rect(cornerRadius: 10))
                 .opacity(on ? 1 : 0.35)
                 .overlay(alignment: .topTrailing) {
