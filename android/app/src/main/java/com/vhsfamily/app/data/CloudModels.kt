@@ -12,9 +12,9 @@ data class AlbumHighlights(val cloud: Cloud, val films: List<CloudFilm> = emptyL
     @Serializable
     data class Limits(val films: Int = 0, val edits: Int = 0, val draftDays: Int = 0)
 
-    /** [given] covers only the current wording; [stored] is true while any consent is kept and can be withdrawn. */
+    /** [given] covers only the wording with this [version]; [stored] is true while any consent is kept and can be withdrawn. */
     @Serializable
-    data class Consent(val given: Boolean = false, val stored: Boolean = false, val ai: Boolean = false)
+    data class Consent(val version: String = "", val given: Boolean = false, val stored: Boolean = false, val ai: Boolean = false)
 
     /** Films there is something to do with. A failed one only matters until the next. */
     val shown: List<CloudFilm> get() = films.filterIndexed { index, film -> film.making || film.state == "ready" || (film.state == "failed" && index == 0) }

@@ -19,6 +19,7 @@ import com.vhsfamily.app.data.MusicLibrary
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.Job
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
@@ -163,6 +164,10 @@ class CloudHighlights(
     /** A new film starts with a track that suits its mood, until the member chooses something. */
     private var musicChosen = false
 
+    // One request each, so an older answer never replaces a newer one.
+    private var consentJob: Job? = null
+    private var musicJob: Job? = null
+
     /** Looks at the films now, and every few seconds while one is being made. Runs until cancelled. */
     suspend fun watch() {
         refresh()
@@ -184,7 +189,7 @@ class CloudHighlights(
                 if (album.making && it.step in setOf(CloudStep.Edit, CloudStep.Consent)) next.copy(step = CloudStep.Films, editing = null, form = CloudForm(), error = null) else next
             }
             if (state.value.step == CloudStep.Films && album.making) musicChosen = false
-            if (state.value.available && state.value.library == null) loadMusic() else suggestMusic()
+            if (state.value.available && state.value.library == null && musicJob?.isActive != true) loadMusic() else suggestMusic()
         } catch (error: Exception) {
             if (error is CancellationException) throw error
             mutable.update { it.copy(stale = true) }
@@ -291,19 +296,22 @@ class CloudHighlights(
     }
 
     fun openPrivacy() {
-        val consent = state.value.album?.cloud?.consent ?: return
-        // Older wording has to be read and agreed to again.
-        mutable.update { it.copy(step = CloudStep.Privacy, people = consent.given, ai = consent.given && consent.ai, error = null, notice = null) }
+        mutable.update { it.copy(step = CloudStep.Privacy, people = false, ai = false, error = null, notice = null) }
         loadConsentText()
     }
 
     /** Always asked again: agreeing is only possible to the wording the server has now. */
     fun loadConsentText() {
+        consentJob?.cancel()
         mutable.update { it.copy(consentText = null, consentFailed = false) }
-        scope.launch {
+        consentJob = scope.launch {
             try {
                 val text: ConsentText = api.request("/api/highlights/consent")
-                mutable.update { it.copy(consentText = text) }
+                mutable.update {
+                    // Earlier choices are only shown for the wording they were made for; anything else has to be read and ticked again.
+                    val earlier = it.album?.cloud?.consent?.takeIf { consent -> it.step == CloudStep.Privacy && consent.given && consent.version == text.version }
+                    it.copy(consentText = text, people = earlier != null, ai = earlier?.ai == true)
+                }
             } catch (error: Exception) {
                 if (error is CancellationException) throw error
                 mutable.update { it.copy(consentFailed = true) }
@@ -327,10 +335,7 @@ class CloudHighlights(
         try {
             agree()
         } catch (error: ApiException) {
-            if (error.code == "consent_outdated") {
-                mutable.update { it.copy(people = false, ai = false) }
-                loadConsentText()
-            }
+            if (error.code == "consent_outdated") loadConsentText()
             throw error
         }
         mutable.update { it.copy(step = CloudStep.Films, notice = R.string.cloud_consent_updated) }
@@ -344,8 +349,9 @@ class CloudHighlights(
     // --- music ---
 
     fun loadMusic() {
+        musicJob?.cancel()
         mutable.update { it.copy(libraryFailed = false) }
-        scope.launch {
+        musicJob = scope.launch {
             try {
                 val library: MusicLibrary = api.request("/api/music")
                 mutable.update { it.copy(library = library) }

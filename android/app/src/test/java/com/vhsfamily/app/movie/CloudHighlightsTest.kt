@@ -64,7 +64,7 @@ class CloudHighlightsTest {
                 val refusal = refused[key]
                 val (status, body) = when {
                     refusal != null -> refusal.first to """{"statusCode":${refusal.first},"statusMessage":"SECRET server text","data":{"code":"${refusal.second}"}}"""
-                    key == "GET /api/albums/a1/highlights" -> 200 to """{"cloud":{"available":$available,"needsPremium":false,"filmsLeft":1,"limits":{"films":1,"edits":1,"draftDays":30},"consent":{"version":"listed","given":$given,"stored":$given,"ai":false,"steps":["title"]}},"films":$films}"""
+                    key == "GET /api/albums/a1/highlights" -> 200 to """{"cloud":{"available":$available,"needsPremium":false,"filmsLeft":1,"limits":{"films":1,"edits":1,"draftDays":30},"consent":{"version":"draft-1+title","given":$given,"stored":$given,"ai":$given,"steps":["title"]}},"films":$films}"""
                     key == "GET /api/highlights/consent" -> 200 to """{"version":"$wording","title":"T","intro":"I","sections":[{"title":"a","text":"b"}],"people":"P","ai":{"title":"t","label":"l","intro":"i","uses":["u"],"details":["d"]},"policy":"Privacy","policyUrl":"/privacy"}"""
                     key == "GET /api/music" -> 200 to """{"tracks":[{"kind":"track","id":"calm-1","title":"Calm","seconds":90,"url":"/api/music/track/calm-1/file","artist":"A","mood":"calm"},{"kind":"track","id":"warm-1","title":"Warm","seconds":90,"url":"/api/music/track/warm-1/file","artist":"A","mood":"warm"}],"uploads":[],"upload":{"available":true,"types":["audio/mpeg"],"maxBytes":10,"minSeconds":15,"maxSeconds":600,"maxFiles":10}}"""
                     exchange.requestMethod == "POST" && exchange.requestURI.path == "/api/music" -> 201 to """{"kind":"upload","id":"m1","title":"Song","seconds":60,"url":"/api/music/upload/m1/file","sizeBytes":4,"createdAt":0}"""
@@ -134,6 +134,24 @@ class CloudHighlightsTest {
         assertFalse(again.people || again.ai)
         assertEquals(context.getString(R.string.cloud_problem_consent_outdated), again.error)
         assertTrue(sent("POST /api/albums/a1/highlights").isEmpty())
+    }
+
+    @Test
+    fun privacyChoicesAreOnlyTickedForTheWordingTheyWereMadeFor() = runBlocking {
+        given = true
+        open()
+        cloud.openPrivacy()
+        val same = until { it.consentText != null }
+        assertTrue(same.people && same.ai)
+        cloud.back()
+        // The wording changed after the screen was opened.
+        wording = "2"
+        cloud.openPrivacy()
+        val changed = until { it.consentText?.version == "2" }
+        assertFalse(changed.people || changed.ai)
+        cloud.savePrivacy()
+        idle()
+        assertTrue(sent("PUT /api/highlights/consent").isEmpty())
     }
 
     @Test
