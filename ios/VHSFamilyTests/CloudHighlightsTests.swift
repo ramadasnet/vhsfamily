@@ -110,9 +110,11 @@ struct CloudHighlightsTests {
         #expect(model.suggestedMusic(for: .calm) == MusicChoice(kind: "track", id: "t2"))
 
         let file = URL.temporaryDirectory.appendingPathComponent("Our song.mp3")
-        defer { try? FileManager.default.removeItem(at: file) }
-        try Data(repeating: 1, count: 200).write(to: file)
-        await #expect { _ = try await model.uploadMusic(file) } throws: { if case APIError.refused("music_too_large", _) = $0 { true } else { false } }
+        // A URL remembers the size it saw, so the large file is another one.
+        let large = URL.temporaryDirectory.appendingPathComponent("Our concert.mp3")
+        defer { for used in [file, large] { try? FileManager.default.removeItem(at: used) } }
+        try Data(repeating: 1, count: 200).write(to: large)
+        await #expect { _ = try await model.uploadMusic(large) } throws: { if case APIError.refused("music_too_large", _) = $0 { true } else { false } }
 
         try Data(repeating: 1, count: 50).write(to: file)
         CloudServer.answer("POST /api/music", #"{"kind":"upload","id":"u1","title":"Our song","seconds":42,"url":"/api/music/upload/u1/file","sizeBytes":50,"createdAt":1}"#, status: 201)
