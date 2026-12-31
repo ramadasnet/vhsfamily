@@ -6,6 +6,8 @@ import {toMicros, type HighlightSettings} from "./settings"
  * Allowance and money. Every run (a film or a re-edit of it) has one row in `highlight_usage`, inserted by a
  * single statement that checks every limit, so parallel requests can't pass them. While a run is active its row
  * reserves the most it may still cost; the run is stopped before it costs more (see steps.ts).
+ * Only what making films costs is counted: container time and AI calls. Storing and streaming them, and the
+ * website itself, are not part of it.
  */
 
 /** States of a film in the making. */

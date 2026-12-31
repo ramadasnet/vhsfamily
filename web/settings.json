@@ -33,12 +33,13 @@
     "highlights": {
         "enabled": false,
         "limit": {"films": 1, "edits": 1, "concurrent": 5, "items": 1000},
-        "budget": {"film": 0.5, "family": 2, "monthly": 25},
+        "budget": {"film": 0.5, "family": 2, "monthly": 15},
         "title": {"model": "@cf/google/gemma-4-26b-a4b-it", "price": {"input": 0.1, "output": 0.3}},
         "caption": {"model": "", "price": {"input": 0.1, "output": 0.3}},
         "judge": {"model": "", "weight": 0.5, "limit": 60, "price": {"input": 0.038, "output": 0}},
         "container": {"size": "standard-4", "cores": 4, "price": {"second": 0.0000314, "cpu": 0.00002}},
         "draft": {"days": 30},
+        "music": {"files": 10, "megabytes": 30, "seconds": {"min": 15, "max": 600}},
         "consent": {"version": "draft-1"}
     },
     "creem": {

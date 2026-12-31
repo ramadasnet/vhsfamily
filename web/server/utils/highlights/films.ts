@@ -2,11 +2,12 @@ import {and, desc, eq, exists, inArray, isNotNull, isNull, lt, ne, notExists, no
 import {z} from "zod"
 import {albums, families, highlightConsents, highlightJobs as jobs, highlightUsage as usage, users, videos, type Family, type HighlightJob, type User} from "../../db/schema"
 import type {AlbumHighlightsResponse, HighlightDTO} from "~~/shared/types"
+import {cloudSettings, refuse, requireCloud} from "./access"
 import {ACTIVE_HIGHLIGHTS as ACTIVE, bookRun, containerCost, editsLeft, filmsLeft, highlightRunId, refusedBecause, settleRun} from "./budget"
 import type {CutList} from "./engine"
 import {deleteHighlightFiles, stopHighlight} from "./files"
-import {highlightMusicKey} from "./music"
-import {highlightSettings, type HighlightSettings} from "./settings"
+import {discardOrphanMusic, highlightMusicKey} from "./music"
+import {highlightSettings} from "./settings"
 import {HIGHLIGHT_STALL_MS, wakeHighlight} from "./steps"
 
 /** What the API and the sweep do with cloud films. The making itself is in steps.ts. */
@@ -42,31 +43,14 @@ export const highlightEdit = z.object({
 
 export const highlightAgreement = z.object({version: z.string().max(40), ai: z.boolean()})
 
-const refuse = (statusCode: number, code: string, statusMessage: string) => createError({statusCode, statusMessage, data: {code}})
-
 const refusals = {
     limit: () => refuse(429, "highlight_limit", "You have used this month's cloud highlights for this album"),
     budget: () => refuse(503, "highlight_budget", "Cloud highlights have reached this month's limit. You can still make this film on your phone."),
     busy: () => refuse(503, "highlight_busy", "Too many films are being made right now. Try again in a few minutes.")
 }
 
-/** The settings, when this server can make films and the feature is switched on. */
-const cloudSettings = () => {
-    const cfg = optionalWorkerBinding("HIGHLIGHTS") && optionalWorkerBinding("HIGHLIGHT_STEPS") ? highlightSettings() : null
-    return cfg?.enabled ? cfg : null
-}
-
-/** Everything a new film or re-edit needs from the server, the family and its plan. */
-function requireCloud(family: Family): HighlightSettings {
-    const cfg = cloudSettings()
-    if (!cfg) throw refuse(404, "highlights_off", "Cloud highlights aren't available")
-    if (family.deletingAt) throw createError({statusCode: 409, statusMessage: "This family is being deleted"})
-    if (effectivePlan(family.plan) !== "premium") throw refuse(402, "premium_required", "Cloud highlights are part of Premium")
-    return cfg
-}
-
-async function requireMusic(choice: z.infer<typeof music>, familyId: string) {
-    if (choice && !await highlightMusicKey(choice, familyId)) throw refuse(422, "music_unavailable", "This music isn't available")
+async function requireMusic(choice: z.infer<typeof music>, who: {userId: string; familyId: string}) {
+    if (choice && !await highlightMusicKey(choice, who)) throw refuse(422, "music_unavailable", "This music isn't available")
 }
 
 const consentOf = async (userId: string) => (await db.select().from(highlightConsents).where(eq(highlightConsents.userId, userId)).limit(1))[0]
@@ -164,7 +148,7 @@ export async function startHighlight(user: User, family: Family, albumId: string
 
     const consent = await consentOf(user.id)
     if (consent?.version !== cfg.consent.version) throw refuse(409, "consent_required", "Agree to making films in the cloud first")
-    await requireMusic(request.music, family.id)
+    await requireMusic(request.music, {userId: user.id, familyId: family.id})
     const readyMedia = and(eq(videos.familyId, family.id), eq(videos.albumId, albumId), eq(videos.status, "ready"), ne(videos.source, "highlights"))
     const [media] = await db.select({n: sql<number>`count(*)`, tall: sql<number>`coalesce(sum(case when ${videos.height} > ${videos.width} then 1 when ${videos.width} > ${videos.height} then -1 else 0 end), 0)`})
         .from(videos).where(readyMedia)
@@ -225,7 +209,7 @@ export async function editHighlight(job: HighlightJob, family: Family, edit: z.i
     const consent = job.requestedById ? await consentOf(job.requestedById) : undefined
     if (consent?.version !== cfg.consent.version) throw refuse(409, "consent_required", "Agree to making films in the cloud first")
     if (job.state !== "ready" || !job.cut) throw refuse(409, "highlight_not_ready", "This film can't be changed now")
-    if (edit.music) await requireMusic(edit.music, family.id)
+    if (edit.music) await requireMusic(edit.music, {userId: job.requestedById!, familyId: family.id})
     const scenes = new Map(job.cut.scenes.map((scene) => [scene.id, scene]))
     const kept = edit.scenes?.map(({id, caption}) => scenes.get(id) && {...scenes.get(id)!, ...(caption === undefined ? {} : {caption})}) ?? job.cut.scenes
     if (kept.some((scene) => !scene) || new Set(kept.map((scene) => scene!.id)).size !== kept.length) throw refuse(422, "unknown_scene", "Some of these moments aren't in this film")
@@ -361,6 +345,7 @@ export const discardOrphanHighlights = () => discardHighlights(and(ne(jobs.state
 
 /** Regular check: wakes up films that lost their message, and removes what is orphaned, expired or no longer needed. */
 export async function sweepHighlights(): Promise<{woken: number; removed: number}> {
+    await discardOrphanMusic().catch(() => console.warn("[music] orphaned files left for the next sweep"))
     const [any] = await db.select({id: jobs.id}).from(jobs).limit(1)
     if (!any) return {woken: 0, removed: 0}
     const ago = (ms: number) => new Date(Date.now() - ms)

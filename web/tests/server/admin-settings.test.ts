@@ -170,7 +170,7 @@ describe("admin settings allowlist and redaction", () => {
         const item = (key: string) => group(true).items.find((i) => i.key === `highlights.${key}`)!
 
         expect(group(true).status).toBe("Disabled")
-        expect(item("budget.monthly").value).toBe(25)
+        expect(item("budget.monthly").value).toBe(15)
         expect(item("caption.model").effectiveValue).toBe("off")
         expect(item("title.model").effectiveValue).toBeUndefined()
 
@@ -185,7 +185,7 @@ describe("admin settings allowlist and redaction", () => {
 
         highlights.budget.monthly = ""
         expect(group(true).status).toBe("Off: invalid settings")
-        expect(item("budget.monthly").value).toBe(25)
+        expect(item("budget.monthly").value).toBe(15)
         expect(item("budget.monthly").isDefault).toBe(true)
     })
 

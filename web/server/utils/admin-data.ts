@@ -31,19 +31,21 @@ export async function toAdminFamily(family: Family): Promise<AdminFamily> {
     return item!
 }
 
-/** Maps a page of families with two grouped count queries, whatever the page size. */
+/** Maps a page of families with three grouped queries, whatever the page size. */
 export async function toAdminFamilies(families: Family[]): Promise<AdminFamily[]> {
     if (!families.length) return []
     const ids = families.map((f) => f.id)
-    const [members, videos] = await Promise.all([
+    const [members, videos, music] = await Promise.all([
         db.select({familyId: tables.users.familyId, n: count()}).from(tables.users).where(inArray(tables.users.familyId, ids)).groupBy(tables.users.familyId),
-        db.select({familyId: tables.videos.familyId, n: count(), bytes: sql<number>`coalesce(sum(case when ${tables.videos.status} != 'failed' then ${tables.videos.sizeBytes} else 0 end), 0)`}).from(tables.videos).where(inArray(tables.videos.familyId, ids)).groupBy(tables.videos.familyId)
+        db.select({familyId: tables.videos.familyId, n: count(), bytes: sql<number>`coalesce(sum(case when ${tables.videos.status} != 'failed' then ${tables.videos.sizeBytes} else 0 end), 0)`}).from(tables.videos).where(inArray(tables.videos.familyId, ids)).groupBy(tables.videos.familyId),
+        db.select({familyId: tables.musicUploads.familyId, bytes: sql<number>`sum(${tables.musicUploads.sizeBytes})`}).from(tables.musicUploads).where(inArray(tables.musicUploads.familyId, ids)).groupBy(tables.musicUploads.familyId)
     ])
     const memberCounts = new Map(members.map((m) => [m.familyId, m.n]))
     const videoStats = new Map(videos.map((v) => [v.familyId, v]))
+    const musicStats = new Map(music.map((m) => [m.familyId, Number(m.bytes)]))
     return families.map((family) => {
         const v = videoStats.get(family.id)
-        return {id: family.id, name: family.name, plan: family.plan, effectivePlan: effectivePlan(family.plan), billingCustomerId: family.billingCustomerId, billingSubscriptionId: family.billingSubscriptionId, createdAt: family.createdAt.getTime(), memberCount: memberCounts.get(family.id) ?? 0, videoCount: v?.n ?? 0, storageBytes: Number(v?.bytes ?? 0)}
+        return {id: family.id, name: family.name, plan: family.plan, effectivePlan: effectivePlan(family.plan), billingCustomerId: family.billingCustomerId, billingSubscriptionId: family.billingSubscriptionId, createdAt: family.createdAt.getTime(), memberCount: memberCounts.get(family.id) ?? 0, videoCount: v?.n ?? 0, storageBytes: Number(v?.bytes ?? 0) + (musicStats.get(family.id) ?? 0)}
     })
 }
 

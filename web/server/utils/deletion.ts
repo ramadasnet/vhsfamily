@@ -192,6 +192,7 @@ export async function deleteOwnAccount(user: User, family: Family, deleteFamilyC
         db.delete(tables.users).where(and(userWhere, eligible)).returning({id: tables.users.id})
     ])
     if (!deleted.length) throw membershipChanged()
-    // Unsaved cloud films go with the account; saved ones are videos of the family. The regular sweep retries what fails here.
+    // Unsaved cloud films and uploaded music go with the account; saved films are videos of the family. The regular sweep retries what fails here.
     await discardOrphanHighlights().catch(() => console.warn("[highlights] films of a deleted account are left to the sweep"))
+    await discardOrphanMusic().catch(() => console.warn("[music] files of a deleted account are left to the sweep"))
 }
