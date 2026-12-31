@@ -81,6 +81,8 @@ export async function initStore() {
         // Whatever view is open, a new recording must never be left behind.
         if (store.session?.master !== r.output) {
           store.session = { master: r.output, simulated: r.simulated, durationSec: 0, width: 0, height: 0 }
+        } else {
+          store.session.simulated = r.simulated
         }
         if (r.error) store.notice = t('captureCutShort', { error: r.error.split('\n').pop() ?? '' })
         if (store.me) store.view = 'edit'
