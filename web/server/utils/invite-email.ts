@@ -5,6 +5,7 @@ import {legalOperator} from "../../shared/legal"
 import type {InviteEmailStatus} from "../../shared/types"
 import type {FamilyInvite} from "../db/schema"
 import {mailSender} from "./mail"
+import {emailHtml} from "./email-layout"
 
 const DAY_MS = 24 * 60 * 60 * 1000
 /** Invitation emails allowed per day, and how soon a family can email the same address again. */
@@ -14,7 +15,7 @@ export const inviteEmailLimits = {perUser: 20, perFamily: 40, perRecipient: 3, r
  * Makes a user-chosen name safe for an email a stranger receives: one line without control or
  * direction-changing characters, of limited length, and with nothing mail apps would turn into a link.
  */
-function cleanName(name: string) {
+export function cleanName(name: string) {
     const line = name
         .replace(/[\p{Cc}\p{Zl}\p{Zp}\u202A-\u202E\u2066-\u2069]+/gu, " ")
         .replace(/:\/\//g, " ")
@@ -23,8 +24,6 @@ function cleanName(name: string) {
         .trim()
     return [...line].slice(0, 60).join("")
 }
-
-const escapeHtml = (text: string) => text.replace(/[&<>"']/g, (char) => `&#${char.charCodeAt(0)};`)
 
 /** Builds the subject and the HTML and plain-text bodies of an invitation. */
 export async function renderInviteEmail(invite: {inviterName: string; familyName: string; url: string; expiresAt: Date}, locale: Locale) {
@@ -35,32 +34,10 @@ export async function renderInviteEmail(invite: {inviterName: string; familyName
         date: new Intl.DateTimeFormat(locale, {dateStyle: "long", timeZone: "UTC"}).format(invite.expiresAt)
     }
     const text = (key: keyof typeof messages.inviteEmail) => translate(messages, locale, `inviteEmail.${key}` as MessageKey, params)
-    const html = (key: keyof typeof messages.inviteEmail) => escapeHtml(text(key))
-    const url = escapeHtml(invite.url)
     return {
         subject: text("subject"),
         text: [text("heading"), text("intro"), `${text("button")}:\n${invite.url}`, text("expires"), text("ignore"), "VHS Family"].join("\n\n") + "\n",
-        html: `<!doctype html>
-<html lang="${locale}">
-<head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><title>${html("subject")}</title></head>
-<body style="margin:0;padding:0;background:#f6f1e8;">
-<table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="background:#f6f1e8;"><tr><td align="center" style="padding:32px 16px;">
-<table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="max-width:520px;font-family:'Segoe UI',Helvetica,Arial,sans-serif;color:#342e28;">
-<tr><td style="padding:0 4px 16px;font-family:Georgia,serif;font-size:20px;font-weight:bold;color:#a04732;">VHS Family</td></tr>
-<tr><td style="background:#fffdf8;border:1px solid #e8dfd0;border-radius:8px;padding:32px 28px;">
-<h1 style="margin:0 0 16px;font-family:Georgia,serif;font-size:26px;line-height:1.25;color:#342e28;">${html("heading")}</h1>
-<p style="margin:0 0 24px;font-size:16px;line-height:1.55;">${html("intro")}</p>
-<table role="presentation" cellpadding="0" cellspacing="0"><tr><td style="background:#a04732;border-radius:4px;"><a href="${url}" style="display:inline-block;padding:13px 24px;font-size:16px;font-weight:bold;color:#ffffff;text-decoration:none;">${html("button")}</a></td></tr></table>
-<p style="margin:24px 0 4px;font-size:14px;color:#716659;">${html("openLink")}</p>
-<p style="margin:0 0 24px;font-size:14px;line-height:1.5;word-break:break-all;"><a href="${url}" style="color:#a04732;">${url}</a></p>
-<p style="margin:0;font-size:14px;line-height:1.55;color:#716659;">${html("expires")}</p>
-</td></tr>
-<tr><td style="padding:16px 4px 0;font-size:13px;line-height:1.5;color:#716659;">${html("ignore")}</td></tr>
-</table>
-</td></tr></table>
-</body>
-</html>
-`
+        html: emailHtml({locale, title: text("subject"), heading: text("heading"), intro: text("intro"), button: text("button"), url: invite.url, openLink: text("openLink"), note: text("expires"), footer: text("ignore")})
     }
 }
 

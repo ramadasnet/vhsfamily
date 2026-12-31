@@ -7,7 +7,7 @@ import {ACTIVE_HIGHLIGHTS as ACTIVE, bookRun, containerCost, editsLeft, filmsLef
 import type {CutList} from "./engine"
 import {deleteHighlightFiles, stopHighlight} from "./files"
 import {discardOrphanMusic, highlightMusicKey} from "./music"
-import {highlightSettings} from "./settings"
+import {aiSteps, highlightSettings} from "./settings"
 import {HIGHLIGHT_STALL_MS, wakeHighlight} from "./steps"
 
 /** What the API and the sweep do with cloud films. The making itself is in steps.ts. */
@@ -41,7 +41,7 @@ export const highlightEdit = z.object({
     scenes: z.array(z.object({id: z.string().max(16), caption: line(90).optional()})).min(1).max(100).optional()
 }).refine((edit) => Object.values(edit).some((value) => value !== undefined), {message: "At least one edit field is required"})
 
-export const highlightAgreement = z.object({version: z.string().max(40), ai: z.boolean()})
+export const highlightAgreement = z.object({version: z.string().max(100), ai: z.boolean()})
 
 const refusals = {
     limit: () => refuse(429, "highlight_limit", "You have used this month's cloud highlights for this album"),
@@ -115,7 +115,8 @@ export async function listHighlights(user: User, family: Family, albumId: string
             available: !!cfg && premium,
             needsPremium: !!cfg && !premium,
             filmsLeft: cfg && premium ? await filmsLeft({albumId, userId: user.id}, cfg) : 0,
-            consent: {version: cfg?.consent.version ?? "", given, ai: given && consent!.ai}
+            limits: {films: cfg?.limit.films ?? 0, edits: cfg?.limit.edits ?? 0, draftDays: cfg?.draft.days ?? 0},
+            consent: {version: cfg?.consent.version ?? "", given, ai: given && consent!.ai, steps: cfg ? aiSteps(cfg) : []}
         },
         films: await toHighlightDTOs(films)
     }
@@ -346,7 +347,7 @@ export const discardOrphanHighlights = () => discardHighlights(and(ne(jobs.state
 /** Regular check: wakes up films that lost their message, and removes what is orphaned, expired or no longer needed. */
 export async function sweepHighlights(): Promise<{woken: number; removed: number}> {
     await discardOrphanMusic().catch(() => console.warn("[music] orphaned files left for the next sweep"))
-    const [any] = await db.select({id: jobs.id}).from(jobs).limit(1)
+    const [any] = await db.select({id: jobs.id}).from(jobs).union(db.select({id: usage.id}).from(usage)).limit(1)
     if (!any) return {woken: 0, removed: 0}
     const ago = (ms: number) => new Date(Date.now() - ms)
     let removed = await discardOrphanHighlights()

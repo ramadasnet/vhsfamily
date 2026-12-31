@@ -132,24 +132,3 @@ async function collectReferenceFrames(videos: Video[]): Promise<string[]> {
     }
     return refs
 }
-
-/**
- * Future feature: generate a short AI video story from the album's videos.
- * The job record is created so the UI can show it as "coming soon" / queued,
- * but no generation happens yet. OpenRouter exposes `POST /api/v1/videos`
- * (async job + poll) which is the natural implementation target.
- */
-export async function requestAlbumStory(albumId: string, familyId: string, requestedById: string) {
-    const [album] = await db
-        .select()
-        .from(tables.albums)
-        .where(and(eq(tables.albums.id, albumId), eq(tables.albums.familyId, familyId)))
-        .limit(1)
-    if (!album) throw createError({statusCode: 404, statusMessage: "Album not found"})
-
-    throw createError({
-        statusCode: 501,
-        statusMessage: "AI video stories are coming soon",
-        data: {code: "not_implemented", kind: "album_story"}
-    })
-}

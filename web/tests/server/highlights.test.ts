@@ -11,11 +11,13 @@ import {deleteFamily, deleteOwnAccount, ensureFamilyWritable, familyActive} from
 import * as budget from "../../server/utils/highlights/budget"
 import type {EngineStatus, HighlightMessage, HighlightService} from "../../server/utils/highlights/engine"
 import {readAudio} from "../../server/utils/highlights/audio"
+import {cloudSettings} from "../../server/utils/highlights/access"
 import * as films from "../../server/utils/highlights/films"
 import * as music from "../../server/utils/highlights/music"
 import {highlightSettings} from "../../server/utils/highlights/settings"
 import {stepHighlight} from "../../server/utils/highlights/steps"
 import {HIGHLIGHT_TRACKS} from "../../server/utils/highlights/tracks"
+import * as mail from "../../server/utils/mail"
 import {readStreamFully} from "../../server/utils/streams"
 import type {AlbumHighlightsResponse, HighlightDTO, MusicResponse, MusicUploadDTO} from "../../shared/types"
 import type {AdminHighlights} from "../../shared/types/admin"
@@ -133,7 +135,7 @@ const stubs: Record<string, unknown> = {
     db, tables, createError, ensureFamilyWritable, familyActive, effectivePlan, ...films, ...budget, ...music, highlightSettings, readStreamFully,
     defineEventHandler: (handler: Handler) => handler,
     now: () => new Date(), newId: () => crypto.randomUUID(),
-    publicRuntimeConfig: () => ({highlights: config}),
+    cloudSettings, publicRuntimeConfig: () => ({highlights: config, mailFrom: "invites@vhs.example", public: {siteUrl: "https://vhs.example/"}}),
     optionalWorkerBinding: (name: string) => (!bound ? undefined : name === "HIGHLIGHTS" ? service : {send}),
     workerBinding: () => ({send}),
     requireUser: async (event: H3Event) => {
@@ -218,7 +220,7 @@ const ops = () => calls.filter((item) => !["start", "stop"].includes(item.name))
 
 let requests = 0
 const start = (user = "owner", album = "album", more: Record<string, unknown> = {}) => call("start", user, {id: album}, {requestKey: `request-${++requests}`, mood: "warm", ...more})
-const agree = (user: string, ai = true) => call("agree", user, {}, {version: config.consent.version, ai})
+const agree = (user: string, ai = true) => call("agree", user, {}, {version: highlightSettings()?.consent.version ?? "", ai})
 async function finished(more?: Record<string, unknown>) {
     const film = await start("owner", "album", more)
     await deliver()
@@ -241,7 +243,7 @@ beforeAll(async () => {
         list: await load("albums/[id]/highlights/index.get"), start: await load("albums/[id]/highlights/index.post"), get: await load("highlights/[id]/index.get"),
         media: await load("highlights/[id]/media/[kind]"),
         remove: await load("highlights/[id]/index.delete"), cancel: await load("highlights/[id]/cancel.post"), edit: await load("highlights/[id]/edit.post"), save: await load("highlights/[id]/save.post"),
-        agree: await load("highlights/consent.put"), withdraw: await load("highlights/consent.delete"),
+        offered: await load("highlights/index.get"), agree: await load("highlights/consent.put"), withdraw: await load("highlights/consent.delete"),
         removeAlbum: await load("albums/[id]/index.delete"), removeVideo: await load("videos/[id]/index.delete"),
         publicMedia: (await import("../../server/routes/media/[...key]")).default as Handler,
         music: await load("music/index.get"), addMusic: await load("music/index.post"), playMusic: await load("music/[kind]/[id]/file"), removeMusic: await load("music/[kind]/[id]/index.delete"),
@@ -344,6 +346,48 @@ describe("making a film", () => {
     })
 })
 
+describe("the email about a finished film", () => {
+    let sent: mail.MailMessage[]
+    let mailSender: {mockRestore(): void}
+    let send: () => Promise<unknown>
+    beforeEach(async () => {
+        sent = []
+        send = async () => {}
+        mailSender = spyOn(mail, "mailSender").mockImplementation(() => async (message) => {
+            sent.push(message)
+            await send()
+        })
+        await db.update(tables.users).set({email: "owner@example.com"}).where(eq(tables.users.id, "owner"))
+    })
+    afterEach(() => mailSender.mockRestore())
+
+    test("goes to the member who started it, once per version, with the album's name made harmless", async () => {
+        await db.update(tables.albums).set({name: "<b>Sea</b> & sun"}).where(eq(tables.albums.id, "album"))
+        const film = await finished()
+        expect(sent).toHaveLength(1)
+        expect(sent[0]).toMatchObject({to: "owner@example.com", from: {email: "invites@vhs.example"}, subject: "Seu filme de <b>Sea</b> & sun está pronto"})
+        expect(sent[0]!.html).toContain("https://vhs.example/albums/album")
+        expect(sent[0]!.html).not.toContain("<b>Sea")
+        expect(sent[0]!.text).toContain("29 de janeiro de 2027")
+        await call("edit", "owner", {id: film.id}, {title: "Again"})
+        await deliver()
+        expect(sent).toHaveLength(2)
+    })
+
+    test("a film without an address or with a failing mail server is still ready, and nothing private is logged", async () => {
+        send = async () => { throw new Error("rejected owner@example.com") }
+        expect((await finished()).state).toBe("ready")
+        expect(logged()).toContain("ready email failed")
+        expect(logged()).not.toMatch(/owner@example|Private name/)
+        await db.update(tables.users).set({email: null}).where(eq(tables.users.id, "owner"))
+        sent = []
+        const film = await start("owner", "second")
+        await deliver()
+        expect((await call("get", "owner", {id: film.id})).state).toBe("ready")
+        expect(sent).toEqual([])
+    })
+})
+
 describe("without AI", () => {
     test("no model is asked when the member didn't agree to it, or when all are off", async () => {
         config.judge.model = "judge-model"
@@ -353,8 +397,8 @@ describe("without AI", () => {
         expect(plain).toMatchObject({state: "ready", title: "Private name", subtitle: "julho de 2024"})
         expect(ops()).toEqual(["analyze", "choose", "render", "stills"])
 
-        await agree("member")
         for (const step of ["judge", "caption", "title"] as const) config[step].model = "off"
+        await agree("member")
         const film = await start("member")
         await deliver()
         expect((await call("get", "member", {id: film.id})).state).toBe("ready")
@@ -394,6 +438,10 @@ describe("without AI", () => {
 test("every AI step uses the model from the settings, and the user's own title is kept", async () => {
     Object.assign(config.judge, {model: "judge-model", limit: 40})
     config.caption.model = "caption-model"
+    // Agreeing to AI for titles isn't agreeing to more, so each switched-on step asks again.
+    expect(await code(start())).toBe("consent_required")
+    expect((await call<AlbumHighlightsResponse>("list", "owner", {id: "album"})).cloud.consent).toEqual({version: "draft-1+title+caption+judge", given: false, ai: false, steps: ["title", "caption", "judge"]})
+    await agree("owner")
     const film = await finished({title: "Our title"})
     expect(film).toMatchObject({state: "ready", title: "Our title"})
     expect(film.scenes.map((scene) => scene.caption)).toEqual(["Caption 0", "Caption 1"])
@@ -650,7 +698,9 @@ describe("who may", () => {
         const off = async () => {
             expect(await code(start())).toBe("highlights_off")
             expect(await code(agree("owner"))).toBe("highlights_off")
-            expect((await call<AlbumHighlightsResponse>("list", "owner", {id: "album"})).cloud).toEqual({available: false, needsPremium: false, filmsLeft: 0, consent: {version: "", given: false, ai: false}})
+            expect((await call<AlbumHighlightsResponse>("list", "owner", {id: "album"})).cloud).toEqual({available: false, needsPremium: false, filmsLeft: 0, limits: {films: 0, edits: 0, draftDays: 0}, consent: {version: "", given: false, ai: false, steps: []}})
+            // The terms and the privacy policy don't mention films either.
+            expect(await call<unknown>("offered", "owner")).toEqual({available: false})
             expect(await films.sweepHighlights()).toEqual({woken: 0, removed: 0})
         }
         config.enabled = false
@@ -988,6 +1038,7 @@ describe("review regression guards", () => {
         config.title.price = {input: 20, output: 20}
         config.caption.model = "@cf/google/gemma-4-26b-a4b-it"
         config.caption.price = {input: 20, output: 20}
+        await agree("owner")
         const film = await finished()
         expect(film.state).toBe("ready")
         // Plain album title fallback used; no AI model was ever invoked.

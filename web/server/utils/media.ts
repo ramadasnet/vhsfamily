@@ -48,7 +48,6 @@ export const mediaKeys = {
   music: (familyId: string, id: string, ext: string) => `families/${familyId}/music/${id}.${ext}`,
   /** The app's own music, uploaded by `scripts/upload-music.ts` at every deploy. */
   track: (id: string) => `music/${id}.mp3`,
-  albumStory: (familyId: string, albumId: string) => `families/${familyId}/albums/${albumId}/story.mp4`,
 }
 
 /** Public (authenticated) URL that streams the object with range support. */

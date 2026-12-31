@@ -130,7 +130,7 @@ function logProviderError(endpoint: AiEndpoint, action: string, {status, reason}
 
 /**
  * Small helper for text completions (used to summarise album contents into a
- * good image prompt; also the entry point for future "AI story" scripts).
+ * good image prompt).
  */
 export async function completeText(prompt: string, opts: {model?: string; system?: string} = {}): Promise<string> {
     const endpoint = publicRuntimeConfig().ai.text
