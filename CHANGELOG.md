@@ -1,5 +1,10 @@
 # Changelog
 
+## 26.534.1732
+
+- Android: make an album's highlights film in the cloud, without downloading its photos and videos first. Choose the mood, length and music or upload your own, change the film once, and save it to the album (still disabled by default). Making films on the phone stays the default.
+- Android: the mood buttons no longer get squashed in Portuguese.
+
 ## 26.534.220
 
 - Cloud album highlights on the website: make a highlights film from the album page, choose its mood, length and music, watch it, change it once, download it, and save it to the album (still disabled by default).
