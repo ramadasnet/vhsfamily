@@ -374,6 +374,16 @@ describe("the email about a finished film", () => {
         expect(sent).toHaveLength(2)
     })
 
+    test("isn't sent to a member who left the family while the film was being finished", async () => {
+        during = async (name) => {
+            if (name === "stop") await db.update(tables.users).set({familyId: "other"}).where(eq(tables.users.id, "owner"))
+        }
+        const film = await start()
+        await deliver()
+        expect((await row(film.id)).state).toBe("ready")
+        expect(sent).toEqual([])
+    })
+
     test("a film without an address or with a failing mail server is still ready, and nothing private is logged", async () => {
         send = async () => { throw new Error("rejected owner@example.com") }
         expect((await finished()).state).toBe("ready")
