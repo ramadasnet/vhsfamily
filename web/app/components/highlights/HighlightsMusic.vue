@@ -21,7 +21,8 @@ watch([data, () => props.mood], () => {
 const list = ref<HTMLElement | null>(null)
 watch(data, () => {
     const input = !props.suggest && list.value?.querySelector<HTMLElement>("input:checked")
-    if (input) list.value!.scrollTop = input.closest("div")!.offsetTop - 36
+    const row = input && input.closest("div")
+    if (row && row !== list.value) list.value!.scrollTop = Math.max(0, row.offsetTop - 36)
 }, {flush: "post", once: true})
 
 const id = ({kind, id}: HighlightMusic) => `${kind}:${id}`
