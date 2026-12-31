@@ -1,9 +1,15 @@
 # Changelog
 
-## 26.534.56
+## 26.534.218
 
 - Cloud album highlights: choose one of ten free music tracks or upload your own, and re-edits can change the music (still disabled by default).
 - The default monthly spending cap for cloud highlights is now $15, down from $25. It counts only what making the films costs.
+
+## 26.534.57
+
+- Windows Ripper: a recording that stops early (unplugged device, full disk) is kept, so you can edit and upload what was captured.
+- Windows Ripper: the original recording is deleted only after every clip has been checked.
+- Windows Ripper: safer sign-in, a verified ffmpeg download, and updated dependencies.
 
 ## 26.533.2346
 
