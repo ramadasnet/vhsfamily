@@ -1,5 +1,9 @@
 # Changelog
 
+## 26.534.1719
+
+- iPhone app: make an album's highlights film in the cloud, with free music or your own, then change it once, save it to the album or to Photos (still disabled by default). Making it on the device stays the default.
+
 ## 26.534.220
 
 - Cloud album highlights on the website: make a highlights film from the album page, choose its mood, length and music, watch it, change it once, download it, and save it to the album (still disabled by default).

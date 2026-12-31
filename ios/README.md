@@ -16,7 +16,7 @@ xcodebuild -project ios/VHSFamily.xcodeproj -scheme VHSFamily -destination 'plat
 xcodebuild test -project ios/VHSFamily.xcodeproj -scheme VHSFamily -destination 'platform=iOS Simulator,name=iPhone 17 Pro'
 ```
 
-`VHSFamilyTests` (Swift Testing, inside the app) covers trip detection, the API client and upload preparation. `VHSFamilyUITests` covers cold launch and returning from the background. Tests need no account: the scheme and the UI tests pass `-serverURL http://127.0.0.1:9`, an address with no server behind it, and Debug builds read it as the server setting. Keep that argument in new tests, so they never reach production.
+`VHSFamilyTests` (Swift Testing, inside the app) covers trip detection, the API client, cloud highlights and upload preparation. `VHSFamilyUITests` covers cold launch and returning from the background. Tests need no account: the scheme and the UI tests pass `-serverURL http://127.0.0.1:9`, an address with no server behind it, and Debug builds read it as the server setting. Keep that argument in new tests, so they never reach production.
 
 The [iOS workflow](../.github/workflows/ios.yml) runs these tests and an unsigned Release build on a GitHub Mac for non-`master` pushes that change non-Markdown files under `ios/` (or the workflow itself), and it can also be triggered manually. It publishes nothing.
 
@@ -35,6 +35,8 @@ Future creation flows can call `UploadQueue.shared.enqueue(assets: [PHAsset], al
 Export and initialization use iOS 26 continued processing (`com.vhsfamily.app.upload.*`). If the system declines a request, preparation resumes when the app next launches. File-backed URLSession transfers continue independently. Force-quitting from the app switcher prevents iOS background delivery until reopening the app. Real-device testing is required for iCloud downloads, cellular policy and continued-processing system UI.
 
 Album highlights (`CreateMovieView(album:media:)`) build movies locally from that album's on-device media by default (with an option to download missing items first) using Vision, an optional on-device Foundation Models story (six-second timeout with a chronological fallback), and AVFoundation/Core Image rendering. Keep the app foregrounded during creation. Original video audio is retained; no music or server AI is used. Short video-only selections can produce shorter films. Location metadata is reverse-geocoded through MapKit for story context.
+
+The same screen offers **In the cloud** when `GET /api/albums/:id/highlights` says films can be made there, or while the member still has a cloud film or a stored consent (`CloudHighlights.swift`, `CloudHighlightsView.swift`). On the device stays the default. The server makes the film, so the app only looks how far it is every five seconds while the screen is open, and finds it again after a restart. The consent wording and its version come from `GET /api/highlights/consent` in the app's language, and that version is sent back: never bundle this text. Limits, accepted music types and tracks come from the API too. Refusals are explained by their `data.code` (`APIError.refused`), never with the server's text. Music is only for cloud films.
 
 The trip sheet uploads selected photos and videos to an existing or new album; highlights can then be created from inside that album. The preview title can be edited before uploading; `enqueue(localFileURLs: ..., title: ...)` preserves that title.
 
