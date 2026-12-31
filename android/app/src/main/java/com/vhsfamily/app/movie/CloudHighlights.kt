@@ -74,6 +74,7 @@ data class CloudHighlightsState(
     val library: MusicLibrary? = null,
     val libraryFailed: Boolean = false,
     val uploading: Boolean = false,
+    val removing: Boolean = false,
     val musicError: String? = null,
     /** The member confirmed that they may use the music they upload. */
     val rights: Boolean = false,
@@ -88,6 +89,9 @@ data class CloudHighlightsState(
     val offered: Boolean get() = available || !album?.shown.isNullOrEmpty()
     val making: Boolean get() = starting || album?.making == true
     val canStart: Boolean get() = available && !making && album!!.cloud.filmsLeft > 0
+
+    /** A new film waits for the tracks, or it would be made without music before the member could choose. */
+    val musicReady: Boolean get() = editing != null || library != null
 
     /** Only what the member changed; empty when nothing did, because a change that changes nothing would still use one up. */
     val changes: JsonObject get() = buildJsonObject {
@@ -263,7 +267,7 @@ class CloudHighlights(
     fun submit() {
         val current = state.value
         val album = current.album ?: return
-        if (current.pending || current.uploading) return
+        if (current.pending || current.uploading || current.removing || !current.musicReady) return
         val asking = current.step == CloudStep.Consent
         if (!asking && !album.cloud.consent.given) return askConsent()
         act {
@@ -390,7 +394,7 @@ class CloudHighlights(
         scope.launch {
             val copy = File(context.cacheDir, "music-${UUID.randomUUID()}")
             try {
-                val (name, type) = withContext(Dispatchers.IO) { copyMusic(uri, copy, limits.maxBytes) }
+                val (name, type) = withContext(Dispatchers.IO) { copyMusic(uri, copy, limits.maxBytes.toLong()) }
                 val url = api.resolve("/api/music").newBuilder().addQueryParameter("title", name).addQueryParameter("rights", "true").build()
                 val added = api.upload(url.toString(), MusicItem.serializer(), copy, type)
                 musicChosen = true
@@ -436,7 +440,8 @@ class CloudHighlights(
     }
 
     fun removeMusic(item: MusicItem) {
-        mutable.update { it.copy(musicError = null) }
+        if (state.value.pending || state.value.removing) return
+        mutable.update { it.copy(removing = true, musicError = null) }
         scope.launch {
             try {
                 api.requestNoContent("/api/music/upload/${item.id}")
@@ -449,6 +454,8 @@ class CloudHighlights(
             } catch (error: Exception) {
                 if (error is CancellationException) throw error
                 mutable.update { it.copy(musicError = context.cloudError(error)) }
+            } finally {
+                mutable.update { it.copy(removing = false) }
             }
         }
     }

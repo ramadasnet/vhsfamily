@@ -175,7 +175,7 @@ private fun FilmsStep(albumName: String, media: List<VideoDTO>, state: CloudHigh
     }
     album.shown.forEach { film -> FilmCard(film, changeable = cloud.available && !state.making, pending = state.pending, actions = actions) }
     when {
-        !cloud.available -> Text(stringResource(R.string.cloud_problem_off), color = Secondary)
+        !cloud.available -> Text(stringResource(if (cloud.needsPremium) R.string.cloud_problem_premium else R.string.cloud_problem_off), color = Secondary)
         !hasMedia -> Text(stringResource(R.string.cloud_empty), color = Secondary)
         state.canStart -> {
             Text(stringResource(R.string.cloud_explainer), color = Secondary)
@@ -328,7 +328,7 @@ private fun NewFilmForm(state: CloudHighlightsState, actions: CloudActions) {
     )
     MusicPicker(state, actions)
     val given = state.album?.cloud?.consent?.given == true
-    SubmitButton(state, if (given) R.string.cloud_start else R.string.cloud_continue, enabled = true, onClick = actions.onSubmit)
+    SubmitButton(state, if (given) R.string.cloud_start else R.string.cloud_continue, enabled = state.musicReady, onClick = actions.onSubmit)
 }
 
 @Composable
@@ -388,7 +388,7 @@ private fun SceneTile(number: Int, thumbnail: String?, kept: Boolean, modifier: 
 
 @Composable
 private fun SubmitButton(state: CloudHighlightsState, @StringRes label: Int, enabled: Boolean, onClick: () -> Unit) {
-    Button(onClick = onClick, enabled = enabled && !state.pending && !state.uploading, modifier = Modifier.fillMaxWidth()) {
+    Button(onClick = onClick, enabled = enabled && !state.pending && !state.uploading && !state.removing, modifier = Modifier.fillMaxWidth()) {
         Icon(Icons.Outlined.AutoFixHigh, null, Modifier.size(18.dp))
         Spacer(Modifier.size(8.dp))
         Text(stringResource(if (state.pending) R.string.cloud_starting else label), Modifier.padding(vertical = 8.dp))
@@ -425,7 +425,7 @@ private fun MusicPicker(state: CloudHighlightsState, actions: CloudActions) {
                 Column(Modifier.selectableGroup()) {
                     MusicRow(null, form.music == null, listener, { select(null) })
                     MusicGroup(R.string.cloud_music_tracks, library.tracks.sortedByDescending { it.mood == form.mood.id }, form.music, listener, select)
-                    MusicGroup(R.string.cloud_music_uploads, library.uploads, form.music, listener, select) { removing = it }
+                    MusicGroup(R.string.cloud_music_uploads, library.uploads, form.music, listener, select, canRemove = !state.pending && !state.removing) { removing = it }
                 }
                 if (library.upload.available) MusicUpload(state, library, actions)
                 TextButton(onClick = { open = false }) { Text(stringResource(R.string.cloud_music_hide)) }
@@ -448,16 +448,17 @@ private fun MusicGroup(
     selected: MusicChoice?,
     listener: TrackListener,
     onSelect: (MusicChoice?) -> Unit,
+    canRemove: Boolean = false,
     onRemove: ((MusicItem) -> Unit)? = null,
 ) {
     if (items.isEmpty()) return
     HorizontalDivider(Modifier.padding(vertical = 6.dp), color = Color.White.copy(alpha = 0.08f))
     Text(stringResource(title), Modifier.padding(horizontal = 12.dp, vertical = 6.dp), style = MaterialTheme.typography.labelMedium, color = Tape)
-    items.forEach { item -> MusicRow(item, selected == item.choice, listener, { onSelect(item.choice) }, onRemove?.let { { it(item) } }) }
+    items.forEach { item -> MusicRow(item, selected == item.choice, listener, { onSelect(item.choice) }, canRemove, onRemove?.let { { it(item) } }) }
 }
 
 @Composable
-private fun MusicRow(item: MusicItem?, selected: Boolean, listener: TrackListener, onSelect: () -> Unit, onRemove: (() -> Unit)? = null) {
+private fun MusicRow(item: MusicItem?, selected: Boolean, listener: TrackListener, onSelect: () -> Unit, canRemove: Boolean = false, onRemove: (() -> Unit)? = null) {
     Row(verticalAlignment = Alignment.CenterVertically) {
         Row(
             Modifier.weight(1f).heightIn(min = 56.dp).clip(RoundedCornerShape(12.dp)).selectable(selected, role = Role.RadioButton, onClick = onSelect).padding(horizontal = 12.dp),
@@ -469,7 +470,7 @@ private fun MusicRow(item: MusicItem?, selected: Boolean, listener: TrackListene
         }
         item?.let { ListenButton(it, listener) }
         if (item != null && onRemove != null) {
-            IconButton(onClick = onRemove) { Icon(Icons.Outlined.Delete, stringResource(R.string.cloud_music_remove, item.title), tint = Secondary) }
+            IconButton(onClick = onRemove, enabled = canRemove) { Icon(Icons.Outlined.Delete, stringResource(R.string.cloud_music_remove, item.title), tint = Secondary) }
         }
     }
 }
@@ -621,7 +622,7 @@ private fun ConsentWording(text: ConsentText, state: CloudHighlightsState, actio
             Text(section.text, color = Secondary)
         }
     }
-    TextButton(onClick = { runCatching { links.openUri(VhsApplication.instance.api.resolve(text.policyUrl).toString()) } }) { Text(text.policy) }
+    TextButton(onClick = { try { links.openUri(VhsApplication.instance.api.resolve(text.policyUrl).toString()) } catch (_: Exception) {} }) { Text(text.policy) }
     GlassCard(shape = RoundedCornerShape(16.dp), padding = 12.dp) { CheckRow(text.people, state.people, !state.pending, actions.onPeople) }
     text.ai?.let { ai ->
         GlassCard(shape = RoundedCornerShape(16.dp), padding = 12.dp) {

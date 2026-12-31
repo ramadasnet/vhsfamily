@@ -103,11 +103,11 @@ class CloudScreenshotTest {
             listOf("Before Everything" to "warm", "Ice Cream with You" to "upbeat", "Remember the Time We Used to Play" to "nostalgic", "Ocean Breeze" to "calm")
                 .mapIndexed { index, (title, mood) -> MusicItem("track", "${index + 1}", title, 121.0 + index * 17, "/m", "Free artist", mood) },
             listOf(MusicItem("upload", "u", "Our wedding song", 201.0, "/m")),
-            MusicLibrary.UploadLimits(true, 30L * 1_048_576, 15.0, 600.0, 10),
+            MusicLibrary.UploadLimits(true, 30.0 * 1_048_576, 15.0, 600.0, 10),
         )
 
         fun state(vararg films: CloudFilm, left: Int = 1) = CloudHighlightsState(
-            album = AlbumHighlights(AlbumHighlights.Cloud(true, left, AlbumHighlights.Limits(1, 1, 30), AlbumHighlights.Consent(given = left == 0, stored = left == 0)), films.toList()),
+            album = AlbumHighlights(AlbumHighlights.Cloud(true, false, left, AlbumHighlights.Limits(1, 1), AlbumHighlights.Consent(given = left == 0, stored = left == 0)), films.toList()),
             library = library, form = CloudForm(music = MusicChoice("track", "1")),
         )
 

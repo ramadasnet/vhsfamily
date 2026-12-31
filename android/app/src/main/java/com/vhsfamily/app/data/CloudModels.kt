@@ -7,10 +7,10 @@ import kotlinx.serialization.Serializable
 data class AlbumHighlights(val cloud: Cloud, val films: List<CloudFilm> = emptyList()) {
     /** [available] is false while the server or the plan doesn't offer it; earlier films are still listed. */
     @Serializable
-    data class Cloud(val available: Boolean, val filmsLeft: Int = 0, val limits: Limits = Limits(), val consent: Consent = Consent())
+    data class Cloud(val available: Boolean, val needsPremium: Boolean = false, val filmsLeft: Int = 0, val limits: Limits = Limits(), val consent: Consent = Consent())
 
     @Serializable
-    data class Limits(val films: Int = 0, val edits: Int = 0, val draftDays: Int = 0)
+    data class Limits(val films: Int = 0, val edits: Int = 0)
 
     /** [given] covers only the wording with this [version]; [stored] is true while any consent is kept and can be withdrawn. */
     @Serializable
@@ -63,10 +63,11 @@ data class MusicItem(
     val choice: MusicChoice get() = MusicChoice(kind, id)
 }
 
+/** Sizes and lengths are settings, which don't have to be whole numbers. */
 @Serializable
 data class MusicLibrary(val tracks: List<MusicItem> = emptyList(), val uploads: List<MusicItem> = emptyList(), val upload: UploadLimits = UploadLimits()) {
     @Serializable
-    data class UploadLimits(val available: Boolean = false, val maxBytes: Long = 0, val minSeconds: Double = 0.0, val maxSeconds: Double = 0.0, val maxFiles: Int = 0)
+    data class UploadLimits(val available: Boolean = false, val maxBytes: Double = 0.0, val minSeconds: Double = 0.0, val maxSeconds: Double = 0.0, val maxFiles: Int = 0)
 
     val all: List<MusicItem> get() = tracks + uploads
 }
