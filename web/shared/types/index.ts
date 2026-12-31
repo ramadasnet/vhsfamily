@@ -333,9 +333,10 @@ export interface AlbumHighlightsResponse {
         limits: {films: number; edits: number; draftDays: number}
         /**
          * `version` is the wording to show; `given` is false until this member agreed to exactly that one.
+         * `stored` is true while any consent of theirs is kept, also to older wording, and can be withdrawn.
          * `steps` is what AI models do when the member agrees to `ai`; without any there is nothing to ask.
          */
-        consent: {version: string; given: boolean; ai: boolean; steps: HighlightAiStep[]}
+        consent: {version: string; given: boolean; stored: boolean; ai: boolean; steps: HighlightAiStep[]}
     }
     films: HighlightDTO[]
 }

@@ -48,10 +48,12 @@ async function submit() {
     message.value = null
     if (step.value === "options" && !props.cloud.consent.given) return show("consent")
     pending.value = true
+    let agreed = props.cloud.consent.given
     try {
         if (step.value === "consent") {
             const {version, steps} = props.cloud.consent
             await $fetch("/api/highlights/consent", {method: "PUT", body: {version, ai: ai.value && steps.length > 0}})
+            agreed = true
         }
         const options = {mood: mood.value, music: music.value}
         if (film) {
@@ -72,6 +74,8 @@ async function submit() {
             people.value = false
             ai.value = false
             await show("consent")
+        } else if (agreed && step.value === "consent") {
+            await show("options")
         }
     } finally {
         pending.value = false

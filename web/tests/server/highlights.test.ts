@@ -440,7 +440,7 @@ test("every AI step uses the model from the settings, and the user's own title i
     config.caption.model = "caption-model"
     // Agreeing to AI for titles isn't agreeing to more, so each switched-on step asks again.
     expect(await code(start())).toBe("consent_required")
-    expect((await call<AlbumHighlightsResponse>("list", "owner", {id: "album"})).cloud.consent).toEqual({version: "draft-1+title+caption+judge", given: false, ai: false, steps: ["title", "caption", "judge"]})
+    expect((await call<AlbumHighlightsResponse>("list", "owner", {id: "album"})).cloud.consent).toEqual({version: "draft-1+title+caption+judge", given: false, stored: true, ai: false, steps: ["title", "caption", "judge"]})
     await agree("owner")
     const film = await finished({title: "Our title"})
     expect(film).toMatchObject({state: "ready", title: "Our title"})
@@ -698,7 +698,7 @@ describe("who may", () => {
         const off = async () => {
             expect(await code(start())).toBe("highlights_off")
             expect(await code(agree("owner"))).toBe("highlights_off")
-            expect((await call<AlbumHighlightsResponse>("list", "owner", {id: "album"})).cloud).toEqual({available: false, needsPremium: false, filmsLeft: 0, limits: {films: 0, edits: 0, draftDays: 0}, consent: {version: "", given: false, ai: false, steps: []}})
+            expect((await call<AlbumHighlightsResponse>("list", "owner", {id: "album"})).cloud).toEqual({available: false, needsPremium: false, filmsLeft: 0, limits: {films: 0, edits: 0, draftDays: 0}, consent: {version: "", given: false, stored: true, ai: false, steps: []}})
             // The terms and the privacy policy don't mention films either.
             expect(await call<unknown>("offered", "owner")).toEqual({available: false})
             expect(await films.sweepHighlights()).toEqual({woken: 0, removed: 0})

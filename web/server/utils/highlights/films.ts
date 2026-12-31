@@ -116,7 +116,7 @@ export async function listHighlights(user: User, family: Family, albumId: string
             needsPremium: !!cfg && !premium,
             filmsLeft: cfg && premium ? await filmsLeft({albumId, userId: user.id}, cfg) : 0,
             limits: {films: cfg?.limit.films ?? 0, edits: cfg?.limit.edits ?? 0, draftDays: cfg?.draft.days ?? 0},
-            consent: {version: cfg?.consent.version ?? "", given, ai: given && consent!.ai, steps: cfg ? aiSteps(cfg) : []}
+            consent: {version: cfg?.consent.version ?? "", given, stored: !!consent, ai: given && consent!.ai, steps: cfg ? aiSteps(cfg) : []}
         },
         films: await toHighlightDTOs(films)
     }
