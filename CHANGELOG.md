@@ -1,5 +1,10 @@
 # Changelog
 
+## 26.534.56
+
+- Cloud album highlights: choose one of ten free music tracks or upload your own, and re-edits can change the music (still disabled by default).
+- The default monthly spending cap for cloud highlights is now $15, down from $25. It counts only what making the films costs.
+
 ## 26.533.2346
 
 - NEW! Added a read-only Settings page in the VHS Family admin showing all active backend settings and their `VHS_*` keys, with secret values redacted to configured or not set.

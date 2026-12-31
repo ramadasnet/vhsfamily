@@ -1,6 +1,6 @@
 {
     "name": "vhsfamily",
-    "version": "26.533.2346",
+    "version": "26.534.56",
     "private": true,
     "type": "module",
     "packageManager": "bun@1.4.5",
@@ -22,7 +22,8 @@
         "test": "bun test tests",
         "db:generate": "drizzle-kit generate --dialect sqlite --casing snake_case --schema server/db/schema.ts --out server/db/migrations/sqlite",
         "db:migrate": "bun scripts/migrate-local.ts",
-        "db:migrate:remote": "bun scripts/migrate-remote.ts"
+        "db:migrate:remote": "bun scripts/migrate-remote.ts",
+        "music": "bun scripts/upload-music.ts"
     },
     "dependencies": {
         "@nuxthub/core": "^0.10.17",
