@@ -149,10 +149,11 @@ fn video_id(app: &App, id: &str) -> Option<String> {
         .and_then(|j| j.video_id.clone())
 }
 
-/// Whether an encoded clip has the length that was asked for, allowing for
-/// container rounding and frames the capture device dropped at the edges.
-fn is_whole(expected_sec: f64, actual_sec: f64) -> bool {
-    actual_sec > 0.0 && actual_sec >= expected_sec * 0.95 - 2.0
+/// Whether an encoded clip has the length that was asked for. Only frame and
+/// container rounding is allowed (0.1 s, up to 1 s on long clips): a wrong
+/// "no" keeps the master on disk, a wrong "yes" loses the tape.
+pub(crate) fn is_whole(expected_sec: f64, actual_sec: f64) -> bool {
+    actual_sec > 0.0 && expected_sec - actual_sec <= (expected_sec * 0.05).clamp(0.1, 1.0)
 }
 
 /// Cuts + re-encodes one segment; runs ffmpeg on a blocking thread.
@@ -443,8 +444,10 @@ mod tests {
     #[test]
     fn short_clips_do_not_release_the_master() {
         assert!(is_whole(3600.0, 3599.2));
-        assert!(is_whole(1.0, 0.9));
+        assert!(is_whole(1.0, 0.95));
+        assert!(!is_whole(3600.0, 3598.0));
         assert!(!is_whole(3600.0, 1800.0));
+        assert!(!is_whole(2.0, 1.5));
         assert!(!is_whole(1.0, 0.0));
     }
 }

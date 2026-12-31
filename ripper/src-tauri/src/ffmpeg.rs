@@ -473,10 +473,13 @@ mod tests {
         let tape = probe(&tools.ffprobe, &master).unwrap();
         assert!(tape.duration_sec > 3.0, "{tape:?}");
         let clip = dir.join("clip.mp4");
-        let args = segment_args(&master, 1.0, 3.0, true, &clip);
-        assert!(Command::new(&tools.ffmpeg).args(&args).output().unwrap().status.success());
-        let clip = probe(&tools.ffprobe, &clip).unwrap();
-        assert!((clip.duration_sec - 2.0).abs() < 0.2, "{clip:?}");
+        for (start, end) in [(1.0, 3.0), (0.5, 1.0), (0.0, tape.duration_sec), (2.0, tape.duration_sec)] {
+            let args = segment_args(&master, start, end, true, &clip);
+            assert!(Command::new(&tools.ffmpeg).args(&args).output().unwrap().status.success());
+            let clip = probe(&tools.ffprobe, &clip).unwrap();
+            assert!(crate::worker::is_whole(end - start, clip.duration_sec), "{start}-{end}: {clip:?}");
+            assert!(clip.duration_sec < end - start + 0.2, "{start}-{end}: {clip:?}");
+        }
         std::fs::remove_dir_all(dir).unwrap();
     }
 
