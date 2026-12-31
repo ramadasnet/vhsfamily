@@ -1,5 +1,6 @@
 use crate::model::{CaptureDevice, ProbeResult};
 use anyhow::{anyhow, bail, Context, Result};
+use sha2::{Digest, Sha256};
 use std::io::{BufRead, BufReader};
 use std::path::{Path, PathBuf};
 use std::process::{Child, Command, Stdio};
@@ -66,9 +67,12 @@ fn exe(name: &str) -> String {
     }
 }
 
-const FFMPEG_ZIP_URL: &str = "https://www.gyan.dev/ffmpeg/builds/ffmpeg-release-essentials.zip";
+/// Pinned build: the app runs these binaries, so only this exact archive is
+/// accepted. Update both constants together.
+const FFMPEG_ZIP_URL: &str = "https://github.com/GyanD/codexffmpeg/releases/download/9.1/ffmpeg-9.1-essentials_build.zip";
+const FFMPEG_ZIP_SHA256: &str = "b9bbbb3acece000cbeec994f856649354e52c773807841e78908374b24d658fd";
 
-/// Downloads and unpacks ffmpeg + ffprobe into `<data_dir>/bin`.
+/// Downloads, verifies and unpacks ffmpeg + ffprobe into `<data_dir>/bin`.
 /// `progress` receives (downloaded_bytes, total_bytes | None).
 pub async fn download(data_dir: &Path, progress: impl Fn(u64, Option<u64>) + Send) -> Result<Ffmpeg> {
     let bin = data_dir.join("bin");
@@ -81,16 +85,23 @@ pub async fn download(data_dir: &Path, progress: impl Fn(u64, Option<u64>) + Sen
     let mut downloaded = 0u64;
     let mut file = tokio::fs::File::create(&zip_path).await?;
     let mut stream = resp.bytes_stream();
+    let mut hash = Sha256::new();
     use futures::StreamExt;
     use tokio::io::AsyncWriteExt;
     while let Some(chunk) = stream.next().await {
         let chunk = chunk?;
         file.write_all(&chunk).await?;
+        hash.update(&chunk);
         downloaded += chunk.len() as u64;
         progress(downloaded, total);
     }
     file.flush().await?;
     drop(file);
+    let hash: String = hash.finalize().iter().map(|b| format!("{b:02x}")).collect();
+    if hash != FFMPEG_ZIP_SHA256 {
+        let _ = tokio::fs::remove_file(&zip_path).await;
+        bail!("The ffmpeg download is damaged or was changed. Try again");
+    }
 
     let zip_path2 = zip_path.clone();
     let bin2 = bin.clone();
@@ -124,8 +135,13 @@ fn extract_bins(zip_path: &Path, bin: &Path) -> Result<()> {
         if leaf != "ffmpeg.exe" && leaf != "ffprobe.exe" {
             continue;
         }
-        let mut out = std::fs::File::create(bin.join(leaf))?;
+        // Rename once complete: `locate` trusts any file with the final name.
+        let part = bin.join(format!("{leaf}.part"));
+        let mut out = std::fs::File::create(&part)?;
         std::io::copy(&mut entry, &mut out)?;
+        out.sync_all()?;
+        drop(out);
+        std::fs::rename(&part, bin.join(leaf))?;
     }
     Ok(())
 }
@@ -321,6 +337,7 @@ pub fn probe(ffprobe: &Path, path: &Path) -> Result<ProbeResult> {
     let duration = json["format"]["duration"]
         .as_str()
         .and_then(|s| s.parse::<f64>().ok())
+        .or_else(|| last_timestamp(ffprobe, path))
         .unwrap_or(0.0);
     let stream = &json["streams"][0];
     Ok(ProbeResult {
@@ -328,6 +345,20 @@ pub fn probe(ffprobe: &Path, path: &Path) -> Result<ProbeResult> {
         width: stream["width"].as_u64().unwrap_or(0) as u32,
         height: stream["height"].as_u64().unwrap_or(0) as u32,
     })
+}
+
+/// A capture that was killed has no duration in its header, so read it from
+/// the packets instead. Slow on long tapes: only a fallback.
+fn last_timestamp(ffprobe: &Path, path: &Path) -> Option<f64> {
+    let out = Command::new(ffprobe)
+        .args(["-v", "quiet", "-select_streams", "v:0", "-show_entries", "packet=pts_time", "-of", "csv=p=0"])
+        .arg(path)
+        .output()
+        .ok()?;
+    String::from_utf8_lossy(&out.stdout)
+        .lines()
+        .filter_map(|line| line.trim_end_matches(',').parse::<f64>().ok())
+        .reduce(f64::max)
 }
 
 /// ffmpeg args that cut [start, end) out of master and re-encode to mp4.
@@ -390,4 +421,77 @@ pub async fn poster(ffmpeg: &Path, input: &Path, out: &Path) -> Result<()> {
         bail!("poster extraction failed");
     }
     Ok(())
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    fn temp_dir(name: &str) -> PathBuf {
+        let dir = std::env::temp_dir().join(format!("vhs-ripper-{name}-{}", uuid::Uuid::new_v4().simple()));
+        std::fs::create_dir_all(&dir).unwrap();
+        dir
+    }
+
+    #[test]
+    fn extracts_only_the_tools_into_bin() {
+        use std::io::Write;
+        let dir = temp_dir("extract");
+        let zip_path = dir.join("tools.zip");
+        let mut zip = zip::ZipWriter::new(std::fs::File::create(&zip_path).unwrap());
+        for name in ["build/bin/ffmpeg.exe", "build/bin/ffprobe.exe", "build/bin/ffplay.exe", "../../ffmpeg.exe"] {
+            zip.start_file(name, zip::write::SimpleFileOptions::default()).unwrap();
+            zip.write_all(name.as_bytes()).unwrap();
+        }
+        zip.finish().unwrap();
+
+        let bin = dir.join("bin");
+        std::fs::create_dir_all(&bin).unwrap();
+        extract_bins(&zip_path, &bin).unwrap();
+
+        let mut names: Vec<_> = std::fs::read_dir(&bin).unwrap().map(|e| e.unwrap().file_name()).collect();
+        names.sort();
+        assert_eq!(names, ["ffmpeg.exe", "ffprobe.exe"]);
+        assert_eq!(std::fs::read_to_string(bin.join("ffmpeg.exe")).unwrap(), "build/bin/ffmpeg.exe");
+        std::fs::remove_dir_all(dir).unwrap();
+    }
+
+    /// Needs ffmpeg on PATH (or VHS_FFMPEG): `cargo test -- --ignored`.
+    #[test]
+    #[ignore]
+    fn a_killed_capture_can_still_be_probed_and_cut() {
+        let dir = temp_dir("killed");
+        let tools = locate(&dir).expect("ffmpeg");
+        let master = dir.join("tape.mkv");
+        let mut args = capture_args(SIMULATED_DEVICE, None, "ntsc", true, true, &master);
+        args.insert(0, "-re".into());
+        let (mut child, _stdout) = spawn(&tools.ffmpeg, &args).unwrap();
+        std::thread::sleep(std::time::Duration::from_secs(12));
+        child.kill().unwrap();
+        child.wait().unwrap();
+
+        let tape = probe(&tools.ffprobe, &master).unwrap();
+        assert!(tape.duration_sec > 3.0, "{tape:?}");
+        let clip = dir.join("clip.mp4");
+        for (start, end) in [(1.0, 3.0), (0.5, 1.0), (0.0, tape.duration_sec), (2.0, tape.duration_sec)] {
+            let args = segment_args(&master, start, end, true, &clip);
+            assert!(Command::new(&tools.ffmpeg).args(&args).output().unwrap().status.success());
+            let clip = probe(&tools.ffprobe, &clip).unwrap();
+            assert!(crate::worker::is_whole(end - start, clip.duration_sec), "{start}-{end}: {clip:?}");
+            assert!(clip.duration_sec < end - start + 0.2, "{start}-{end}: {clip:?}");
+        }
+        std::fs::remove_dir_all(dir).unwrap();
+    }
+
+    /// Downloads the real 120 MB archive; only meaningful on Windows.
+    #[cfg(windows)]
+    #[tokio::test]
+    #[ignore]
+    async fn pinned_ffmpeg_downloads_and_runs() {
+        let dir = temp_dir("download");
+        let tools = download(&dir, |_, _| {}).await.unwrap();
+        assert!(tools.ffmpeg.starts_with(dir.join("bin")));
+        assert!(!dir.join("ffmpeg-download.zip").exists());
+        std::fs::remove_dir_all(dir).unwrap();
+    }
 }

@@ -30,7 +30,8 @@ cargo build        # in src-tauri, run inside a vcvars64 shell
 bunx tauri dev     # or: run target/debug/vhs-ripper.exe after cargo build
 ```
 
-ffmpeg is downloaded on first run, not bundled. A simulated `Demo tape`
+ffmpeg is downloaded on first run, not bundled. The version and its SHA-256 are
+pinned in `src-tauri/src/ffmpeg.rs`; update both together. A simulated `Demo tape`
 device is always listed so the pipeline can be exercised without hardware.
 
 ## macOS port notes

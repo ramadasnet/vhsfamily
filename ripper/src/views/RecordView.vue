@@ -18,8 +18,9 @@ async function stop() {
   stopping.value = true
   try {
     const path = await api.stopCapture()
-    if (!store.session) {
-      // capture-ended may have raced ahead; cover both orders.
+    store.capture = null
+    if (store.session?.master !== path) {
+      // capture-ended may have raced ahead, or an older recording may still be open; cover both.
       store.session = { master: path, simulated: false, durationSec: 0, width: 0, height: 0 }
     }
     // If stop_capture won the slot race the monitor never emits capture-ended,

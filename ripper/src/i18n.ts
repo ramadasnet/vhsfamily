@@ -74,6 +74,7 @@ const en = {
   sessionExpired: 'Session expired — sign in again to continue uploading.',
   captureFailed: 'Capture failed: {error}',
   captureFailedGeneric: 'Capture failed',
+  captureCutShort: 'The recording stopped early, but everything up to that point was saved. ({error})',
 }
 
 const pt: Record<keyof typeof en, string> = {
@@ -148,6 +149,7 @@ const pt: Record<keyof typeof en, string> = {
   sessionExpired: 'Sessão expirada — entre de novo para continuar os envios.',
   captureFailed: 'Falha na captura: {error}',
   captureFailedGeneric: 'Falha na captura',
+  captureCutShort: 'A gravação parou antes do fim, mas tudo até esse ponto foi salvo. ({error})',
 }
 
 export type StringKey = keyof typeof en

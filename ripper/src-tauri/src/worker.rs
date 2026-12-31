@@ -149,6 +149,13 @@ fn video_id(app: &App, id: &str) -> Option<String> {
         .and_then(|j| j.video_id.clone())
 }
 
+/// Whether an encoded clip has the length that was asked for. Only frame and
+/// container rounding is allowed (0.1 s, up to 1 s on long clips): a wrong
+/// "no" keeps the master on disk, a wrong "yes" loses the tape.
+pub(crate) fn is_whole(expected_sec: f64, actual_sec: f64) -> bool {
+    actual_sec > 0.0 && expected_sec - actual_sec <= (expected_sec * 0.05).clamp(0.1, 1.0)
+}
+
 /// Cuts + re-encodes one segment; runs ffmpeg on a blocking thread.
 async fn encode_segment(app: &Arc<App>, id: &str) -> Result<()> {
     let (master, start, end, deinterlace, out, poster_out) = {
@@ -191,17 +198,19 @@ async fn encode_segment(app: &Arc<App>, id: &str) -> Result<()> {
     })
     .await??;
 
+    // The master is deleted below, so the clip must be readable and whole first.
     let meta = std::fs::metadata(&out)?;
-    let probed = ffmpeg::probe(&ff.ffprobe, &out).ok();
+    let probed = ffmpeg::probe(&ff.ffprobe, &out)?;
+    if !is_whole(end - start, probed.duration_sec) {
+        bail!("The clip came out too short; the recording was kept, try again");
+    }
     update_job(app, id, |j| {
         j.encoded = true;
         j.size_bytes = meta.len();
         j.poster = Some(poster_out.clone());
-        if let Some(p) = &probed {
-            j.duration_sec = p.duration_sec;
-            j.width = p.width;
-            j.height = p.height;
-        }
+        j.duration_sec = probed.duration_sec;
+        j.width = probed.width;
+        j.height = probed.height;
     });
     emit_jobs(app);
 
@@ -426,4 +435,19 @@ pub fn queue_summary(app: &App) -> (usize, usize) {
     let done = s.jobs.iter().filter(|j| j.status == JobStatus::Done).count();
     let total = s.jobs.iter().filter(|j| j.status != JobStatus::Cancelled).count();
     (done, total)
+}
+
+#[cfg(test)]
+mod tests {
+    use super::is_whole;
+
+    #[test]
+    fn short_clips_do_not_release_the_master() {
+        assert!(is_whole(3600.0, 3599.2));
+        assert!(is_whole(1.0, 0.95));
+        assert!(!is_whole(3600.0, 3598.0));
+        assert!(!is_whole(3600.0, 1800.0));
+        assert!(!is_whole(2.0, 1.5));
+        assert!(!is_whole(1.0, 0.0));
+    }
 }
