@@ -181,20 +181,37 @@ class ApiClient(private val context: Context, private val settings: AppSettings)
         val account = currentCoroutineContext()[SignedInAs]
         if (account != null && account.token != bearer) throw ApiException(string(R.string.session_expired), 401)
         bearer?.let { builder.header("Authorization", "Bearer $it") }
-        val response = try {
-            client.newCall(builder.build()).execute()
-        } catch (error: IOException) {
-            throw ApiException(string(R.string.network_error))
-        }
-        response.use {
-            val text = it.body.string()
-            // Without a bearer token a 401 is a rejected sign-in, not an expired session: show the server's reason.
-            if (it.code == 401 && bearer != null) {
-                withContext(Dispatchers.Main) { onUnauthorized?.invoke() }
-                throw ApiException(string(R.string.session_expired), 401)
+        val call = client.newCall(builder.build())
+        val watcher = launch(start = CoroutineStart.UNDISPATCHED) { try { awaitCancellation() } finally { call.cancel() } }
+        try {
+            val response = try {
+                call.execute()
+            } catch (_: IOException) {
+                coroutineContext.ensureActive()
+                throw ApiException(string(R.string.network_error))
             }
-            if (!it.isSuccessful) throw ApiException(errorMessage(text) ?: it.message.ifEmpty { "HTTP ${it.code}" }, it.code, serverError(text)?.code)
-            text
+            response.use {
+                val text = try {
+                    it.body.string()
+                } catch (_: IOException) {
+                    coroutineContext.ensureActive()
+                    throw ApiException(string(R.string.network_error))
+                }
+                coroutineContext.ensureActive()
+                // Without a bearer token a 401 is a rejected sign-in, not an expired session: show the server's reason.
+                if (it.code == 401 && bearer != null) {
+                    if (token == bearer) {
+                        withContext(Dispatchers.Main) {
+                            if (token == bearer) onUnauthorized?.invoke()
+                        }
+                    }
+                    throw ApiException(string(R.string.session_expired), 401)
+                }
+                if (!it.isSuccessful) throw ApiException(errorMessage(text) ?: it.message.ifEmpty { "HTTP ${it.code}" }, it.code, serverError(text)?.code)
+                text
+            }
+        } finally {
+            watcher.cancel()
         }
     }
 

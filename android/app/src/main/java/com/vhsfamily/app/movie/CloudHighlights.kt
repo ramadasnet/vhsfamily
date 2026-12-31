@@ -22,6 +22,7 @@ import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.delay
+import kotlinx.coroutines.ensureActive
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
@@ -326,6 +327,7 @@ class CloudHighlights(
                     it.copy(consentText = text, people = earlier != null, ai = earlier?.ai == true)
                 }
             } catch (error: Exception) {
+                coroutineContext.ensureActive()
                 if (error is CancellationException) throw error
                 mutable.update { it.copy(consentFailed = true) }
             }
@@ -370,6 +372,7 @@ class CloudHighlights(
                 mutable.update { it.copy(library = library) }
                 suggestMusic()
             } catch (error: Exception) {
+                coroutineContext.ensureActive()
                 if (error is CancellationException) throw error
                 mutable.update { it.copy(libraryFailed = true) }
             }

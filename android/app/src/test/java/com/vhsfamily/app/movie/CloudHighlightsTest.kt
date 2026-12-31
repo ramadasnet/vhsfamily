@@ -35,7 +35,9 @@ import org.robolectric.annotation.Config
 import java.io.File
 import java.net.InetSocketAddress
 import java.util.concurrent.CopyOnWriteArrayList
+import java.util.concurrent.CountDownLatch
 import java.util.concurrent.Executors
+import java.util.concurrent.TimeUnit
 
 /** The cloud part of the highlights screen against a small server that answers like the real one. */
 @RunWith(RobolectricTestRunner::class)
@@ -56,6 +58,7 @@ class CloudHighlightsTest {
 
     /** What a request is refused with, by "METHOD /path". */
     private val refused = mutableMapOf<String, Pair<Int, String>>()
+    private var onRequest: ((String) -> Unit)? = null
 
     @Before
     fun startServer() {
@@ -65,6 +68,7 @@ class CloudHighlightsTest {
                 val key = "${exchange.requestMethod} ${exchange.requestURI}"
                 requests += key to exchange.requestBody.readBytes().decodeToString()
                 val refusal = refused[key]
+                onRequest?.invoke(key)
                 val (status, body) = when {
                     refusal != null -> refusal.first to """{"statusCode":${refusal.first},"statusMessage":"SECRET server text","data":{"code":"${refusal.second}"}}"""
                     key == "GET /api/albums/a1/highlights" -> 200 to """{"cloud":{"available":$available,"needsPremium":false,"filmsLeft":1,"limits":{"films":1,"edits":1,"draftDays":0.5},"consent":{"version":"draft-1+title","given":$given,"stored":$given,"ai":$given,"steps":["title"]}},"films":$films}"""
@@ -275,6 +279,50 @@ class CloudHighlightsTest {
         idle()
         assertFalse(requests.any { it.first.startsWith("POST") })
         assertFalse("no copies stay behind", context.cacheDir.list()!!.any { it.startsWith("music-") })
+    }
+
+    @Test
+    fun stale401FromAnotherAccountDoesNotSignOutTheCurrentOne() = runBlocking {
+        val arrived = CountDownLatch(1)
+        val release = CountDownLatch(1)
+        refused["GET /api/highlights/consent"] = 401 to "expired"
+        onRequest = { key ->
+            if (key == "GET /api/highlights/consent") {
+                arrived.countDown()
+                release.await(5, TimeUnit.SECONDS)
+            }
+        }
+        var signedOut = false
+        api.onUnauthorized = { signedOut = true }
+        cloud.loadConsentText()
+        assertTrue(arrived.await(5, TimeUnit.SECONDS))
+        api.token = "next-account"
+        release.countDown()
+        until { it.consentFailed }
+        assertFalse(signedOut)
+    }
+
+    @Test
+    fun cancelledLoadFailureDoesNotOverwriteNewerLoad() = runBlocking {
+        val arrived = CountDownLatch(1)
+        val release = CountDownLatch(1)
+        var calls = 0
+        refused["GET /api/highlights/consent"] = 500 to "x"
+        onRequest = { key ->
+            if (key == "GET /api/highlights/consent" && ++calls == 1) {
+                arrived.countDown()
+                release.await(5, TimeUnit.SECONDS)
+            }
+        }
+        cloud.loadConsentText()
+        assertTrue(arrived.await(5, TimeUnit.SECONDS))
+        refused.clear()
+        cloud.loadConsentText()
+        until { it.consentText != null }
+        release.countDown()
+        delay(200)
+        assertFalse(cloud.state.value.consentFailed)
+        assertEquals("draft-1+title", cloud.state.value.consentText?.version)
     }
 
     @Test
