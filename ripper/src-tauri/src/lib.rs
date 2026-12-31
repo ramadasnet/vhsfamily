@@ -336,10 +336,16 @@ fn start_monitor(app: Arc<App>) {
         }
 
         let c = slot.take().unwrap();
+        drop(slot); // probing a long tape can take a while
         let tail = c.stderr_tail.lock().unwrap().join("\n");
         // A capture that broke off (device unplugged, disk full) still holds
-        // everything recorded so far: hand it over with the error.
-        let ok = c.output.exists() && (status.success() || !stub);
+        // everything recorded so far: hand it over with the error if it plays.
+        let ok = c.output.exists()
+            && (status.success()
+                || app
+                    .ffmpeg()
+                    .and_then(|ff| ffmpeg::probe(&ff.ffprobe, &c.output))
+                    .is_ok_and(|p| p.duration_sec > 0.0));
         let _ = app.handle.emit(
             "capture-ended",
             serde_json::json!({
