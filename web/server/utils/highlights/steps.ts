@@ -3,6 +3,7 @@ import type {BatchItem} from "drizzle-orm/batch"
 import {albums, highlightConsents, highlightJobs as jobs, highlightUsage as usage, mediaAnalysis, videos, type HighlightJob} from "../../db/schema"
 import type {HighlightError} from "~~/shared/types"
 import {ACTIVE_HIGHLIGHTS as ACTIVE, containerCost, highlightRunId, settleRun, spentOnFilm, spentThisMonth} from "./budget"
+import {emailHighlightReady} from "./email"
 import type {CutList, EngineMoment, HighlightMessage, HighlightService, ModelUsage, StoredMoment} from "./engine"
 import {filmFacts, plainSubtitle} from "./facts"
 import {deleteHighlightFiles, stopHighlight} from "./files"
@@ -481,6 +482,7 @@ class Step {
             console.warn(`[highlights] ${this.job.id} files left for the sweep`)
         }
         this.log("ready")
+        await emailHighlightReady(this.job)
         await this.watchBudget()
         return null
     }

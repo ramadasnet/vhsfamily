@@ -237,6 +237,8 @@ export interface ImportJobDTO {
     items: Array<{id: string; filename: string; mediaType: MediaType; status: ImportItemStatus; error: string | null}>
 }
 
+/** What an AI model does for a film: write the title, write a caption per moment, or help choose the moments. */
+export type HighlightAiStep = "title" | "caption" | "judge"
 export type HighlightMood = "warm" | "upbeat" | "nostalgic" | "calm"
 export type HighlightState = "queued" | "looking" | "choosing" | "rendering" | "ready" | "saved" | "failed" | "cancelled" | "expired"
 /**
@@ -327,8 +329,14 @@ export interface AlbumHighlightsResponse {
         needsPremium: boolean
         /** Films this member can still make of this album this month. */
         filmsLeft: number
-        /** `version` is the wording to show; `given` is false until this member agreed to exactly that one. */
-        consent: {version: string; given: boolean; ai: boolean}
+        /** Films per album and member each month, re-edits per film, and days an unsaved film is kept. */
+        limits: {films: number; edits: number; draftDays: number}
+        /**
+         * `version` is the wording to show; `given` is false until this member agreed to exactly that one.
+         * `stored` is true while any consent of theirs is kept, also to older wording, and can be withdrawn.
+         * `steps` is what AI models do when the member agrees to `ai`; without any there is nothing to ask.
+         */
+        consent: {version: string; given: boolean; stored: boolean; ai: boolean; steps: HighlightAiStep[]}
     }
     films: HighlightDTO[]
 }

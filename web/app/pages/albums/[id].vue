@@ -44,17 +44,6 @@ async function generateCover() {
   }
 }
 
-// --- story (future) -----------------------------------------------------------
-const storyMessage = ref<string | null>(null)
-async function requestStory() {
-  storyMessage.value = null
-  try {
-    await $fetch(`/api/albums/${id}/story`, { method: 'POST' })
-  } catch (e) {
-    storyMessage.value = errorMessage(e)
-  }
-}
-
 // --- edit / delete ----------------------------------------------------------
 const editing = ref(false)
 const editName = ref('')
@@ -238,6 +227,8 @@ onMounted(() => {
       </div>
     </section>
 
+    <HighlightsSection :album-id="id" :media="[...videos, ...photos]" @saved="refresh(); refreshMe()" />
+
     <!-- Videos -->
     <section class="px-4 pt-6 md:px-12">
       <div v-if="videos.length || selectingVideos" class="mb-4 flex flex-wrap items-center justify-between gap-3">
@@ -297,23 +288,6 @@ onMounted(() => {
           </button>
         </li>
       </ul>
-    </section>
-
-    <!-- Coming soon: AI story -->
-    <section class="mx-4 mt-12 rounded-md border border-ink/15 bg-gradient-to-r from-white/[0.04] to-transparent p-6 md:mx-12">
-      <div class="flex flex-wrap items-center justify-between gap-4">
-        <div>
-          <p class="text-[11px] font-bold uppercase tracking-widest text-amber-800">{{ $t('album.comingSoon') }}</p>
-          <h2 class="text-xl font-bold">{{ $t('album.storyTitle') }}</h2>
-          <p class="mt-1 max-w-xl text-sm text-muted">
-            {{ $t('album.storyText') }}
-          </p>
-        </div>
-        <button type="button" class="rounded-sm border border-ink/30 px-4 py-2 text-sm font-semibold transition hover:border-ink" @click="requestStory">
-          {{ $t('album.generateStory') }}
-        </button>
-      </div>
-      <p v-if="storyMessage" class="mt-3 text-sm text-amber-800">{{ storyMessage }}</p>
     </section>
 
     <UiModal :open="!!viewed" :title="viewed?.title" size="lg" @close="viewing = null">

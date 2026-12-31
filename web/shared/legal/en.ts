@@ -25,6 +25,16 @@ export default {
                 ]
             },
             {
+                // Draft: needs a lawyer's check before cloud highlights are switched on.
+                feature: "highlights",
+                title: "Highlights films made in the cloud",
+                paragraphs: [
+                    "When you ask for a highlights film, programs on our servers choose moments from the album and edit them into a film. The choice is automatic and may leave out moments that matter to you. If you allow AI to help, the words it writes may be inaccurate. Watch the film before you share it.",
+                    "The number of films and changes is limited, as shown on the album page, and we may refuse new films when the service has reached its limits. A film you don't save to the album is deleted on the date shown with it.",
+                    "Only ask for a film of footage you are allowed to use, including footage of children and other people. If you upload music, you confirm that you have the rights needed to use it in your film and to share that film. The rights to your music and films stay with you or with whoever holds them."
+                ]
+            },
+            {
                 title: "Plans and payment",
                 paragraphs: [
                     "The Free and Premium plans have different limits. Premium is a recurring subscription that renews unless cancelled. The hosted Creem checkout shows the current price, billing interval and applicable taxes before payment. Storage above the included allowance and extra AI creations may incur charges; AI credits can also be purchased separately where available.",
@@ -83,6 +93,19 @@ export default {
                 title: "AI and your media",
                 paragraphs: [
                     "To generate an album cover, we send a prompt derived from album and video titles, descriptions and dates, and may send selected video thumbnails as reference images, to OpenRouter and the model it routes to. The cover request does not send the complete video. Cover generation may run automatically after a web upload or import when the plan has an included creation available. Avoid including information in your library that you are not allowed to share for this processing."
+                ]
+            },
+            {
+                // Draft: needs a lawyer's check before cloud highlights are switched on.
+                feature: "highlights",
+                title: "Highlights films made in the cloud",
+                paragraphs: [
+                    "Highlights films are optional and based on your consent. We ask for it on the album page before your first film, and again when the text or what AI is used for changes. You can withdraw it there at any time under “Privacy choices”. That stops films that are being made; finished films stay until you delete them or they expire.",
+                    "To make a film, programs on servers hosted by Cloudflare go through the pictures and sound of the album you chose. They measure sharpness, light, movement and loudness, whether someone is speaking, and where in a picture faces are. They do not identify or compare people, and they do not transcribe speech.",
+                    "Only if you also allow AI, small still pictures from the album are sent to an AI model that runs at Cloudflare. When it writes titles or captions, it also receives the album's name, the recording dates and the names of cities. It receives no sound and no complete videos. The consent screen lists what AI is used for. Cloudflare states that it does not use this content to train AI models.",
+                    "The pictures, sound and stills may show children. Ask for a film, and allow AI, only when you have the necessary authority and permissions for the children and other people in the album.",
+                    "The measurements, including where faces are, are kept with each photo or video until it is deleted. Temporary files are removed when a film is finished or stopped. Only the person who asked for a film can see it until they save it to the album, where it becomes a video of the family library. A film that isn't saved is deleted on the date shown with it. We keep a record of your consent until you withdraw it or delete your account, and records of the films made and their cost for up to about four months, to apply the limits.",
+                    "Music you upload can only be seen and used by you. We keep it until you delete it, leave the family or delete your account; films already made keep their sound. When a film is ready, we may email the person who asked for it, delivered by Cloudflare. The email names the album."
                 ]
             },
             {
