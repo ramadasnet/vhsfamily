@@ -151,6 +151,30 @@ jobs:
                   bunx --no-install wrangler d1 migrations apply DB --config "$config" --remote
                   bunx --no-install wrangler deploy --config "$config" --secrets-file "$secrets_file"
 
+    # The tracks people can choose for their films. On its own, so a problem here never holds back a release.
+    music:
+        needs: worker
+        runs-on: ubuntu-latest
+        timeout-minutes: 10
+        permissions:
+            contents: read
+        defaults:
+            run:
+                working-directory: web
+        steps:
+            - uses: actions/checkout@v7
+            - uses: oven-sh/setup-bun@v2
+              with:
+                  bun-version-file: web/package.json
+            - name: Install
+              run: bun install --frozen-lockfile
+            - name: Upload music for highlights
+              env:
+                  CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+                  CLOUDFLARE_ACCOUNT_ID: ${{ secrets.VHS_CLOUDFLARE_ACCOUNT_ID || secrets.CLOUDFLARE_ACCOUNT_ID }}
+                  CLOUDFLARE_R2_BUCKET: ${{ vars.CLOUDFLARE_R2_BUCKET }}
+              run: bun scripts/upload-music.ts --remote || { echo "::error::The music was not uploaded. CLOUDFLARE_API_TOKEN needs Workers R2 Storage Edit."; exit 1; }
+
     merge:
         needs: [build, worker]
         name: Publish admin image
