@@ -88,7 +88,7 @@ export async function initStore() {
         if (store.me) store.view = 'edit'
       } else {
         store.notice = r.error ? t('captureFailed', { error: r.error.split('\n').pop() ?? '' }) : t('captureFailedGeneric')
-        store.view = 'device'
+        if (store.me) store.view = 'device'
       }
     }),
     events.onFfmpegStatus(s => {
