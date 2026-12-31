@@ -56,6 +56,7 @@ let operations: Map<string, {body: any; write: string; attempt: number}>
 let wordsFail = false
 let delFailRemaining = 0
 let putFails = false
+let duringPut: (() => Promise<unknown>) | null = null
 let streamed: {key: string; method: string; range?: string}[] = []
 const attempts = new Map<string, number>()
 
@@ -179,6 +180,7 @@ const stubs: Record<string, unknown> = {
     touchAlbum: async () => {}, deleteBlobs: async (keys: (string | null)[]) => keys.forEach((key) => stored.delete(key!)), cancelCreemSubscription: async () => {},
     blob: {
         put: async (key: string) => {
+            await duringPut?.()
             stored.add(key)
             if (putFails) throw new Error("R2 answered too late")
         },
@@ -266,6 +268,7 @@ beforeEach(async () => {
     wordsFail = false
     delFailRemaining = 0
     putFails = false
+    duringPut = null
     streamed = []
     containers = new Set()
     operations = new Map()
@@ -1240,6 +1243,14 @@ describe("music", () => {
         expect((await rows()).map((item) => item.userId)).toEqual([null])
         expect(files().length).toBe(1)
         await films.sweepHighlights()
+        expect(files()).toEqual([])
+        expect(await rows()).toEqual([])
+    })
+
+    test("an upload finishing after its family was deleted leaves no file", async () => {
+        const [family] = await db.select().from(tables.families).where(eq(tables.families.id, "fam"))
+        duringPut = () => deleteFamily(family!, {keepAccounts: true})
+        expect(await upload().then(() => "ok", () => "refused")).toBe("refused")
         expect(files()).toEqual([])
         expect(await rows()).toEqual([])
     })

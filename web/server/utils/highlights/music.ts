@@ -86,10 +86,15 @@ export async function saveMusic(user: Pick<User, "id">, family: Family, title: s
         await ensureFamilyWritable(family.id)
         return toUploadDTO(saved)
     } catch (error) {
-        // Nobody's from now on: the sweep tries again when the file can't be deleted right away.
-        await db.update(uploads).set({userId: null}).where(eq(uploads.id, id))
-            .then(() => removeMusic(eq(uploads.id, id)))
-            .catch(() => console.warn("[music] a refused upload is left to the sweep"))
+        // Nobody's from now on: the sweep tries again when the file can't be deleted right away. By its key, because the
+        // row is already gone when the family was deleted meanwhile.
+        try {
+            await db.update(uploads).set({userId: null}).where(eq(uploads.id, id))
+            await blob.del(objectKey)
+            await db.delete(uploads).where(eq(uploads.id, id))
+        } catch {
+            console.warn("[music] a refused upload is left to the sweep")
+        }
         throw error
     }
 }
