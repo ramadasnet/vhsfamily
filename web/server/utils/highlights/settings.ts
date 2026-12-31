@@ -15,7 +15,7 @@ const schema = z.object({
     judge: model.extend({weight: amount.pipe(z.number().max(1)), limit: count}),
     container: z.object({size: z.string().min(1), cores: count.pipe(z.number().positive()), price: z.object({second: amount, cpu: amount})}),
     draft: z.object({days: amount.pipe(z.number().positive())}),
-    music: z.object({files: count, megabytes: amount, seconds: z.object({min: amount, max: amount})}),
+    music: z.object({files: count, megabytes: amount, seconds: z.object({min: amount, max: amount}).refine(({min, max}) => min <= max)}),
     consent: z.object({version: z.coerce.string().min(1)})
 })
 
