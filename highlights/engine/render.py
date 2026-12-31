@@ -9,7 +9,7 @@ from concurrent.futures import ThreadPoolExecutor
 from pathlib import Path
 from typing import Callable
 
-from .media import TONE_MAP, ffmpeg, probe, reading, run
+from .media import TONE_MAP, MediaError, ffmpeg, probe, reading, run
 from .select import FPS
 
 FONT = "/usr/share/fonts/truetype/dejavu/DejaVuSans.ttf"
@@ -24,6 +24,8 @@ GRADES = {
 # Photos use the full brightness range and old tapes other colours: without this, scenes would jump.
 SAME_COLOURS = "scale=out_color_matrix=bt709:out_range=tv,format=yuv420p"
 SOUND = ["-c:a", "pcm_s16le", "-ar", "48000", "-ac", "2"]
+# Seconds of music that have to be playable: repeating less than this would only be noise.
+SHORTEST_MUSIC = 5
 
 
 def piece(target: Path, *args: str) -> Path:
@@ -116,6 +118,10 @@ def render(cut: dict, folder: Path, fetch: Callable[[str, str], str], output: Pa
         progress(current / steps)
         return result
 
+    # First, because a film whose music can't be played isn't worth rendering.
+    total = (cut["card"] + sum(s["frames"] - fade for s in cut["scenes"])) / FPS
+    song = music(folder, cut["music"], total, fetch) if cut["music"] else None
+
     with ThreadPoolExecutor(workers) as pool:
         scenes = [title_card(folder, cut), *pool.map(lambda i: advance(draft(folder, cut, i, fetch(cut["scenes"][i]["source"], cut["scenes"][i]["kind"]))), range(count - 1))]
         lengths = [cut["card"], *(s["frames"] for s in cut["scenes"])]
@@ -132,12 +138,24 @@ def render(cut: dict, folder: Path, fetch: Callable[[str, str], str], output: Pa
         bodies, joins = pool.map(body, range(count)), pool.map(join, range(count - 1))
         parts = sorted([*bodies, *joins])
     (folder / "parts.txt").write_text("".join(f"file '{p.name}'\n" for p in parts))
-    total = (sum(lengths) - fade * (count - 1)) / FPS
-    sound = soundtrack(folder, cut, scenes, total, fetch)
+    sound = soundtrack(folder, cut, scenes, total, song)
     return piece(output, "-f", "concat", "-i", str(folder / "parts.txt"), "-i", str(sound), "-map", "0:v", "-map", "1:a", "-c", "copy", "-movflags", "+faststart", "-map_metadata", "-1")
 
 
-def soundtrack(folder: Path, cut: dict, scenes: list[Path], total: float, fetch: Callable[[str, str], str]) -> Path:
+def music(folder: Path, key: str, total: float, fetch: Callable[[str, str], str]) -> Path:
+    """The part of the music the film needs, decoded. A damaged file can end early without an error, so what came out is measured."""
+    source, target = fetch(key, "music"), folder / "music.wav"
+    try:
+        piece(target, *reading(source), "-i", source, "-map", "0:a:0", "-t", f"{total:.6f}", *SOUND)
+        seconds = float(run(["ffprobe", "-v", "error", "-show_entries", "format=duration", "-of", "csv=p=0", str(target)]))
+    except (MediaError, ValueError) as error:
+        raise MediaError("unusable music") from error
+    if seconds < min(SHORTEST_MUSIC, total - 0.1):
+        raise MediaError("unusable music")
+    return target
+
+
+def soundtrack(folder: Path, cut: dict, scenes: list[Path], total: float, song: Path | None) -> Path:
     """Original sound of every scene, crossfaded; music sits under it and ducks when people speak."""
     fade = cut["fade"] / FPS
     inputs = [arg for scene in scenes for arg in ("-i", str(scene))]
@@ -145,8 +163,9 @@ def soundtrack(folder: Path, cut: dict, scenes: list[Path], total: float, fetch:
     for i in range(1, len(scenes)):
         graph += f"[{last}][{i}:a]acrossfade=d={fade:.6f}[s{i}];"
         last = f"s{i}"
-    if cut["music"]:
-        inputs += ["-stream_loop", "-1", "-i", fetch(cut["music"], "music")]
+    if song:
+        # Starts again when it is shorter than the film.
+        inputs += ["-stream_loop", "-1", "-i", str(song)]
         graph += (f"[{last}]asplit[voice][key];[{len(scenes)}:a]aresample=48000,aformat=channel_layouts=stereo,atrim=0:{total:.6f},loudnorm=I=-20,aresample=48000,"
                   f"afade=t=in:d=0.5,afade=t=out:st={max(0, total - 2.5):.3f}:d=2.5[song];[song][key]sidechaincompress=threshold=0.03:ratio=8:attack=60:release=700[low];"
                   "[voice][low]amix=inputs=2:normalize=0[mix];")
