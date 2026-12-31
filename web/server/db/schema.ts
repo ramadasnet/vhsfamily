@@ -433,6 +433,26 @@ export const mediaAnalysis = sqliteTable('media_analysis', {
   createdAt: timestamp(),
 })
 
+/** A member's own music for cloud films. Only that member sees it. */
+export const musicUploads = sqliteTable(
+  'music_uploads',
+  {
+    id: text().primaryKey(),
+    familyId: text()
+      .notNull()
+      .references(() => families.id, { onDelete: 'cascade' }),
+    /** Only cleared, not cascaded: the sweep then removes the file and the row. */
+    userId: text().references(() => users.id, { onDelete: 'set null' }),
+    title: text().notNull(),
+    objectKey: text().notNull(),
+    sizeBytes: integer().notNull(),
+    seconds: real().notNull(),
+    /** Also when the member confirmed that they may use this music: nothing is stored without that. */
+    createdAt: timestamp(),
+  },
+  t => [index('music_uploads_family_idx').on(t.familyId), index('music_uploads_user_idx').on(t.userId)],
+)
+
 /** Who agreed to make films in the cloud, to which wording, and whether AI models may see stills. Withdrawn by deleting the row. */
 export const highlightConsents = sqliteTable('highlight_consents', {
   userId: text()
@@ -463,3 +483,4 @@ export type AiJob = typeof aiJobs.$inferSelect
 export type ImportJob = typeof importJobs.$inferSelect
 export type ImportItem = typeof importItems.$inferSelect
 export type HighlightJob = typeof highlightJobs.$inferSelect
+export type MusicUpload = typeof musicUploads.$inferSelect

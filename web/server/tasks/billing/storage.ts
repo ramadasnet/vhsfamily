@@ -32,7 +32,8 @@ async function reportStorage(day: string) {
         .select({
             familyId: tables.families.id,
             customerId: tables.families.billingCustomerId,
-            bytes: sum(tables.videos.sizeBytes)
+            bytes: sum(tables.videos.sizeBytes),
+            music: musicBytes(tables.families.id)
         })
         .from(tables.families)
         .leftJoin(tables.videos, and(eq(tables.videos.familyId, tables.families.id), eq(tables.videos.status, "ready")))
@@ -44,7 +45,7 @@ async function reportStorage(day: string) {
         customer_id: row.customerId!,
         event_id: `storage:${row.familyId}:${day}`,
         timestamp: now().toISOString(),
-        properties: {gb: Math.round((Number(row.bytes ?? 0) / GB) * 1000) / 1000}
+        properties: {gb: Math.round(((Number(row.bytes ?? 0) + Number(row.music)) / GB) * 1000) / 1000}
     }))
 
     await ingestUsageEvents(events)

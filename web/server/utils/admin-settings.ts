@@ -226,9 +226,9 @@ export const ADMIN_SETTING_GROUPS: SettingGroupDescriptor[] = [
             {key: "highlights.limit.edits", envKey: "VHS_highlights_limit_edits", label: "Re-edits per film", type: "number", read: (s) => s.highlights.limit.edits},
             {key: "highlights.limit.concurrent", envKey: "VHS_highlights_limit_concurrent", label: "Films made at once", type: "number", read: (s) => s.highlights.limit.concurrent},
             {key: "highlights.limit.items", envKey: "VHS_highlights_limit_items", label: "Photos and videos looked at per film", type: "number", read: (s) => s.highlights.limit.items},
-            {key: "highlights.budget.film", envKey: "VHS_highlights_budget_film", label: "Spending cap per film (USD)", type: "number", read: (s) => s.highlights.budget.film},
-            {key: "highlights.budget.family", envKey: "VHS_highlights_budget_family", label: "Spending cap per family, per month (USD)", type: "number", read: (s) => s.highlights.budget.family},
-            {key: "highlights.budget.monthly", envKey: "VHS_highlights_budget_monthly", label: "Spending cap for everyone, per month (USD)", type: "number", read: (s) => s.highlights.budget.monthly},
+            {key: "highlights.budget.film", envKey: "VHS_highlights_budget_film", label: "Spending cap per film, for its container and AI (USD)", type: "number", read: (s) => s.highlights.budget.film},
+            {key: "highlights.budget.family", envKey: "VHS_highlights_budget_family", label: "Spending cap per family for making films, per month (USD)", type: "number", read: (s) => s.highlights.budget.family},
+            {key: "highlights.budget.monthly", envKey: "VHS_highlights_budget_monthly", label: "Spending cap for making films, everyone together, per month (USD)", type: "number", read: (s) => s.highlights.budget.monthly},
             {key: "highlights.title.model", envKey: "VHS_highlights_title_model", label: "Title model", type: "string", read: (s) => s.highlights.title.model, effective: (s) => modelOff(s.highlights.title.model)},
             {key: "highlights.title.price.input", envKey: "VHS_highlights_title_price_input", label: "Title model input price (USD per million tokens)", type: "number", read: (s) => s.highlights.title.price.input},
             {key: "highlights.title.price.output", envKey: "VHS_highlights_title_price_output", label: "Title model output price (USD per million tokens)", type: "number", read: (s) => s.highlights.title.price.output},
@@ -245,6 +245,10 @@ export const ADMIN_SETTING_GROUPS: SettingGroupDescriptor[] = [
             {key: "highlights.container.price.second", envKey: "VHS_highlights_container_price_second", label: "Container price (USD per second)", type: "number", read: (s) => s.highlights.container.price.second},
             {key: "highlights.container.price.cpu", envKey: "VHS_highlights_container_price_cpu", label: "CPU price (USD per core-second)", type: "number", read: (s) => s.highlights.container.price.cpu},
             {key: "highlights.draft.days", envKey: "VHS_highlights_draft_days", label: "Days an unsaved film is kept", type: "number", read: (s) => s.highlights.draft.days},
+            {key: "highlights.music.files", envKey: "VHS_highlights_music_files", label: "Own music tracks kept per member", type: "number", read: (s) => s.highlights.music.files},
+            {key: "highlights.music.megabytes", envKey: "VHS_highlights_music_megabytes", label: "Largest own music file (MB)", type: "number", read: (s) => s.highlights.music.megabytes},
+            {key: "highlights.music.seconds.min", envKey: "VHS_highlights_music_seconds_min", label: "Shortest own music (seconds)", type: "number", read: (s) => s.highlights.music.seconds.min},
+            {key: "highlights.music.seconds.max", envKey: "VHS_highlights_music_seconds_max", label: "Longest own music (seconds)", type: "number", read: (s) => s.highlights.music.seconds.max},
             {key: "highlights.consent.version", envKey: "VHS_highlights_consent_version", label: "Consent wording version", type: "string", read: (s) => s.highlights.consent.version}
         ]
     },

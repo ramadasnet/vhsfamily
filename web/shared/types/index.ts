@@ -241,11 +241,43 @@ export type HighlightMood = "warm" | "upbeat" | "nostalgic" | "calm"
 export type HighlightState = "queued" | "looking" | "choosing" | "rendering" | "ready" | "saved" | "failed" | "cancelled" | "expired"
 /**
  * Why a film (or its last re-edit) stopped: `no_moments` nothing usable in the album, `budget` it reached the
- * most one film may cost, `engine` it kept failing.
+ * most one film may cost, `music` the chosen music can't be played, `engine` it kept failing.
  */
-export type HighlightError = "no_moments" | "budget" | "engine"
-/** One of the app's own tracks, or a track the family uploaded. */
+export type HighlightError = "no_moments" | "budget" | "music" | "engine"
+/** One of the app's own tracks, or one the member uploaded. */
 export type HighlightMusic = {kind: "track" | "upload"; id: string}
+
+interface MusicDTO {
+    id: string
+    title: string
+    seconds: number
+    /** Streams the whole file (authenticated, with range support): to listen before choosing, or to make a film on the phone. */
+    url: string
+}
+
+/** One of the app's own tracks. Free to use, also commercially and without credit (CC0). */
+export interface MusicTrackDTO extends MusicDTO {
+    kind: "track"
+    artist: string
+    /** The mood it suits best; any track goes with any mood. */
+    mood: HighlightMood
+    /** Page with the track and its licence. */
+    source: string
+}
+
+/** Music a member uploaded. Nobody else sees it. */
+export interface MusicUploadDTO extends MusicDTO {
+    kind: "upload"
+    sizeBytes: number
+    createdAt: number
+}
+
+export interface MusicResponse {
+    tracks: MusicTrackDTO[]
+    uploads: MusicUploadDTO[]
+    /** What may be uploaded. Not `available` while cloud films are off or the plan doesn't include them. */
+    upload: {available: boolean; types: string[]; maxBytes: number; minSeconds: number; maxSeconds: number; maxFiles: number}
+}
 
 export interface HighlightSceneDTO {
     /** Identifies the scene when it is kept, moved or captioned in a re-edit. */

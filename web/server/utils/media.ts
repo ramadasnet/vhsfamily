@@ -44,6 +44,10 @@ export const mediaKeys = {
   highlight: (familyId: string, jobId: string) => `families/${familyId}/highlights/${jobId}`,
   /** Folder of one run of a cloud film, so stale or cancelled runs never touch a newer edit's files. */
   highlightRun: (familyId: string, jobId: string, run: number) => `families/${familyId}/highlights/${jobId}/run-${run}`,
+  /** A member's own music for cloud films. */
+  music: (familyId: string, id: string, ext: string) => `families/${familyId}/music/${id}.${ext}`,
+  /** The app's own music, uploaded by `scripts/upload-music.ts` at every deploy. */
+  track: (id: string) => `music/${id}.mp3`,
   albumStory: (familyId: string, albumId: string) => `families/${familyId}/albums/${albumId}/story.mp4`,
 }
 

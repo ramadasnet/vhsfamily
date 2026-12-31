@@ -10,10 +10,14 @@ import * as tables from "../../server/db/schema"
 import {deleteFamily, deleteOwnAccount, ensureFamilyWritable, familyActive} from "../../server/utils/deletion"
 import * as budget from "../../server/utils/highlights/budget"
 import type {EngineStatus, HighlightMessage, HighlightService} from "../../server/utils/highlights/engine"
+import {readAudio} from "../../server/utils/highlights/audio"
 import * as films from "../../server/utils/highlights/films"
+import * as music from "../../server/utils/highlights/music"
 import {highlightSettings} from "../../server/utils/highlights/settings"
 import {stepHighlight} from "../../server/utils/highlights/steps"
-import type {AlbumHighlightsResponse, HighlightDTO} from "../../shared/types"
+import {HIGHLIGHT_TRACKS} from "../../server/utils/highlights/tracks"
+import {readStreamFully} from "../../server/utils/streams"
+import type {AlbumHighlightsResponse, HighlightDTO, MusicResponse, MusicUploadDTO} from "../../shared/types"
 import type {AdminHighlights} from "../../shared/types/admin"
 import en from "../../shared/i18n/en"
 import ptBR from "../../shared/i18n/pt-BR"
@@ -51,6 +55,8 @@ let containers: Set<string>
 let operations: Map<string, {body: any; write: string; attempt: number}>
 let wordsFail = false
 let delFailRemaining = 0
+let putFails = false
+let duringPut: (() => Promise<unknown>) | null = null
 let streamed: {key: string; method: string; range?: string}[] = []
 const attempts = new Map<string, number>()
 
@@ -124,7 +130,7 @@ const code = (promise: Promise<unknown>) => promise.then(() => "ok", (error) => 
 
 const globals = globalThis as Record<string, any>
 const stubs: Record<string, unknown> = {
-    db, tables, createError, ensureFamilyWritable, familyActive, effectivePlan, ...films, ...budget, highlightSettings,
+    db, tables, createError, ensureFamilyWritable, familyActive, effectivePlan, ...films, ...budget, ...music, highlightSettings, readStreamFully,
     defineEventHandler: (handler: Handler) => handler,
     now: () => new Date(), newId: () => crypto.randomUUID(),
     publicRuntimeConfig: () => ({highlights: config}),
@@ -157,6 +163,8 @@ const stubs: Record<string, unknown> = {
     },
     getRouterParam: (event: H3Event, name: string) => event.context.params![name],
     readValidatedBody: async (event: H3Event, parse: (body: unknown) => unknown) => parse(event.context.body),
+    getValidatedQuery: async (event: H3Event, parse: (query: unknown) => unknown) => parse(event.context.query),
+    getRequestWebStream: (event: H3Event) => new Response(event.context.body as Uint8Array<ArrayBuffer>).body,
     setResponseStatus: () => {}, sendNoContent: () => {}, getCookie: () => undefined,
     getRequestHeader: (event: H3Event, name: string) => (event.context.headers as Record<string, string> | undefined)?.[name.toLowerCase()] ?? (name.toLowerCase() === "accept-language" ? "pt-BR,pt;q=0.9" : undefined),
     defaultFamilyName: (name: string) => `${name}'s Family`,
@@ -164,11 +172,18 @@ const stubs: Record<string, unknown> = {
     mediaKeys: {
         familyPrefix: (id: string) => `families/${id}/`,
         highlight: (family: string, job: string) => `families/${family}/highlights/${job}`,
-        highlightRun: (family: string, job: string, run: number) => `families/${family}/highlights/${job}/run-${run}`
+        highlightRun: (family: string, job: string, run: number) => `families/${family}/highlights/${job}/run-${run}`,
+        music: (family: string, id: string, ext: string) => `families/${family}/music/${id}.${ext}`,
+        track: (id: string) => `music/${id}.mp3`
     },
     getVideo: async (_family: string, _user: string, id: string) => (await db.select().from(tables.videos).where(eq(tables.videos.id, id)))[0],
     touchAlbum: async () => {}, deleteBlobs: async (keys: (string | null)[]) => keys.forEach((key) => stored.delete(key!)), cancelCreemSubscription: async () => {},
     blob: {
+        put: async (key: string) => {
+            await duringPut?.()
+            stored.add(key)
+            if (putFails) throw new Error("R2 answered too late")
+        },
         list: async ({prefix}: {prefix: string}) => ({blobs: [...stored].filter((key) => key.startsWith(prefix)).map((pathname) => ({pathname}))}),
         del: async (keys: string | string[]) => {
             if (delFailRemaining > 0) {
@@ -229,6 +244,7 @@ beforeAll(async () => {
         agree: await load("highlights/consent.put"), withdraw: await load("highlights/consent.delete"),
         removeAlbum: await load("albums/[id]/index.delete"), removeVideo: await load("videos/[id]/index.delete"),
         publicMedia: (await import("../../server/routes/media/[...key]")).default as Handler,
+        music: await load("music/index.get"), addMusic: await load("music/index.post"), playMusic: await load("music/[kind]/[id]/file"), removeMusic: await load("music/[kind]/[id]/index.delete"),
         admin: await load("internal/admin/highlights.get")
     })
 })
@@ -251,6 +267,8 @@ beforeEach(async () => {
     during = null
     wordsFail = false
     delFailRemaining = 0
+    putFails = false
+    duringPut = null
     streamed = []
     containers = new Set()
     operations = new Map()
@@ -1146,5 +1164,160 @@ describe("review regression guards", () => {
     test("watch.sources.highlights is localized in en and pt-BR", () => {
         expect(en.watch.sources.highlights).toBe("Highlights")
         expect(ptBR.watch.sources.highlights).toBe("Destaques")
+    })
+})
+
+describe("music", () => {
+    /** A constant-bitrate MP3 of silence: 128 kbps at 44.1 kHz is 417 bytes per 1152 samples. */
+    const mp3 = (seconds: number) => {
+        const frames = Math.round((seconds * 44100) / 1152)
+        const bytes = new Uint8Array(frames * 417)
+        for (let at = 0; at < bytes.length; at += 417) bytes.set([0xff, 0xfb, 0x90, 0x00], at)
+        return bytes
+    }
+    const upload = (bytes: Uint8Array = mp3(20), {user = "owner", rights = "true", title = "Our song.mp3", size = bytes.length} = {}) =>
+        routes.addMusic!({method: "POST", context: {userId: user, params: {}, query: {title, rights}, body: bytes, headers: {"content-length": String(size)}}} as unknown as H3Event) as Promise<MusicUploadDTO>
+    const files = () => [...stored].filter((key) => key.includes("/music/"))
+    const rows = () => db.select().from(tables.musicUploads)
+    const rendered = () => calls.filter((item) => item.name === "render").at(-1)!.body.cut
+
+    test("every built-in track has its file, and every file its track", async () => {
+        const folder = `${import.meta.dir}/../../../highlights/music`
+        const found = await Array.fromAsync(new Bun.Glob("*").scan(folder))
+        expect(found.sort()).toEqual(HIGHLIGHT_TRACKS.map((track) => `${track.id}.mp3`).sort())
+        for (const track of HIGHLIGHT_TRACKS) {
+            const audio = readAudio(new Uint8Array(await Bun.file(`${folder}/${track.id}.mp3`).arrayBuffer()))
+            expect(audio?.type).toBe("mp3")
+            expect(Math.abs(audio!.seconds - track.seconds)).toBeLessThan(1)
+        }
+    })
+
+    test("a film gets the chosen track, its own upload or none, and a re-edit can change it", async () => {
+        const own = await upload()
+        expect(own).toMatchObject({kind: "upload", title: "Our song", seconds: 20, sizeBytes: mp3(20).length})
+        const film = await finished({music: {kind: "track", id: "yippee"}})
+        expect(film.music).toEqual({kind: "track", id: "yippee"})
+        expect(rendered().music).toBe("music/yippee.mp3")
+        expect(calls.filter((item) => item.name === "start").at(-1)!.body.read).not.toContain(files()[0])
+
+        config.limit.edits = 2
+        await call("edit", "owner", {id: film.id}, {music: {kind: "upload", id: own.id}})
+        await deliver()
+        expect(rendered().music).toBe(files()[0])
+        expect(calls.filter((item) => item.name === "render" || item.name === "start").findLast((item) => item.body.read?.includes(files()[0]!))).toBeDefined()
+        await call("edit", "owner", {id: film.id}, {music: null})
+        await deliver()
+        expect(rendered().music).toBeNull()
+        expect((await call("get", "owner", {id: film.id})).music).toBeNull()
+    })
+
+    test("music is checked by its content, and nothing refused is kept", async () => {
+        config.music.megabytes = 1
+        const cases: [string, Promise<unknown>][] = [
+            ["music_unreadable", upload(new TextEncoder().encode("#EXTM3U\nhttp://example.com/song.mp3".repeat(100)))],
+            ["music_unreadable", upload(new Uint8Array(0))],
+            ["music_length", upload(mp3(10))],
+            ["music_too_large", upload(mp3(20), {size: 2 * 1024 * 1024})]
+        ]
+        for (const [expected, attempt] of cases) expect(await code(attempt)).toBe(expected)
+        // More than announced, no confirmation of the rights, no name.
+        for (const attempt of [upload(mp3(20), {size: 1000}), upload(mp3(20), {rights: "false"}), upload(mp3(20), {title: ".mp3"})]) expect(await attempt.then(() => "ok", () => "refused")).toBe("refused")
+        config.music.seconds.max = 30
+        expect(await code(upload(mp3(40)))).toBe("music_length")
+        expect(files()).toEqual([])
+        expect(await rows()).toEqual([])
+    })
+
+    test("parallel uploads can't pass the limit", async () => {
+        config.music.files = 2
+        const results = await Promise.all([1, 2, 3, 4].map(() => code(upload())))
+        expect(results.sort()).toEqual(["music_limit", "music_limit", "ok", "ok"])
+        expect(files().length).toBe(2)
+        expect((await rows()).length).toBe(2)
+    })
+
+    test("an upload that fails halfway is cleaned up, also when its file can't be deleted at first", async () => {
+        putFails = true
+        delFailRemaining = 1
+        expect(await upload().then(() => "ok", () => "refused")).toBe("refused")
+        expect((await rows()).map((item) => item.userId)).toEqual([null])
+        expect(files().length).toBe(1)
+        await films.sweepHighlights()
+        expect(files()).toEqual([])
+        expect(await rows()).toEqual([])
+    })
+
+    test("an upload finishing after its family was deleted leaves no file", async () => {
+        const [family] = await db.select().from(tables.families).where(eq(tables.families.id, "fam"))
+        duringPut = () => deleteFamily(family!, {keepAccounts: true})
+        expect(await upload().then(() => "ok", () => "refused")).toBe("refused")
+        expect(files()).toEqual([])
+        expect(await rows()).toEqual([])
+    })
+
+    test("only its owner can hear, choose or delete an upload", async () => {
+        const own = await upload()
+        const key = files()[0]!
+        for (const user of ["member", "stranger"]) {
+            expect((await call<MusicResponse>("music", user)).uploads).toEqual([])
+            expect(await code(call("playMusic", user, {kind: "upload", id: own.id}))).toBe(404)
+            expect(await code(call("removeMusic", user, {kind: "upload", id: own.id}))).toBe(404)
+        }
+        expect(await code(start("member", "album", {music: {kind: "upload", id: own.id}}))).toBe("music_unavailable")
+        expect(await code(call("publicMedia", "owner", {key}))).toBe(404)
+        expect((await call<MusicResponse>("music", "owner")).uploads.map((item) => item.url)).toEqual([`/api/music/upload/${own.id}/file`])
+        expect(await call<unknown>("playMusic", "owner", {kind: "upload", id: own.id})).toMatchObject({key})
+        await call("removeMusic", "owner", {kind: "upload", id: own.id})
+        expect(files()).toEqual([])
+        expect(await rows()).toEqual([])
+    })
+
+    test("without cloud films the app's tracks stay available, but nothing can be uploaded", async () => {
+        config.enabled = false
+        const list = await call<MusicResponse>("music", "owner")
+        expect(list.tracks.length).toBe(10)
+        expect(list.upload.available).toBe(false)
+        stored.add("music/yippee.mp3")
+        expect(await call<unknown>("playMusic", "owner", {kind: "track", id: "yippee"})).toMatchObject({key: "music/yippee.mp3"})
+        expect(await code(call("playMusic", "owner", {kind: "track", id: "../families/fam/secret"}))).toBe(404)
+        expect(await code(call("removeMusic", "owner", {kind: "track", id: "yippee"}))).toBe(404)
+        expect(await code(upload())).toBe("highlights_off")
+    })
+
+    test("music deleted while its film is being made is left out", async () => {
+        const own = await upload()
+        const film = await start("owner", "album", {music: {kind: "upload", id: own.id}})
+        during = async (name) => {
+            if (name !== "choose") return
+            during = null
+            await call("removeMusic", "owner", {kind: "upload", id: own.id})
+        }
+        await deliver()
+        expect(await call("get", "owner", {id: film.id})).toMatchObject({state: "ready", music: null})
+        expect(rendered().music).toBeNull()
+    })
+
+    test("music that can't be played ends the film at once, says so and gives the allowance back", async () => {
+        answers = (op) => (op === "render" ? {state: "failed", error: "MediaError: unusable music", cpuSeconds: 1} : undefined)
+        const film = await finished({music: {kind: "track", id: "yippee"}})
+        expect(film).toMatchObject({state: "failed", error: "music"})
+        expect(calls.filter((item) => item.name === "render").length).toBe(1)
+        expect((await ledger())[0]).toMatchObject({counted: false, reserved: 0})
+    })
+
+    test("uploads go with the account, the family or its membership, also when storage fails at first", async () => {
+        const user = async (id: string) => (await db.select().from(tables.users).where(eq(tables.users.id, id)))[0]!
+        const family = async () => (await db.select().from(tables.families).where(eq(tables.families.id, "fam")))[0]!
+        await upload(mp3(20), {user: "member"})
+        const kept = await upload()
+        delFailRemaining = 1
+        await deleteOwnAccount(await user("member"), await family(), false)
+        expect(files().length).toBe(2)
+        await films.sweepHighlights()
+        expect((await rows()).map((item) => item.id)).toEqual([kept.id])
+        expect(files().length).toBe(1)
+        await deleteFamily(await family(), {keepAccounts: true})
+        expect(files()).toEqual([])
+        expect(await rows()).toEqual([])
     })
 })

@@ -29,20 +29,3 @@ export default defineEventHandler(async (event): Promise<UploadedPart> => {
   const part = await mpu.uploadPart(partNumber, body)
   return { partNumber: part.partNumber, etag: part.etag }
 })
-
-async function readStreamFully(stream: ReadableStream<Uint8Array>, expected: number): Promise<Uint8Array> {
-  const out = new Uint8Array(expected)
-  let offset = 0
-  const reader = stream.getReader()
-  while (true) {
-    const { done, value } = await reader.read()
-    if (done) break
-    if (!value) continue
-    if (offset + value.byteLength > expected) {
-      throw createError({ statusCode: 400, statusMessage: 'Body exceeds Content-Length' })
-    }
-    out.set(value, offset)
-    offset += value.byteLength
-  }
-  return offset === expected ? out : out.subarray(0, offset)
-}

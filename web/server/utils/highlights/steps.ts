@@ -41,6 +41,9 @@ const MODEL_STILL_TOKENS = 1500
 const WORDS_MAX_OUTPUT_TOKENS = 1500
 const JUDGE_MAX_OUTPUT_TOKENS = 200
 
+/** What the engine says when trying again won't help (`highlights/engine`). */
+const ENGINE_ERRORS: [string, HighlightError][] = [["no usable moment", "no_moments"], ["unusable music", "music"]]
+
 /** Someone else moved the film on, or it is gone. */
 class Overtaken extends Error {}
 /** Trying again won't help. */
@@ -199,9 +202,8 @@ class Step {
                 if (status.state === "failed") {
                     await this.save({step: null, stepStartedAt: null, ...metered})
                     // Engine errors may carry ffmpeg output with storage keys, so never pass or log the raw text.
-                    throw typeof status.error === "string" && status.error.includes("no usable moment")
-                        ? new Hopeless("no_moments")
-                        : new Error("engine operation failed")
+                    const known = ENGINE_ERRORS.find(([text]) => String(status.error).includes(text))
+                    throw known ? new Hopeless(known[1]) : new Error("engine operation failed")
                 }
                 await this.save({step: null, stepStartedAt: null, attempt: 0, ...metered})
                 return status.result as T
@@ -441,8 +443,9 @@ class Step {
         const result = this.job.work?.film ?? await this.operate<{video: number; bytes: number}>(id, async () => {
             const cut = this.job.nextCut!
             const scenes = await this.presentScenes(cut)
-            const music = cut.choice && await highlightMusicKey(cut.choice, this.job.familyId)
-            await this.save({nextCut: {...cut, scenes, music}})
+            // Music that was deleted since it was chosen is left out, and the film says so.
+            const music = cut.choice && await highlightMusicKey(cut.choice, {userId: this.job.requestedById, familyId: this.job.familyId})
+            await this.save({nextCut: {...cut, scenes, music, choice: music ? cut.choice : null}})
             return {read: [...new Set(scenes.map((scene) => scene.source)), ...(music ? [music] : [])], op: "render", cut: this.job.nextCut, output: film}
         }, toMicros(this.cfg.budget.film), (part) => begin + (1 - begin) * part)
         if (!result) return POLL_SECONDS

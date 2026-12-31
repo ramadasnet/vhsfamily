@@ -21,7 +21,7 @@ from engine import analyze, media, server, storage
 from engine.analyze import analyze_photo, analyze_video, frame_metrics, new_face_detector, read_media
 from engine.media import TONE_MAP, Info, MediaError, ffmpeg, photo_to_jpeg, probe, run, stream
 from engine.moment import Moment
-from engine.render import check, render
+from engine.render import check, music, render, soundtrack
 from engine.select import FPS, MOODS, choose, cut_list, shortlist
 
 BASE = {"quality": 0.5, "face": 0.0, "face_area": 0.0, "motion": 0.0, "loudness": -100.0, "speech": 0.0, "dark": 0.0}
@@ -119,6 +119,39 @@ class Films(unittest.TestCase):
         (work / "part-002-b.mp4").unlink()
         self.assertEqual(check(render(cut, work, fetch, film, workers=2), cut)["frames"], first["frames"])
         self.assertEqual(stamps, {p.name: p.stat().st_mtime_ns for p in work.glob("scene-*.mkv")})
+
+    def test_music_fills_the_film_whatever_its_length(self):
+        fetch = lambda key, _: str(self.folder / key)
+        cut = cut_list([moment("silent.mp4", start=s) for s in (0.0, 2.0)] + [moment("photo.jpg", kind="photo")], 12, "calm", "Quiet")
+        length = (cut["card"] + sum(s["frames"] - cut["fade"] for s in cut["scenes"])) / FPS
+        for name, codec, seconds in (("short.mp3", "libmp3lame", 6), ("long.m4a", "aac", 40), ("song.flac", "flac", 6), ("song.wav", "pcm_s16le", 6)):
+            ffmpeg("-f", "lavfi", "-i", f"sine=f=330:d={seconds}", "-ac", "1", "-ar", "22050", "-c:a", codec, str(self.folder / name))
+            with self.subTest(name), tempfile.TemporaryDirectory() as work:
+                sound = soundtrack(Path(work), cut, self.quiet_scenes(Path(work), cut), length, music(Path(work), name, length, fetch))
+                samples = np.frombuffer(ffmpeg("-i", str(sound), "-ac", "1", "-ar", "8000", "-f", "s16le", "-"), np.int16).astype(float)
+                self.assertAlmostEqual(len(samples) / 8000, length, delta=0.05)
+                # Heard from the start until it fades out, also after a short one started again.
+                for second in range(1, int(length - 2.5)):
+                    self.assertGreater(np.sqrt((samples[second * 8000:(second + 1) * 8000] ** 2).mean()), 300, f"silent at {second} s")
+
+    def quiet_scenes(self, folder: Path, cut: dict) -> list[Path]:
+        made = []
+        for index, frames in enumerate([cut["card"], *(s["frames"] for s in cut["scenes"])]):
+            made.append(folder / f"quiet-{index}.wav")
+            ffmpeg("-f", "lavfi", "-i", "anullsrc=r=48000:cl=stereo", "-t", str(frames / FPS), str(made[-1]))
+        return made
+
+    def test_unusable_music_stops_the_film_before_any_scene_is_made(self):
+        ffmpeg("-f", "lavfi", "-i", "sine=d=30", "-c:a", "aac", str(self.folder / "whole.m4a"))
+        (self.folder / "cut-off.m4a").write_bytes((self.folder / "whole.m4a").read_bytes()[:20000])
+        ffmpeg("-f", "lavfi", "-i", "sine=d=1", str(self.folder / "blip.mp3"))
+        (self.folder / "noise.mp3").write_bytes(np.random.default_rng(1).integers(0, 255, 50000, np.uint8).tobytes())
+        for name in ("cut-off.m4a", "blip.mp3", "noise.mp3", "silent.mp4"):
+            cut = cut_list([moment("plain.mp4", start=0.5), moment("photo.jpg", kind="photo")], 10, "warm", "Song", music=name)
+            with self.subTest(name), tempfile.TemporaryDirectory() as work:
+                with self.assertRaisesRegex(MediaError, "^unusable music$"):
+                    render(cut, Path(work), lambda key, _: str(self.folder / key), Path(work) / "film.mp4")
+                self.assertEqual(list(Path(work).glob("scene-*")), [])
 
     def test_analysis_measures_video_and_photo(self):
         windows = analyze_video(str(self.folder / "plain.mp4"), "k")
