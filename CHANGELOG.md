@@ -1,5 +1,12 @@
 # Changelog
 
+## 26.534.200
+
+- Cloud album highlights on the website: make a highlights film from the album page, choose its mood, length and music, watch it, change it once, download it, and save it to the album (still disabled by default).
+- Get an email when your highlights film is ready.
+- Dialogs keep their title and buttons in view while you scroll.
+- Removed the "AI video story" preview from the album page.
+
 ## 26.534.56
 
 - Cloud album highlights: choose one of ten free music tracks or upload your own, and re-edits can change the music (still disabled by default).
