@@ -321,6 +321,21 @@ export interface HighlightDTO {
     updatedAt: number
 }
 
+/** What a member agrees to before a film is made in the cloud, translated. Show all of it, and send back its `version`. */
+export interface HighlightConsentText {
+    version: string
+    title: string
+    intro: string
+    sections: {title: string; text: string}[]
+    /** The confirmation every film needs. */
+    people: string
+    /** The optional permission for AI models; null when none is used. */
+    ai: {title: string; label: string; intro: string; uses: string[]; details: string[]} | null
+    /** Label and path of the privacy policy. */
+    policy: string
+    policyUrl: string
+}
+
 export interface AlbumHighlightsResponse {
     cloud: {
         /** False while the feature is off, on this server or for this plan. Films made earlier are still listed. */
