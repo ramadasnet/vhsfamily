@@ -55,6 +55,7 @@ let containers: Set<string>
 let operations: Map<string, {body: any; write: string; attempt: number}>
 let wordsFail = false
 let delFailRemaining = 0
+let putFails = false
 let streamed: {key: string; method: string; range?: string}[] = []
 const attempts = new Map<string, number>()
 
@@ -179,6 +180,7 @@ const stubs: Record<string, unknown> = {
     blob: {
         put: async (key: string) => {
             stored.add(key)
+            if (putFails) throw new Error("R2 answered too late")
         },
         list: async ({prefix}: {prefix: string}) => ({blobs: [...stored].filter((key) => key.startsWith(prefix)).map((pathname) => ({pathname}))}),
         del: async (keys: string | string[]) => {
@@ -263,6 +265,7 @@ beforeEach(async () => {
     during = null
     wordsFail = false
     delFailRemaining = 0
+    putFails = false
     streamed = []
     containers = new Set()
     operations = new Map()
@@ -1228,6 +1231,17 @@ describe("music", () => {
         expect(results.sort()).toEqual(["music_limit", "music_limit", "ok", "ok"])
         expect(files().length).toBe(2)
         expect((await rows()).length).toBe(2)
+    })
+
+    test("an upload that fails halfway is cleaned up, also when its file can't be deleted at first", async () => {
+        putFails = true
+        delFailRemaining = 1
+        expect(await upload().then(() => "ok", () => "refused")).toBe("refused")
+        expect((await rows()).map((item) => item.userId)).toEqual([null])
+        expect(files().length).toBe(1)
+        await films.sweepHighlights()
+        expect(files()).toEqual([])
+        expect(await rows()).toEqual([])
     })
 
     test("only its owner can hear, choose or delete an upload", async () => {

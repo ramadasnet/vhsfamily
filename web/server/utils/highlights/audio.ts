@@ -49,11 +49,19 @@ function wavSeconds(bytes: Uint8Array, view: DataView): number {
     return 0
 }
 
-/** The first block of a FLAC file says how many samples follow. */
-function flacSeconds(_: Uint8Array, view: DataView): number {
+/** The first block of a FLAC file says how many samples follow, and how small a frame of them can be: a file with less than that is cut off. */
+function flacSeconds(bytes: Uint8Array, view: DataView): number {
     if ((view.getUint8(4) & 0x7f) !== 0) return 0
     const packed = view.getBigUint64(18)
-    return Number(packed & 0xfffffffffn) / Number(packed >> 44n)
+    const samples = Number(packed & 0xfffffffffn)
+    let at = 4
+    for (let last = false; !last;) {
+        last = view.getUint8(at) >= 0x80
+        at += 4 + (view.getUint32(at) & 0xffffff)
+    }
+    const smallest = Math.ceil(samples / view.getUint16(10)) * (view.getUint32(12) >>> 8)
+    if ((view.getUint16(at) & 0xfffe) !== 0xfff8 || bytes.length - at < smallest) return 0
+    return samples / Number(packed >> 44n)
 }
 
 /** One AAC or Apple Lossless track. Copy-protected files (`drms`, `enca`) can't be played, so they are refused. */

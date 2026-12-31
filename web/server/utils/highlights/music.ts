@@ -74,22 +74,22 @@ export async function saveMusic(user: Pick<User, "id">, family: Family, title: s
 
     const id = newId()
     const objectKey = mediaKeys.music(family.id, id, audio.type)
-    const undo = async () => {
-        await db.delete(uploads).where(eq(uploads.id, id))
-        await blob.del(objectKey)
-    }
+    // The row comes first, so a file never exists without one. Counted in the same statement, so parallel uploads can't pass
+    // the limit. Same order as the columns in the schema.
+    const [saved] = await db.insert(uploads).select(sql`
+        select ${id}, ${family.id}, ${user.id}, ${title}, ${objectKey}, ${bytes.length}, ${audio.seconds}, ${Date.now()}
+        where (select count(*) from ${uploads} where user_id = ${user.id} and family_id = ${family.id}) < ${maxFiles}
+    `).returning()
+    if (!saved) throw refuse(409, "music_limit", `You can keep up to ${maxFiles} tracks. Delete one first.`)
     try {
         await blob.put(objectKey, bytes, {contentType: AUDIO_TYPES[audio.type]})
-        // Counted in the same statement, so parallel uploads can't pass the limit. Same order as the columns in the schema.
-        const [saved] = await db.insert(uploads).select(sql`
-            select ${id}, ${family.id}, ${user.id}, ${title}, ${objectKey}, ${bytes.length}, ${audio.seconds}, ${Date.now()}
-            where (select count(*) from ${uploads} where user_id = ${user.id} and family_id = ${family.id}) < ${maxFiles}
-        `).returning()
-        if (!saved) throw refuse(409, "music_limit", `You can keep up to ${maxFiles} tracks. Delete one first.`)
         await ensureFamilyWritable(family.id)
         return toUploadDTO(saved)
     } catch (error) {
-        await undo().catch(() => console.warn("[music] a refused upload could not be removed"))
+        // Nobody's from now on: the sweep tries again when the file can't be deleted right away.
+        await db.update(uploads).set({userId: null}).where(eq(uploads.id, id))
+            .then(() => removeMusic(eq(uploads.id, id)))
+            .catch(() => console.warn("[music] a refused upload is left to the sweep"))
         throw error
     }
 }
