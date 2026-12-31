@@ -18,3 +18,18 @@ cd ../web && bunx --no-install tsc -p ../highlights
 ```
 
 The image contains ffmpeg with x264 (GPL): keep it in a private registry.
+
+## Music
+
+`music/` has the tracks people can choose, all CC0 1.0 (public domain dedication: free to use, also commercially, without credit). `web/server/utils/highlights/tracks.ts` lists each with its title, artist, mood, length, source page and a public copy of the page showing the licence.
+
+- **Remove:** delete the line and the file. Films that used it are rendered without music from then on.
+- **Add:** check that the source page says CC0, save a public copy of it, convert the original, and add a line:
+
+    ```sh
+    ffmpeg -i original.mp3 -map 0:a:0 -map_metadata -1 -c:a libmp3lame -b:a 192k music/<id>.mp3
+    ```
+
+- **Replace:** remove one and add another with a new id. Existing films keep the id.
+
+The next deploy copies the files to the media bucket; one that was removed stays there unused. The engine mixes the music under the sound of the videos, and repeats or fades it to fit the film.
