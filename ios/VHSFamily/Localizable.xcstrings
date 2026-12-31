@@ -3809,6 +3809,1026 @@
           }
         }
       }
+    },
+    "A film of this album is already being made.": {
+      "localizations": {
+        "pt-BR": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Um filme deste álbum já está sendo criado."
+          }
+        }
+      }
+    },
+    "Add photos or videos to this album first.": {
+      "localizations": {
+        "pt-BR": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Primeiro adicione fotos ou vídeos a este álbum."
+          }
+        }
+      }
+    },
+    "Agree and make my film": {
+      "localizations": {
+        "pt-BR": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Concordar e criar meu filme"
+          }
+        }
+      }
+    },
+    "Below is the film as it was. It stays until the new one is ready.": {
+      "localizations": {
+        "pt-BR": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Abaixo está o filme como era. Ele fica aqui até o novo ficar pronto."
+          }
+        }
+      }
+    },
+    "Change": {
+      "localizations": {
+        "pt-BR": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Alterar"
+          }
+        }
+      }
+    },
+    "Change your film": {
+      "localizations": {
+        "pt-BR": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Alterar seu filme"
+          }
+        }
+      }
+    },
+    "Choosing the moments": {
+      "localizations": {
+        "pt-BR": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Escolhendo os momentos"
+          }
+        }
+      }
+    },
+    "Delete": {
+      "localizations": {
+        "pt-BR": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Excluir"
+          }
+        }
+      }
+    },
+    "Delete %@": {
+      "localizations": {
+        "pt-BR": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Excluir %@"
+          }
+        }
+      }
+    },
+    "Delete %@?": {
+      "localizations": {
+        "pt-BR": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Excluir %@?"
+          }
+        }
+      }
+    },
+    "Delete this film?": {
+      "localizations": {
+        "pt-BR": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Excluir este filme?"
+          }
+        }
+      }
+    },
+    "Dismiss": {
+      "localizations": {
+        "pt-BR": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Dispensar"
+          }
+        }
+      }
+    },
+    "Films you already made keep their music.": {
+      "localizations": {
+        "pt-BR": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Os filmes que você já criou mantêm a música."
+          }
+        }
+      }
+    },
+    "Free tracks": {
+      "localizations": {
+        "pt-BR": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Faixas gratuitas"
+          }
+        }
+      }
+    },
+    "I have the right to use this music in a film that I may share.": {
+      "localizations": {
+        "pt-BR": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Tenho o direito de usar esta música em um filme que posso compartilhar."
+          }
+        }
+      }
+    },
+    "In the cloud": {
+      "localizations": {
+        "pt-BR": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Na nuvem"
+          }
+        }
+      }
+    },
+    "On this device": {
+      "localizations": {
+        "pt-BR": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Neste aparelho"
+          }
+        }
+      }
+    },
+    "Where to make the film": {
+      "localizations": {
+        "pt-BR": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Onde criar o filme"
+          }
+        }
+      }
+    },
+    "It doesn't count towards this month's films.": {
+      "localizations": {
+        "pt-BR": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Ele não conta nos filmes deste mês."
+          }
+        }
+      }
+    },
+    "Line below the title": {
+      "localizations": {
+        "pt-BR": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Linha abaixo do título"
+          }
+        }
+      }
+    },
+    "Listen to %@": {
+      "localizations": {
+        "pt-BR": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Ouvir %@"
+          }
+        }
+      }
+    },
+    "Pause %@": {
+      "localizations": {
+        "pt-BR": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Pausar %@"
+          }
+        }
+      }
+    },
+    "Looking through the album": {
+      "localizations": {
+        "pt-BR": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Analisando o álbum"
+          }
+        }
+      }
+    },
+    "MP3, M4A, WAV or FLAC, up to %lld MB, between %lld seconds and %lld minutes. Only you can use it, and it counts towards your family's storage.": {
+      "localizations": {
+        "pt-BR": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "MP3, M4A, WAV ou FLAC, até %lld MB, entre %lld segundos e %lld minutos. Só você pode usá-la, e ela conta no armazenamento da sua família."
+          }
+        }
+      }
+    },
+    "Make my film": {
+      "localizations": {
+        "pt-BR": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Criar meu filme"
+          }
+        }
+      }
+    },
+    "Make the new film": {
+      "localizations": {
+        "pt-BR": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Criar o novo filme"
+          }
+        }
+      }
+    },
+    "Making films in the cloud is part of Premium.": {
+      "localizations": {
+        "pt-BR": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Criar filmes na nuvem faz parte do Premium."
+          }
+        }
+      }
+    },
+    "Making films in the cloud isn't available right now.": {
+      "localizations": {
+        "pt-BR": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Não é possível criar filmes na nuvem no momento."
+          }
+        }
+      }
+    },
+    "Many films are being made right now. Please try again in a few minutes.": {
+      "localizations": {
+        "pt-BR": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Muitos filmes estão sendo criados agora. Tente de novo em alguns minutos."
+          }
+        }
+      }
+    },
+    "Moment %lld": {
+      "localizations": {
+        "pt-BR": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Momento %lld"
+          }
+        }
+      }
+    },
+    "Moments": {
+      "localizations": {
+        "pt-BR": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Momentos"
+          }
+        }
+      }
+    },
+    "Mood": {
+      "localizations": {
+        "pt-BR": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Clima"
+          }
+        }
+      }
+    },
+    "Music": {
+      "localizations": {
+        "pt-BR": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Música"
+          }
+        }
+      }
+    },
+    "No more films can be made in the cloud this month. You can still make one on this device.": {
+      "localizations": {
+        "pt-BR": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Não é possível criar mais filmes na nuvem neste mês. Você ainda pode criar um neste aparelho."
+          }
+        }
+      }
+    },
+    "No music": {
+      "localizations": {
+        "pt-BR": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Sem música"
+          }
+        }
+      }
+    },
+    "Only the sound of your videos": {
+      "localizations": {
+        "pt-BR": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Só o som dos seus vídeos"
+          }
+        }
+      }
+    },
+    "Only you can see it. It's deleted on %@ unless you save it to the album.": {
+      "localizations": {
+        "pt-BR": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Só você pode vê-lo. Ele será excluído em %@ se você não o salvar no álbum."
+          }
+        }
+      }
+    },
+    "Our servers choose good moments from this album and set them to music. Nothing has to be downloaded, and you can close the app meanwhile.": {
+      "localizations": {
+        "pt-BR": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Nossos servidores escolhem bons momentos deste álbum e colocam música. Nada precisa ser baixado, e você pode fechar o app enquanto isso."
+          }
+        }
+      }
+    },
+    "Play your film": {
+      "localizations": {
+        "pt-BR": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Reproduzir seu filme"
+          }
+        }
+      }
+    },
+    "Please read this and agree before we make your film.": {
+      "localizations": {
+        "pt-BR": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Leia este texto e concorde antes de criarmos seu filme."
+          }
+        }
+      }
+    },
+    "Privacy choices": {
+      "localizations": {
+        "pt-BR": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Opções de privacidade"
+          }
+        }
+      }
+    },
+    "Putting the film together": {
+      "localizations": {
+        "pt-BR": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Montando o filme"
+          }
+        }
+      }
+    },
+    "Save choices": {
+      "localizations": {
+        "pt-BR": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Salvar opções"
+          }
+        }
+      }
+    },
+    "Save to album": {
+      "localizations": {
+        "pt-BR": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Salvar no álbum"
+          }
+        }
+      }
+    },
+    "Some of these moments are no longer in the film. Close this window and try again.": {
+      "localizations": {
+        "pt-BR": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Alguns destes momentos não estão mais no filme. Feche esta janela e tente de novo."
+          }
+        }
+      }
+    },
+    "Something went wrong on our side. Please try again.": {
+      "localizations": {
+        "pt-BR": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Algo deu errado do nosso lado. Tente de novo."
+          }
+        }
+      }
+    },
+    "Stop": {
+      "localizations": {
+        "pt-BR": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Parar"
+          }
+        }
+      }
+    },
+    "Tap a moment to leave it out of the film.": {
+      "localizations": {
+        "pt-BR": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Toque em um momento para deixá-lo fora do filme."
+          }
+        }
+      }
+    },
+    "That didn't work. Check your connection and try again.": {
+      "localizations": {
+        "pt-BR": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Não funcionou. Verifique sua conexão e tente de novo."
+          }
+        }
+      }
+    },
+    "The film is saved. Your whole family can now see it in this album.": {
+      "localizations": {
+        "pt-BR": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "O filme foi salvo. Agora toda a sua família pode vê-lo neste álbum."
+          }
+        }
+      }
+    },
+    "The music you chose can't be played. Choose another track.": {
+      "localizations": {
+        "pt-BR": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "A música escolhida não pode ser reproduzida. Escolha outra faixa."
+          }
+        }
+      }
+    },
+    "This album takes more work than one film allows. Try an album with fewer or shorter videos.": {
+      "localizations": {
+        "pt-BR": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Este álbum exige mais trabalho do que um filme permite. Tente um álbum com menos vídeos ou com vídeos mais curtos."
+          }
+        }
+      }
+    },
+    "This can't be undone, and it still counts towards this month's films.": {
+      "localizations": {
+        "pt-BR": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Isso não pode ser desfeito, e ele continua contando nos filmes deste mês."
+          }
+        }
+      }
+    },
+    "This file is too large.": {
+      "localizations": {
+        "pt-BR": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Este arquivo é grande demais."
+          }
+        }
+      }
+    },
+    "This film can't be changed or saved right now.": {
+      "localizations": {
+        "pt-BR": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Este filme não pode ser alterado ou salvo agora."
+          }
+        }
+      }
+    },
+    "This film isn't being made any more.": {
+      "localizations": {
+        "pt-BR": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Este filme não está mais sendo criado."
+          }
+        }
+      }
+    },
+    "This music isn't available any more. Choose another track.": {
+      "localizations": {
+        "pt-BR": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Esta música não está mais disponível. Escolha outra faixa."
+          }
+        }
+      }
+    },
+    "This text has changed. Please read it again before you agree.": {
+      "localizations": {
+        "pt-BR": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Este texto mudou. Leia-o novamente antes de concordar."
+          }
+        }
+      }
+    },
+    "This track can't be played right now.": {
+      "localizations": {
+        "pt-BR": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Esta faixa não pode ser reproduzida agora."
+          }
+        }
+      }
+    },
+    "This track is too short or too long.": {
+      "localizations": {
+        "pt-BR": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Esta faixa é curta ou longa demais."
+          }
+        }
+      }
+    },
+    "Title": {
+      "localizations": {
+        "pt-BR": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Título"
+          }
+        }
+      }
+    },
+    "Title (optional)": {
+      "localizations": {
+        "pt-BR": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Título (opcional)"
+          }
+        }
+      }
+    },
+    "Upload music": {
+      "localizations": {
+        "pt-BR": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Enviar música"
+          }
+        }
+      }
+    },
+    "Uploading…": {
+      "localizations": {
+        "pt-BR": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Enviando…"
+          }
+        }
+      }
+    },
+    "Waiting for its turn": {
+      "localizations": {
+        "pt-BR": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Aguardando a vez"
+          }
+        }
+      }
+    },
+    "We can't check on your film right now. It's still being made, and we keep trying.": {
+      "localizations": {
+        "pt-BR": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Não conseguimos consultar seu filme agora. Ele continua sendo criado, e seguimos tentando."
+          }
+        }
+      }
+    },
+    "We can't use this file. Choose an MP3, M4A, WAV or FLAC file without copy protection.": {
+      "localizations": {
+        "pt-BR": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Não podemos usar este arquivo. Escolha um MP3, M4A, WAV ou FLAC sem proteção contra cópia."
+          }
+        }
+      }
+    },
+    "We couldn't change this film. It's still as it was.": {
+      "localizations": {
+        "pt-BR": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Não conseguimos alterar este filme. Ele continua como era."
+          }
+        }
+      }
+    },
+    "We couldn't load the music.": {
+      "localizations": {
+        "pt-BR": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Não conseguimos carregar as músicas."
+          }
+        }
+      }
+    },
+    "We couldn't load this text. You can only agree once you can read it.": {
+      "localizations": {
+        "pt-BR": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Não conseguimos carregar este texto. Você só pode concordar depois de lê-lo."
+          }
+        }
+      }
+    },
+    "We couldn't make this film": {
+      "localizations": {
+        "pt-BR": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Não conseguimos criar este filme"
+          }
+        }
+      }
+    },
+    "We found nothing we can use in this album. Add more photos and videos, then try again.": {
+      "localizations": {
+        "pt-BR": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Não encontramos nada que possamos usar neste álbum. Adicione mais fotos e vídeos e tente de novo."
+          }
+        }
+      }
+    },
+    "Withdraw consent": {
+      "localizations": {
+        "pt-BR": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Revogar consentimento"
+          }
+        }
+      }
+    },
+    "You can close the app. Most films take a few minutes, and large albums take longer.": {
+      "localizations": {
+        "pt-BR": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Você pode fechar o app. A maioria dos filmes leva alguns minutos, e álbuns grandes demoram mais."
+          }
+        }
+      }
+    },
+    "You can make the next one from %@.": {
+      "localizations": {
+        "pt-BR": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "O próximo pode ser criado a partir de %@."
+          }
+        }
+      }
+    },
+    "You've reached the number of tracks you can keep. Delete one first.": {
+      "localizations": {
+        "pt-BR": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Você atingiu o número de faixas que pode guardar. Exclua uma primeiro."
+          }
+        }
+      }
+    },
+    "You've used up what's included for this film or album this month.": {
+      "localizations": {
+        "pt-BR": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Você já usou o que está incluído para este filme ou álbum neste mês."
+          }
+        }
+      }
+    },
+    "You've withdrawn your consent. We'll ask again if you make another film.": {
+      "localizations": {
+        "pt-BR": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Você revogou seu consentimento. Perguntaremos de novo se você criar outro filme."
+          }
+        }
+      }
+    },
+    "Your choices are saved.": {
+      "localizations": {
+        "pt-BR": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Suas opções foram salvas."
+          }
+        }
+      }
+    },
+    "Your consent": {
+      "localizations": {
+        "pt-BR": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Seu consentimento"
+          }
+        }
+      }
+    },
+    "Your film is ready": {
+      "localizations": {
+        "pt-BR": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Seu filme está pronto"
+          }
+        }
+      }
+    },
+    "Your music": {
+      "localizations": {
+        "pt-BR": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Suas músicas"
+          }
+        }
+      }
+    },
+    "%lld items couldn't be used.": {
+      "localizations": {
+        "en": {
+          "variations": {
+            "plural": {
+              "one": {
+                "stringUnit": {
+                  "state": "translated",
+                  "value": "%lld item couldn't be used."
+                }
+              },
+              "other": {
+                "stringUnit": {
+                  "state": "translated",
+                  "value": "%lld items couldn't be used."
+                }
+              }
+            }
+          }
+        },
+        "pt-BR": {
+          "variations": {
+            "plural": {
+              "one": {
+                "stringUnit": {
+                  "state": "translated",
+                  "value": "%lld item não pôde ser usado."
+                }
+              },
+              "other": {
+                "stringUnit": {
+                  "state": "translated",
+                  "value": "%lld itens não puderam ser usados."
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "You can change this film %lld more times.": {
+      "localizations": {
+        "en": {
+          "variations": {
+            "plural": {
+              "one": {
+                "stringUnit": {
+                  "state": "translated",
+                  "value": "You can change this film once."
+                }
+              },
+              "other": {
+                "stringUnit": {
+                  "state": "translated",
+                  "value": "You can change this film %lld more times."
+                }
+              }
+            }
+          }
+        },
+        "pt-BR": {
+          "variations": {
+            "plural": {
+              "one": {
+                "stringUnit": {
+                  "state": "translated",
+                  "value": "Você pode alterar este filme uma vez."
+                }
+              },
+              "other": {
+                "stringUnit": {
+                  "state": "translated",
+                  "value": "Você ainda pode alterar este filme %lld vezes."
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "You can keep %lld tracks. Delete one to upload another.": {
+      "localizations": {
+        "en": {
+          "variations": {
+            "plural": {
+              "one": {
+                "stringUnit": {
+                  "state": "translated",
+                  "value": "You can keep %lld track. Delete it to upload another."
+                }
+              },
+              "other": {
+                "stringUnit": {
+                  "state": "translated",
+                  "value": "You can keep %lld tracks. Delete one to upload another."
+                }
+              }
+            }
+          }
+        },
+        "pt-BR": {
+          "variations": {
+            "plural": {
+              "one": {
+                "stringUnit": {
+                  "state": "translated",
+                  "value": "Você pode guardar %lld faixa. Exclua-a para enviar outra."
+                }
+              },
+              "other": {
+                "stringUnit": {
+                  "state": "translated",
+                  "value": "Você pode guardar %lld faixas. Exclua uma para enviar outra."
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "You can make %lld more films of this album this month.": {
+      "localizations": {
+        "en": {
+          "variations": {
+            "plural": {
+              "one": {
+                "stringUnit": {
+                  "state": "translated",
+                  "value": "You can make %lld film of this album this month."
+                }
+              },
+              "other": {
+                "stringUnit": {
+                  "state": "translated",
+                  "value": "You can make %lld films of this album this month."
+                }
+              }
+            }
+          }
+        },
+        "pt-BR": {
+          "variations": {
+            "plural": {
+              "one": {
+                "stringUnit": {
+                  "state": "translated",
+                  "value": "Você pode criar %lld filme deste álbum neste mês."
+                }
+              },
+              "other": {
+                "stringUnit": {
+                  "state": "translated",
+                  "value": "Você pode criar %lld filmes deste álbum neste mês."
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "You've made %lld films of this album this month.": {
+      "localizations": {
+        "en": {
+          "variations": {
+            "plural": {
+              "one": {
+                "stringUnit": {
+                  "state": "translated",
+                  "value": "You've made your film of this album for this month."
+                }
+              },
+              "other": {
+                "stringUnit": {
+                  "state": "translated",
+                  "value": "You've made your %lld films of this album for this month."
+                }
+              }
+            }
+          }
+        },
+        "pt-BR": {
+          "variations": {
+            "plural": {
+              "one": {
+                "stringUnit": {
+                  "state": "translated",
+                  "value": "Você já criou seu filme deste álbum neste mês."
+                }
+              },
+              "other": {
+                "stringUnit": {
+                  "state": "translated",
+                  "value": "Você já criou seus %lld filmes deste álbum neste mês."
+                }
+              }
+            }
+          }
+        }
+      }
     }
   },
   "version": "1.0"

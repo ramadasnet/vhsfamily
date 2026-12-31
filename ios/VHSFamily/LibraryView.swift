@@ -119,7 +119,8 @@ struct AlbumsView: View {
 struct AlbumVideoPlayer: View {
     @Environment(Session.self) private var session
     @Environment(\.dismiss) private var dismiss
-    let video: VideoDTO
+    let path: String
+    var position = 0.0
     @State private var player: AVPlayer?
     @State private var error: String?
     var body: some View {
@@ -133,9 +134,9 @@ struct AlbumVideoPlayer: View {
         }
         .task {
             do {
-                let player = AVPlayer(playerItem: try session.api.playerItem(video.streamUrl))
-                if let progress = video.progress, !progress.completed, progress.positionSec > 1 {
-                    await player.seek(to: CMTime(seconds: progress.positionSec, preferredTimescale: 600))
+                let player = AVPlayer(playerItem: try session.api.playerItem(path))
+                if position > 1 {
+                    await player.seek(to: CMTime(seconds: position, preferredTimescale: 600))
                 }
                 self.player = player
                 player.play()
@@ -248,7 +249,8 @@ struct AlbumDetailView: View {
                             .buttonStyle(.glassProminent)
 
                         NavigationLink {
-                            CreateMovieView(album: album, media: detail?.allMedia ?? [])
+                            // A film saved from the cloud is not material for the next one.
+                            CreateMovieView(album: album, media: (detail?.allMedia ?? []).filter { $0.source != "highlights" })
                         } label: {
                             Label("Create highlights", systemImage: "sparkles").frame(maxWidth: .infinity).padding(.vertical, 8)
                         }
@@ -314,7 +316,9 @@ struct AlbumDetailView: View {
                 }.padding(22)
             }.refreshable { await load() }
         }.navigationTitle("Album").navigationBarTitleDisplayMode(.inline).task { await load() }
-            .fullScreenCover(item: $playing) { video in AlbumVideoPlayer(video: video) }
+            .fullScreenCover(item: $playing) { video in
+                AlbumVideoPlayer(path: video.streamUrl, position: video.progress.map { $0.completed ? 0 : $0.positionSec } ?? 0)
+            }
             .fullScreenCover(item: $viewingPhoto) { photo in AlbumPhotoViewer(photo: photo) }
             .sheet(isPresented: $showUploads) { UploadsView() }
             .photosPicker(isPresented: $picking, selection: $selection, matching: .any(of: [.images, .videos]), preferredItemEncoding: .current, photoLibrary: .shared())

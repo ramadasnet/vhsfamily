@@ -19,6 +19,14 @@ struct CreateMovieView: View {
     @State private var downloadError: String?
     @State private var mood = MovieMood.warm
     @State private var length = 30
+    @State private var cloud: CloudHighlights
+    @State private var inCloud = false
+
+    init(album: AlbumDTO, media: [VideoDTO]) {
+        self.album = album
+        self.media = media
+        _cloud = State(initialValue: CloudHighlights(albumID: album.id, api: Session.shared.api))
+    }
 
     var body: some View {
         ZStack {
@@ -27,14 +35,24 @@ struct CreateMovieView: View {
                 VStack(alignment: .leading, spacing: 24) {
                     Label("THE DIRECTOR'S CUT", systemImage: "sparkles")
                         .font(.system(.caption2, design: .monospaced).bold()).tracking(2).foregroundStyle(Color.tape)
-                    if let stage = job.stage, job.albumID == album.id {
-                        progressView(stage)
-                    } else if let movie = job.movie, job.albumID == album.id {
-                        resultView(movie)
-                    } else {
-                        setupView
+                    if cloud.offered {
+                        Picker("Where to make the film", selection: $inCloud) {
+                            Text("On this device").tag(false)
+                            Text("In the cloud").tag(true)
+                        }.pickerStyle(.segmented)
                     }
-                    if let error = downloadError ?? (job.albumID == album.id ? job.error : nil) { ErrorBanner(message: error) }
+                    if cloud.offered && inCloud {
+                        CloudHighlightsView(album: album, media: media, model: cloud, mood: $mood, length: $length)
+                    } else {
+                        if let stage = job.stage, job.albumID == album.id {
+                            progressView(stage)
+                        } else if let movie = job.movie, job.albumID == album.id {
+                            resultView(movie)
+                        } else {
+                            setupView
+                        }
+                        if let error = downloadError ?? (job.albumID == album.id ? job.error : nil) { ErrorBanner(message: error) }
+                    }
                 }.padding(22)
             }
         }
@@ -43,6 +61,12 @@ struct CreateMovieView: View {
         .task(id: media.map(\.id)) {
             await refreshAvailability()
         }
+        .task { await cloud.watch() }
+        .onChange(of: cloud.loaded) {
+            // A film made in the cloud is what someone comes back for. Otherwise making it on the device stays the default.
+            inCloud = !cloud.films.isEmpty && !(job.albumID == album.id && (job.stage != nil || job.movie != nil))
+        }
+        .onChange(of: inCloud) { job.player?.pause() }
         .onDisappear {
             job.player?.pause()
             downloadTask?.cancel()
@@ -93,19 +117,7 @@ struct CreateMovieView: View {
             Text("Made on your iPhone from this album's photos and videos. Uses media already on this device by default.")
                 .foregroundStyle(.secondary)
             mediaAvailabilityCard
-            Text("Set the mood").font(.headline)
-            HStack(spacing: 8) {
-                ForEach(MovieMood.allCases) { option in
-                    Button { mood = option } label: { Text(option.name).font(.caption.bold()).padding(.vertical, 4) }
-                        .buttonStyle(.glass).tint(mood == option ? Color.brand : Color.tape)
-                        .accessibilityAddTraits(mood == option ? .isSelected : [])
-                }
-            }
-            Picker("Movie length", selection: $length) {
-                Text("≈30s").tag(30)
-                Text("≈60s").tag(60)
-                Text("≈90s").tag(90)
-            }.pickerStyle(.segmented)
+            MovieStylePicker(mood: $mood, length: $length)
             Text("Short selections may make a shorter film. Original video audio stays with your memories.")
                 .font(.caption).foregroundStyle(.secondary)
             Button("Make my movie", systemImage: "wand.and.stars") {
@@ -227,6 +239,33 @@ struct CreateMovieView: View {
     }
 }
 
+struct MovieStylePicker: View {
+    @Binding var mood: MovieMood
+    @Binding var length: Int
+    var body: some View {
+        MoodPicker(mood: $mood)
+        Picker("Movie length", selection: $length) {
+            Text("≈30s").tag(30)
+            Text("≈60s").tag(60)
+            Text("≈90s").tag(90)
+        }.pickerStyle(.segmented)
+    }
+}
+
+struct MoodPicker: View {
+    @Binding var mood: MovieMood
+    var body: some View {
+        Text("Set the mood").font(.headline)
+        HStack(spacing: 8) {
+            ForEach(MovieMood.allCases) { option in
+                Button { mood = option } label: { Text(option.name).font(.caption.bold()).padding(.vertical, 4) }
+                    .buttonStyle(.glass).tint(mood == option ? Color.brand : Color.tape)
+                    .accessibilityAddTraits(mood == option ? .isSelected : [])
+            }
+        }
+    }
+}
+
 @MainActor @Observable
 final class MovieCreation {
     var albumID: String?
@@ -304,12 +343,16 @@ final class MovieCreation {
         Task {
             defer { saving = false }
             do {
-                let status = await PHPhotoLibrary.requestAuthorization(for: .addOnly)
-                guard status == .authorized || status == .limited else { throw APIError.server(String(localized: "Allow Photos access in Settings to save your film.")) }
-                try await PHPhotoLibrary.shared().performChanges { @Sendable in PHAssetChangeRequest.creationRequestForAssetFromVideo(atFileURL: url) }
+                try await Self.saveToPhotos(url)
                 saved = true
             } catch { self.error = Self.message(for: error, fallback: String(localized: "Could not save your film to this device.")) }
         }
+    }
+
+    static func saveToPhotos(_ url: URL) async throws {
+        let status = await PHPhotoLibrary.requestAuthorization(for: .addOnly)
+        guard status == .authorized || status == .limited else { throw APIError.server(String(localized: "Allow Photos access in Settings to save your film.")) }
+        try await PHPhotoLibrary.shared().performChanges { @Sendable in PHAssetChangeRequest.creationRequestForAssetFromVideo(atFileURL: url) }
     }
 
     /// Our own messages are written for people. System errors only name a code, so they go to the log.
