@@ -36,6 +36,17 @@ struct CloudHighlightsTests {
         #expect(!model.offered)
     }
 
+    @Test func aMissingAlbumIsNotAskedForAgain() async {
+        CloudServer.answer("GET /api/albums/a1/highlights", CloudServer.on())
+        await model.refresh()
+        #expect(model.offered)
+        CloudServer.answer("GET /api/albums/a1/highlights", "{}", status: 404)
+        await model.refresh()
+        #expect(model.missing)
+        #expect(!model.stale)
+        #expect(!model.offered)
+    }
+
     @Test func startsAFilmAndShowsItEvenWhenTheNextLookFails() async throws {
         CloudServer.answer("GET /api/albums/a1/highlights", CloudServer.on())
         await model.refresh()

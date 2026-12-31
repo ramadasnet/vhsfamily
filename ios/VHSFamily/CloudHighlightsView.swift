@@ -66,12 +66,13 @@ struct CloudHighlightsView: View {
                 .foregroundStyle(.secondary)
             MovieStylePicker(mood: $mood, length: $length)
             FilmTitleField("Title (optional)", text: $title, limit: 60).textFieldStyle(.roundedBorder)
-            MusicRow(model: model, choice: music.wrappedValue) { pickingMusic = true }
+            MusicRow(model: model, choice: music.wrappedValue) { pickingMusic = true }.disabled(model.pending)
             Button {
                 if cloud.consent.given { Task { await start() } } else { agreeing = true }
             } label: { Label("Make my film", systemImage: "wand.and.stars").frame(maxWidth: .infinity).padding(.vertical, 6) }
                 .buttonStyle(.glassProminent)
-                .disabled(model.pending || (model.music == nil && !model.musicFailed))
+                // Without the list there is no suggestion, and a film never goes without music unless the member chose that.
+                .disabled(model.pending || (model.music == nil && !hasChosen))
             Text("You can make \(cloud.filmsLeft) more films of this album this month.").font(.caption).foregroundStyle(.secondary)
         }
     }
@@ -354,7 +355,7 @@ private struct MusicPicker: View {
                 .accessibilityLabel(playing == item.choice ? Text("Pause \(item.title)") : Text("Listen to \(item.title)"))
             if item.kind == "upload" {
                 Button { deleting = item } label: { Image(systemName: "trash").frame(width: 36, height: 36).contentShape(.rect) }
-                    .buttonStyle(.plain).foregroundStyle(.red).accessibilityLabel(Text("Delete \(item.title)")).disabled(uploading)
+                    .buttonStyle(.plain).foregroundStyle(.red).accessibilityLabel(Text("Delete \(item.title)")).disabled(uploading || model.pending)
             }
         }
     }
@@ -503,8 +504,10 @@ private struct CloudConsentView: View {
     }
 
     private func agree(to text: ConsentText) async {
+        let account = model.api.token
         let agreed = await model.agree(to: text.version, ai: ai && text.ai != nil)
-        if agreed { await next?() }
+        // Only the member who agreed gets the film.
+        if agreed, model.api.token == account { await next?() }
         // The wording changed while it was being read.
         if model.needsConsent { await load() } else if agreed { dismiss() }
     }

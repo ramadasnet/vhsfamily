@@ -117,6 +117,8 @@ final class CloudHighlights {
     private(set) var films: [CloudFilm] = []
     /// The last look at the films failed; what is shown is what was known before.
     private(set) var stale = false
+    /// The album is gone, or this server doesn't make films. Asking again would give the same answer.
+    @ObservationIgnored private(set) var missing = false
     private(set) var pending = false
     private(set) var music: MusicLibrary?
     private(set) var musicFailed = false
@@ -143,7 +145,7 @@ final class CloudHighlights {
     /// Follows the films for as long as the screen is open.
     func watch() async {
         while !Task.isCancelled {
-            if !loaded || making || stale { await refresh() }
+            if !missing, !loaded || making || stale { await refresh() }
             try? await Task.sleep(for: .seconds(5))
         }
     }
@@ -157,7 +159,12 @@ final class CloudHighlights {
             show(current)
         } catch {
             guard mine == turn, !Task.isCancelled else { return }
-            stale = true
+            if case APIError.http(404, _) = error {
+                missing = true
+                cloud = nil
+                films = []
+            }
+            stale = !missing
         }
     }
 
@@ -169,6 +176,7 @@ final class CloudHighlights {
         // A failed film only matters until the next one.
         films = current.films.enumerated().filter { $1.making || $1.state == "ready" || ($1.state == "failed" && $0 == 0) }.map(\.element)
         cloud = current.cloud
+        missing = false
         stale = false
     }
 
