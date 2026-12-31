@@ -28,7 +28,7 @@ watch([() => props.open, dialog], ([open, element]) => {
         class="max-h-[90dvh] w-full overflow-y-auto rounded-lg border border-ink/15 bg-surface-2 text-ink shadow-xl"
         :class="{ 'max-w-md': size === 'sm', 'max-w-xl': size === 'md' || !size, 'max-w-3xl': size === 'lg' }"
       >
-        <div v-if="title || $slots.header" class="flex items-center justify-between border-b border-ink/15 px-6 py-4">
+        <div v-if="title || $slots.header" class="sticky top-0 z-10 flex items-center justify-between border-b border-ink/15 bg-surface-2 px-6 py-4">
           <div :id="titleId">
             <slot name="header">
               <h2 class="text-lg font-bold">{{ title }}</h2>
@@ -41,7 +41,7 @@ watch([() => props.open, dialog], ([open, element]) => {
         <div class="px-6 py-5">
           <slot />
         </div>
-        <div v-if="$slots.footer" class="flex justify-end gap-2 border-t border-ink/15 px-6 py-4">
+        <div v-if="$slots.footer" class="sticky bottom-0 z-10 flex flex-wrap justify-end gap-2 border-t border-ink/15 bg-surface-2 px-6 py-4">
           <slot name="footer" />
         </div>
       </div>
