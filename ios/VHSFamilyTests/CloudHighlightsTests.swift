@@ -97,6 +97,18 @@ struct CloudHighlightsTests {
         #expect(["en", "pt-BR"].contains(CloudServer.language))
     }
 
+    @Test func earlierChoicesOnlyCountForTheWordingTheyWereMadeFor() async throws {
+        CloudServer.answer("GET /api/albums/a1/highlights", CloudServer.on())
+        await model.refresh()
+        CloudServer.answer("GET /api/highlights/consent", CloudServer.consent)
+        let agreed = try await model.consentText()
+        #expect(model.consent(to: agreed)?.given == true)
+        // The wording changed after the album was opened.
+        CloudServer.answer("GET /api/highlights/consent", CloudServer.consent.replacingOccurrences(of: "7+title", with: "8+title"))
+        let changed = try await model.consentText()
+        #expect(model.consent(to: changed) == nil)
+    }
+
     @Test func onlyFilmsWithSomethingToDoAreShown() async {
         let films = [CloudServer.film(id: "f3", state: "ready"), CloudServer.film(id: "f2", state: "failed"), CloudServer.film(id: "f1", state: "saved")].joined(separator: ",")
         CloudServer.answer("GET /api/albums/a1/highlights", CloudServer.on(films: films))

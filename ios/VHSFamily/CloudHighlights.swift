@@ -53,8 +53,11 @@ struct CloudFilm: Decodable, Identifiable, Sendable {
 struct AlbumHighlights: Decodable, Sendable {
     struct Cloud: Decodable, Sendable {
         struct Limits: Decodable, Sendable { let films: Int }
-        /// `given` is false until the member agreed to the current wording; `stored` is true while any consent is kept.
-        struct Consent: Decodable, Sendable { let given, stored, ai: Bool }
+        /// `given` is only about the wording with this `version`; `stored` is true while any consent is kept.
+        struct Consent: Decodable, Sendable {
+            let version: String
+            let given, stored, ai: Bool
+        }
         let available, needsPremium: Bool
         let filmsLeft: Int
         let limits: Limits
@@ -249,6 +252,11 @@ final class CloudHighlights {
     // MARK: Consent
 
     func consentText() async throws -> ConsentText { try await api.request("/api/highlights/consent") }
+
+    /// The choices made for exactly this wording. Any other has to be read and agreed to again.
+    func consent(to text: ConsentText) -> AlbumHighlights.Cloud.Consent? {
+        cloud.map(\.consent).flatMap { $0.given && $0.version == text.version ? $0 : nil }
+    }
 
     func agree(to version: String, ai: Bool) async -> Bool {
         struct Body: Encodable { let version: String; let ai: Bool }

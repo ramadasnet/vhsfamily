@@ -495,9 +495,8 @@ private struct CloudConsentView: View {
         people = false
         ai = false
         guard let current = try? await model.consentText(), !Task.isCancelled else { return }
-        if next == nil, let consent = model.cloud?.consent {
-            // Older wording has to be read and agreed to again.
-            people = consent.given
+        if next == nil, let consent = model.consent(to: current) {
+            people = true
             ai = consent.ai
         }
         text = current
