@@ -208,7 +208,7 @@ struct AlbumDetailView: View {
     }
 
     private var hasReadyMedia: Bool {
-        detail?.allMedia.contains { $0.status == "ready" } == true
+        detail?.allMedia.contains { $0.status == "ready" && $0.source != "highlights" } == true
     }
 
     private var mediaSummary: String {

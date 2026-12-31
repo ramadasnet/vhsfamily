@@ -10,6 +10,7 @@ struct CreateMovieView: View {
     @Environment(Session.self) private var session
     @Environment(UploadQueue.self) private var uploads
     @Environment(MovieCreation.self) private var job
+    @Environment(\.scenePhase) private var scenePhase
     @State private var availability = AlbumMediaAvailability(onDevice: [], missing: [])
     @State private var checkingMedia = true
     @State private var downloadTask: Task<Void, Never>?
@@ -62,6 +63,9 @@ struct CreateMovieView: View {
             await refreshAvailability()
         }
         .task { await cloud.watch() }
+        .onChange(of: scenePhase) { _, phase in
+            if phase == .active, !cloud.missing { Task { await cloud.refresh() } }
+        }
         .onChange(of: cloud.loaded) {
             // A film made in the cloud is what someone comes back for. Otherwise making it on the device stays the default.
             inCloud = !cloud.films.isEmpty && !(job.albumID == album.id && (job.stage != nil || job.movie != nil))
