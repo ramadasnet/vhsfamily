@@ -11,7 +11,8 @@ export type LegalDocumentId = "terms" | "privacy"
 
 export interface LegalDocument {
     intro: string
-    sections: {title: string; paragraphs: string[]}[]
+    /** A section with a `feature` is only published while this server offers that feature. */
+    sections: {title: string; paragraphs: string[]; feature?: "highlights"}[]
 }
 
 export type LegalDocuments = Record<LegalDocumentId, LegalDocument>

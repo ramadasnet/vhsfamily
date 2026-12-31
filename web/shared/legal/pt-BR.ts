@@ -25,6 +25,16 @@ export default {
                 ]
             },
             {
+                // Draft: needs a lawyer's check before cloud highlights are switched on.
+                feature: "highlights",
+                title: "Filmes de destaques criados na nuvem",
+                paragraphs: [
+                    "Quando você pede um filme de destaques, programas em nossos servidores escolhem momentos do álbum e os montam em um filme. A escolha é automática e pode deixar de fora momentos importantes para você. Se você permitir a ajuda da IA, os textos que ela escreve podem conter erros. Assista ao filme antes de compartilhá-lo.",
+                    "O número de filmes e de alterações é limitado, como informado na página do álbum, e podemos recusar novos filmes quando o serviço atingir seus limites. Um filme que você não salvar no álbum é excluído na data informada junto a ele.",
+                    "Peça filmes apenas de imagens que você tenha autorização para usar, inclusive as de crianças e de outras pessoas. Ao enviar uma música, você confirma que tem os direitos necessários para usá-la no seu filme e para compartilhar esse filme. Os direitos sobre suas músicas e seus filmes continuam sendo seus ou de quem os detém."
+                ]
+            },
+            {
                 title: "Planos e pagamentos",
                 paragraphs: [
                     "Os planos Grátis e Premium têm limites diferentes. O Premium é uma assinatura recorrente que se renova se não for cancelada. A página de pagamento da Creem informa o preço vigente, o período de cobrança e os impostos aplicáveis antes do pagamento. O armazenamento acima da franquia e as criações adicionais com IA podem gerar cobranças. Também é possível comprar créditos de IA separadamente, quando disponíveis.",
@@ -83,6 +93,19 @@ export default {
                 title: "IA e suas mídias",
                 paragraphs: [
                     "Para gerar uma capa de álbum, enviamos à OpenRouter e ao modelo escolhido por ela instruções baseadas em títulos, descrições e datas de álbuns e vídeos. Também podemos enviar miniaturas selecionadas como imagens de referência. A solicitação de capa não envia o vídeo completo. A geração pode ocorrer automaticamente após um envio ou uma importação pelo site se houver uma criação incluída disponível no plano. Evite colocar na biblioteca informações que você não possa compartilhar para esse tratamento."
+                ]
+            },
+            {
+                // Draft: needs a lawyer's check before cloud highlights are switched on.
+                feature: "highlights",
+                title: "Filmes de destaques criados na nuvem",
+                paragraphs: [
+                    "Os filmes de destaques são opcionais e dependem do seu consentimento. Nós o pedimos na página do álbum antes do seu primeiro filme e novamente quando o texto muda. Você pode revogá-lo ali a qualquer momento em “Opções de privacidade”. Isso interrompe os filmes em criação; os filmes prontos ficam até você excluí-los ou até expirarem.",
+                    "Para criar um filme, programas em servidores hospedados pela Cloudflare percorrem as imagens e o som do álbum escolhido. Eles medem nitidez, luz, movimento e volume, se alguém está falando e em que parte da imagem há rostos. Eles não identificam nem comparam pessoas e não transcrevem falas.",
+                    "Somente se você também permitir a IA, pequenas imagens estáticas do álbum são enviadas a um modelo de IA que roda na Cloudflare. Quando escreve títulos ou legendas, ele também recebe o nome do álbum, as datas de gravação e os nomes das cidades. Ele não recebe som nem vídeos completos. A tela de consentimento informa para que a IA é usada. A Cloudflare afirma que não usa esse conteúdo para treinar modelos de IA.",
+                    "As imagens e o som podem retratar crianças. Peça um filme, e permita a IA, somente se tiver a autorização e a legitimidade necessárias em relação às crianças e às outras pessoas do álbum.",
+                    "As medições, inclusive onde há rostos, são guardadas com cada foto ou vídeo até ele ser excluído. Os arquivos temporários são removidos quando o filme fica pronto ou é interrompido. Só quem pediu o filme pode vê-lo até salvá-lo no álbum, onde ele passa a ser um vídeo da biblioteca da família. Um filme não salvo é excluído na data informada junto a ele. Guardamos o registro do seu consentimento até você revogá-lo ou excluir sua conta, e os registros dos filmes criados e de seu custo por até cerca de quatro meses, para aplicar os limites.",
+                    "Só você pode ver e usar as músicas que envia. Nós as guardamos até você excluí-las, sair da família ou excluir sua conta; os filmes já criados mantêm o som. Quando um filme fica pronto, enviamos um e-mail a quem o pediu, entregue pela Cloudflare. O e-mail cita o nome do álbum."
                 ]
             },
             {

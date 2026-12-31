@@ -6,7 +6,11 @@ const {locale, t} = useI18n()
 const title = computed(() => t(props.document === "terms" ? "legal.terms" : "legal.privacy"))
 const {data, error, refresh} = await useAsyncData(
     () => `legal-${props.document}-${locale.value}`,
-    async () => (await legalLoaders[locale.value]())[props.document]
+    async () => {
+        const [documents, highlights] = await Promise.all([legalLoaders[locale.value](), $fetch("/api/highlights").catch(() => ({available: false}))])
+        const {intro, sections} = documents[props.document]
+        return {intro, sections: sections.filter((section) => !section.feature || highlights.available)}
+    }
 )
 
 useSeoMeta({title: () => title.value, description: () => data.value?.intro})
