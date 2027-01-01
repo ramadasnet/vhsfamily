@@ -1,9 +1,13 @@
 package com.vhsfamily.app.movie
 
 import android.net.Uri
+import androidx.activity.compose.BackHandler
+import androidx.activity.compose.rememberLauncherForActivityResult
+import androidx.activity.result.contract.ActivityResultContracts
 import androidx.annotation.OptIn
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
@@ -61,10 +65,14 @@ import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalView
 import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.viewinterop.AndroidView
+import androidx.lifecycle.compose.LifecycleStartEffect
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import androidx.lifecycle.lifecycleScope
 import androidx.media3.common.MediaItem
 import androidx.media3.common.util.UnstableApi
 import androidx.media3.exoplayer.ExoPlayer
@@ -99,6 +107,7 @@ fun CreateMovieRoute(
     album: AlbumDTO,
     media: List<VideoDTO>,
     onClose: () -> Unit,
+    onSaved: () -> Unit = {},
 ) {
     val app = VhsApplication.instance
     val movies = app.movies
@@ -146,7 +155,34 @@ fun CreateMovieRoute(
         error = downloadError ?: albumState.error,
     )
 
+    val cloud = remember(album.id) { CloudHighlights(app, app.api, app.scope, album.id, onSaved) }
+    val cloudState by cloud.state.collectAsStateWithLifecycle()
+    LifecycleStartEffect(cloud) {
+        val watching = lifecycleScope.launch { cloud.watch() }
+        onStopOrDispose { watching.cancel() }
+    }
+    // The phone makes the film unless the member chooses the cloud, or a cloud film is already there.
+    var inCloud by remember(album.id) { mutableStateOf<Boolean?>(null) }
+    val cloudFilm = cloudState.album?.shown?.any { it.state != "failed" } == true
+    LaunchedEffect(cloudFilm) { if (cloudFilm && inCloud == null) inCloud = true }
+    val musicPicker = rememberLauncherForActivityResult(ActivityResultContracts.OpenDocument()) { uri -> uri?.let(cloud::uploadMusic) }
+    val cloudActions = remember(cloud) {
+        CloudActions(
+            onForm = cloud::change, onSubmit = cloud::submit, onBack = { cloud.back() },
+            onStop = cloud::stop, onSave = cloud::save, onChange = cloud::edit, onRemove = cloud::remove,
+            onPrivacy = cloud::openPrivacy, onPeople = cloud::setPeople, onAi = cloud::setAi, onReloadConsent = cloud::loadConsentText,
+            onSavePrivacy = cloud::savePrivacy, onWithdraw = cloud::withdraw,
+            onReloadMusic = cloud::loadMusic, onRights = cloud::setRights, onPickMusic = { musicPicker.launch(arrayOf("audio/*")) }, onRemoveMusic = cloud::removeMusic,
+        )
+    }
+    val showCloud = cloudState.offered && inCloud == true
+    BackHandler(showCloud && cloudState.step != CloudStep.Films) { cloud.back() }
+
     CreateMovieScreen(
+        cloud = if (cloudState.offered) {
+            CloudPlace(showCloud, cloudState.step, onSelect = { inCloud = it }) { CloudHighlightsContent(album.name, media, cloudState, cloudActions) }
+        } else null,
+        footer = { if (cloudState.album != null && !cloudState.offered) CloudConsentFooter(cloudState, cloud::withdraw) },
         state = uiState,
         onDownloadMissing = {
             if (downloadJob != null || availability.missing.isEmpty()) return@CreateMovieScreen
@@ -184,9 +220,12 @@ fun CreateMovieRoute(
         onUpload = movies::upload,
         onSave = movies::save,
         onAnother = movies::reset,
-        onClose = onClose,
+        onClose = { if (!showCloud || !cloud.back()) onClose() },
     )
 }
+
+/** The choice between this phone and the cloud, and what the cloud side shows. Only there while the server offers it. */
+class CloudPlace(val selected: Boolean, val step: CloudStep, val onSelect: (Boolean) -> Unit, val content: @Composable () -> Unit)
 
 /** Stateless album highlights screen: setup (with on-device/missing media status), progress, or result. */
 @kotlin.OptIn(ExperimentalMaterial3Api::class)
@@ -204,7 +243,11 @@ fun CreateMovieScreen(
     onSave: () -> Unit,
     onAnother: () -> Unit,
     onClose: () -> Unit,
+    cloud: CloudPlace? = null,
+    footer: @Composable () -> Unit = {},
 ) {
+    val scroll = rememberScrollState()
+    LaunchedEffect(cloud?.selected, cloud?.step) { scroll.scrollTo(0) }
     Scaffold(
         containerColor = Color.Transparent,
         contentColor = MaterialTheme.colorScheme.onBackground,
@@ -221,10 +264,15 @@ fun CreateMovieScreen(
         },
     ) { padding ->
         Column(
-            Modifier.padding(padding).fillMaxSize().verticalScroll(rememberScrollState()).padding(22.dp),
+            Modifier.padding(padding).fillMaxSize().verticalScroll(scroll).padding(22.dp),
             verticalArrangement = Arrangement.spacedBy(24.dp),
         ) {
             Eyebrow(stringResource(R.string.movie_directors_cut), Icons.Outlined.AutoAwesome)
+            if (cloud != null && cloud.step == CloudStep.Films) PlacePicker(cloud)
+            if (cloud?.selected == true) {
+                cloud.content()
+                return@Column
+            }
             val movie = state.movie
             when {
                 state.stage != null -> ProgressSection(state.stage, state.progress, onCancel)
@@ -232,6 +280,52 @@ fun CreateMovieScreen(
                 else -> SetupSection(state, onDownloadMissing, onCancelDownload, onMood, onLength, onMake)
             }
             state.error?.let { ErrorBanner(it) }
+            footer()
+        }
+    }
+}
+
+@kotlin.OptIn(ExperimentalMaterial3Api::class)
+@Composable
+private fun PlacePicker(cloud: CloudPlace) {
+    val label = stringResource(R.string.cloud_where)
+    SingleChoiceSegmentedButtonRow(Modifier.fillMaxWidth().semantics { contentDescription = label }) {
+        listOf(R.string.cloud_on_phone, R.string.cloud_in_cloud).forEachIndexed { index, text ->
+            SegmentedButton(
+                selected = cloud.selected == (index == 1),
+                onClick = { cloud.onSelect(index == 1) },
+                shape = SegmentedButtonDefaults.itemShape(index, 2),
+                label = { Text(stringResource(text)) },
+            )
+        }
+    }
+}
+
+@Composable
+internal fun MoodPicker(mood: MovieMood, onMood: (MovieMood) -> Unit) {
+    FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+        MovieMood.entries.forEach { option ->
+            FilterChip(
+                selected = mood == option,
+                onClick = { onMood(option) },
+                label = { Text(stringResource(option.label), fontWeight = FontWeight.Bold) },
+                colors = FilterChipDefaults.filterChipColors(selectedContainerColor = Brand, selectedLabelColor = Color.White),
+            )
+        }
+    }
+}
+
+@kotlin.OptIn(ExperimentalMaterial3Api::class)
+@Composable
+internal fun LengthPicker(length: Int, onLength: (Int) -> Unit) {
+    SingleChoiceSegmentedButtonRow(Modifier.fillMaxWidth()) {
+        listOf(30, 60, 90).forEachIndexed { index, seconds ->
+            SegmentedButton(
+                selected = length == seconds,
+                onClick = { onLength(seconds) },
+                shape = SegmentedButtonDefaults.itemShape(index, 3),
+                label = { Text(stringResource(R.string.movie_length_seconds, seconds)) },
+            )
         }
     }
 }
@@ -257,26 +351,8 @@ private fun SetupSection(
         MediaAvailabilityCard(state, onDownloadMissing, onCancelDownload)
 
         Text(stringResource(R.string.movie_set_the_mood), style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.SemiBold)
-        Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-            MovieMood.entries.forEach { option ->
-                FilterChip(
-                    selected = state.mood == option,
-                    onClick = { onMood(option) },
-                    label = { Text(stringResource(option.label), fontWeight = FontWeight.Bold) },
-                    colors = FilterChipDefaults.filterChipColors(selectedContainerColor = Brand, selectedLabelColor = Color.White),
-                )
-            }
-        }
-        SingleChoiceSegmentedButtonRow(Modifier.fillMaxWidth()) {
-            listOf(30, 60, 90).forEachIndexed { index, seconds ->
-                SegmentedButton(
-                    selected = state.length == seconds,
-                    onClick = { onLength(seconds) },
-                    shape = SegmentedButtonDefaults.itemShape(index, 3),
-                    label = { Text(stringResource(R.string.movie_length_seconds, seconds)) },
-                )
-            }
-        }
+        MoodPicker(state.mood, onMood)
+        LengthPicker(state.length, onLength)
         Text(stringResource(R.string.movie_short_selection), style = MaterialTheme.typography.bodySmall, color = Secondary)
         Button(
             onClick = onMake,

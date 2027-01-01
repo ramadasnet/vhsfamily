@@ -199,6 +199,7 @@ private fun AlbumDetailRoute(
             album = album,
             media = state.detail?.allMedia.orEmpty(),
             onClose = { creatingHighlights = false },
+            onSaved = { scope.launch { load() } },
         )
         return
     }
