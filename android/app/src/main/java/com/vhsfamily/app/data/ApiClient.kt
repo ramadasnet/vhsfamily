@@ -7,28 +7,43 @@ import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineStart
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.awaitCancellation
+import kotlinx.coroutines.currentCoroutineContext
 import kotlinx.coroutines.ensureActive
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import kotlinx.serialization.KSerializer
 import kotlinx.serialization.Serializable
 import kotlinx.serialization.json.Json
+import kotlinx.serialization.json.JsonElement
+import kotlinx.serialization.json.JsonObject
+import kotlinx.serialization.json.JsonPrimitive
+import kotlinx.serialization.json.contentOrNull
 import kotlinx.serialization.serializer
 import com.vhsfamily.app.R
 import okhttp3.HttpUrl
 import okhttp3.HttpUrl.Companion.toHttpUrlOrNull
 import okhttp3.Interceptor
 import okhttp3.MediaType.Companion.toMediaType
+import okhttp3.MediaType.Companion.toMediaTypeOrNull
 import okhttp3.OkHttpClient
 import okhttp3.Request
+import okhttp3.RequestBody
+import okhttp3.RequestBody.Companion.asRequestBody
 import okhttp3.RequestBody.Companion.toRequestBody
 import java.io.File
 import java.io.IOException
 import java.util.concurrent.TimeUnit
+import kotlin.coroutines.AbstractCoroutineContextElement
+import kotlin.coroutines.CoroutineContext
 
-/** API failure with a message ready to show; [status] is the HTTP status when the server answered. */
-class ApiException(message: String, val status: Int? = null) : IOException(message) {
+/** API failure with a message ready to show; [status] is the HTTP status when the server answered, [code] its machine-readable reason. */
+class ApiException(message: String, val status: Int? = null, val code: String? = null) : IOException(message) {
     val transient: Boolean get() = status == null || status == 408 || status == 429 || status >= 500
+}
+
+/** In a coroutine's context: its API requests only go out while this [token] is signed in, so work that outlives its screen never reaches another account. */
+class SignedInAs(val token: String?) : AbstractCoroutineContextElement(SignedInAs) {
+    companion object Key : CoroutineContext.Key<SignedInAs>
 }
 
 /** Bearer-token JSON client for the VHS Family API, restricted to the configured server origin. */
@@ -79,6 +94,10 @@ class ApiClient(private val context: Context, private val settings: AppSettings)
         val text = send(path, method, body)
         return json.decodeFromString(serializer, text)
     }
+
+    /** Sends [file] as the whole request body. */
+    suspend fun <T> upload(path: String, serializer: KSerializer<T>, file: File, type: String): T =
+        json.decodeFromString(serializer, send(path, "POST", file.asRequestBody(type.toMediaTypeOrNull()), downloadHttp))
 
     /** Sends an API request whose response body is empty (such as 204 No Content). */
     suspend fun requestNoContent(path: String, method: String = "DELETE", body: String? = null) {
@@ -150,35 +169,61 @@ class ApiClient(private val context: Context, private val settings: AppSettings)
         http.newBuilder().readTimeout(5, TimeUnit.MINUTES).build()
     }
 
-    private suspend fun send(path: String, method: String, body: String?): String = withContext(Dispatchers.IO) {
+    private suspend fun send(path: String, method: String, body: String?): String =
+        send(path, method, body?.toRequestBody(JSON) ?: if (method == "GET") null else ByteArray(0).toRequestBody(JSON), http)
+
+    private suspend fun send(path: String, method: String, body: RequestBody?, client: OkHttpClient): String = withContext(Dispatchers.IO) {
         val builder = Request.Builder().url(resolve(path))
             // The server writes invitation emails in this language when the user hasn't saved one.
             .header("Accept-Language", context.resources.configuration.locales[0].toLanguageTag())
-            .method(method, body?.toRequestBody(JSON) ?: if (method == "GET") null else ByteArray(0).toRequestBody(JSON))
+            .method(method, body)
         val bearer = token
+        val account = currentCoroutineContext()[SignedInAs]
+        if (account != null && account.token != bearer) throw ApiException(string(R.string.session_expired), 401)
         bearer?.let { builder.header("Authorization", "Bearer $it") }
-        val response = try {
-            http.newCall(builder.build()).execute()
-        } catch (error: IOException) {
-            throw ApiException(string(R.string.network_error))
-        }
-        response.use {
-            val text = it.body.string()
-            // Without a bearer token a 401 is a rejected sign-in, not an expired session: show the server's reason.
-            if (it.code == 401 && bearer != null) {
-                withContext(Dispatchers.Main) { onUnauthorized?.invoke() }
-                throw ApiException(string(R.string.session_expired), 401)
+        val call = client.newCall(builder.build())
+        val watcher = launch(start = CoroutineStart.UNDISPATCHED) { try { awaitCancellation() } finally { call.cancel() } }
+        try {
+            val response = try {
+                call.execute()
+            } catch (_: IOException) {
+                coroutineContext.ensureActive()
+                throw ApiException(string(R.string.network_error))
             }
-            if (!it.isSuccessful) throw ApiException(errorMessage(text) ?: it.message.ifEmpty { "HTTP ${it.code}" }, it.code)
-            text
+            response.use {
+                val text = try {
+                    it.body.string()
+                } catch (_: IOException) {
+                    coroutineContext.ensureActive()
+                    throw ApiException(string(R.string.network_error))
+                }
+                coroutineContext.ensureActive()
+                // Without a bearer token a 401 is a rejected sign-in, not an expired session: show the server's reason.
+                if (it.code == 401 && bearer != null) {
+                    if (token == bearer) {
+                        withContext(Dispatchers.Main) {
+                            if (token == bearer) onUnauthorized?.invoke()
+                        }
+                    }
+                    throw ApiException(string(R.string.session_expired), 401)
+                }
+                if (!it.isSuccessful) throw ApiException(errorMessage(text) ?: it.message.ifEmpty { "HTTP ${it.code}" }, it.code, serverError(text)?.code)
+                text
+            }
+        } finally {
+            watcher.cancel()
         }
     }
 
     /** Reads h3's `statusMessage` from an error body. */
-    fun errorMessage(text: String): String? = runCatching { json.decodeFromString<ServerError>(text).statusMessage }.getOrNull()
+    fun errorMessage(text: String): String? = serverError(text)?.statusMessage
+
+    private fun serverError(text: String): ServerError? = runCatching { json.decodeFromString<ServerError>(text) }.getOrNull()
 
     @Serializable
-    private data class ServerError(val statusMessage: String? = null)
+    private data class ServerError(val statusMessage: String? = null, val data: JsonElement? = null) {
+        val code: String? get() = ((data as? JsonObject)?.get("code") as? JsonPrimitive)?.contentOrNull
+    }
 
     companion object {
         val JSON = "application/json".toMediaType()

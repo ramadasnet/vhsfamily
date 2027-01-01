@@ -11,7 +11,8 @@ import {deleteFamily, deleteOwnAccount, ensureFamilyWritable, familyActive} from
 import * as budget from "../../server/utils/highlights/budget"
 import type {EngineStatus, HighlightMessage, HighlightService} from "../../server/utils/highlights/engine"
 import {readAudio} from "../../server/utils/highlights/audio"
-import {cloudSettings} from "../../server/utils/highlights/access"
+import {cloudSettings, requireCloud} from "../../server/utils/highlights/access"
+import {highlightConsentText} from "../../server/utils/highlights/consent"
 import * as films from "../../server/utils/highlights/films"
 import * as music from "../../server/utils/highlights/music"
 import {highlightSettings} from "../../server/utils/highlights/settings"
@@ -19,7 +20,7 @@ import {stepHighlight} from "../../server/utils/highlights/steps"
 import {HIGHLIGHT_TRACKS} from "../../server/utils/highlights/tracks"
 import * as mail from "../../server/utils/mail"
 import {readStreamFully} from "../../server/utils/streams"
-import type {AlbumHighlightsResponse, HighlightDTO, MusicResponse, MusicUploadDTO} from "../../shared/types"
+import type {AlbumHighlightsResponse, HighlightConsentText, HighlightDTO, MusicResponse, MusicUploadDTO} from "../../shared/types"
 import type {AdminHighlights} from "../../shared/types/admin"
 import en from "../../shared/i18n/en"
 import ptBR from "../../shared/i18n/pt-BR"
@@ -132,7 +133,7 @@ const code = (promise: Promise<unknown>) => promise.then(() => "ok", (error) => 
 
 const globals = globalThis as Record<string, any>
 const stubs: Record<string, unknown> = {
-    db, tables, createError, ensureFamilyWritable, familyActive, effectivePlan, ...films, ...budget, ...music, highlightSettings, readStreamFully,
+    db, tables, createError, ensureFamilyWritable, familyActive, effectivePlan, ...films, ...budget, ...music, highlightSettings, requireCloud, highlightConsentText, readStreamFully,
     defineEventHandler: (handler: Handler) => handler,
     now: () => new Date(), newId: () => crypto.randomUUID(),
     cloudSettings, publicRuntimeConfig: () => ({highlights: config, mailFrom: "invites@vhs.example", public: {siteUrl: "https://vhs.example/"}}),
@@ -243,7 +244,7 @@ beforeAll(async () => {
         list: await load("albums/[id]/highlights/index.get"), start: await load("albums/[id]/highlights/index.post"), get: await load("highlights/[id]/index.get"),
         media: await load("highlights/[id]/media/[kind]"),
         remove: await load("highlights/[id]/index.delete"), cancel: await load("highlights/[id]/cancel.post"), edit: await load("highlights/[id]/edit.post"), save: await load("highlights/[id]/save.post"),
-        offered: await load("highlights/index.get"), agree: await load("highlights/consent.put"), withdraw: await load("highlights/consent.delete"),
+        offered: await load("highlights/index.get"), consent: await load("highlights/consent.get"), agree: await load("highlights/consent.put"), withdraw: await load("highlights/consent.delete"),
         removeAlbum: await load("albums/[id]/index.delete"), removeVideo: await load("videos/[id]/index.delete"),
         publicMedia: (await import("../../server/routes/media/[...key]")).default as Handler,
         music: await load("music/index.get"), addMusic: await load("music/index.post"), playMusic: await load("music/[kind]/[id]/file"), removeMusic: await load("music/[kind]/[id]/index.delete"),
@@ -443,6 +444,32 @@ describe("without AI", () => {
         expect(logged()).toContain("title model failed")
         expect(logged()).not.toContain("secret")
     })
+})
+
+test("the apps get the wording that belongs to the current version", async () => {
+    const read = (language: string) => call<HighlightConsentText>("consent", "owner", {}, undefined, {headers: {"accept-language": language}})
+    const words = await read("en-GB,en;q=0.9")
+    expect(words).toMatchObject({version: "draft-1+title", people: en.highlights.consent.people, policyUrl: "/privacy", ai: {uses: [en.highlights.consent.aiSteps.title]}})
+    expect(words.ai!.details).toContain(en.highlights.consent.aiFacts)
+    expect(words.sections[1]!.text).toContain("after 30 days")
+    expect(await code(call("agree", "owner", {}, {version: words.version, ai: true}))).toBe("ok")
+
+    // Another AI step changes both; the album's name and dates only go to the models that write.
+    Object.assign(config.judge, {model: "judge-model", limit: 40})
+    Object.assign(config, {title: {...config.title, model: ""}, draft: {days: 1}})
+    const judged = await read("pt-PT")
+    expect(judged).toMatchObject({version: "draft-1+judge", people: ptBR.highlights.consent.people, ai: {uses: [ptBR.highlights.consent.aiSteps.judge]}})
+    expect(judged.ai!.details).not.toContain(ptBR.highlights.consent.aiFacts)
+    expect(judged.sections[1]!.text).toContain("após 1 dia ")
+
+    config.judge.model = ""
+    const plain = await read("fr")
+    expect(plain).toMatchObject({version: "draft-1", people: en.highlights.consent.people, ai: null})
+    expect(JSON.stringify(plain)).not.toMatch(/[{]\w+[}]|highlights\./)
+    expect(await code(call("agree", "owner", {}, {version: plain.version, ai: false}))).toBe("ok")
+
+    config.enabled = false
+    expect(await code(read("en"))).toBe("highlights_off")
 })
 
 test("every AI step uses the model from the settings, and the user's own title is kept", async () => {
