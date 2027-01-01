@@ -1,5 +1,9 @@
 # Changelog
 
+## 26.535.305
+
+- Updated dependencies.
+
 ## 26.534.220
 
 - Cloud album highlights on the website: make a highlights film from the album page, choose its mood, length and music, watch it, change it once, download it, and save it to the album (still disabled by default).
