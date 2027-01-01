@@ -137,12 +137,14 @@ struct AlbumDetail: Codable, Sendable {
 
 enum APIError: LocalizedError {
     case invalidURL, unauthorized, server(String), http(Int, String)
+    /// The server names the reason, so the app can explain it in its own words.
+    case refused(code: String, message: String)
     var errorDescription: String? {
         switch self {
         case .invalidURL: String(localized: "Enter a valid server URL.")
         case .unauthorized: String(localized: "Your session expired. Please sign in again.")
         case .server(let message): message
-        case .http(_, let message): message
+        case .http(_, let message), .refused(_, let message): message
         }
     }
 }
@@ -248,24 +250,51 @@ final class APIClient {
         return size
     }
 
+    /// Sends a file as the request body, read from disk.
+    func upload<T: Decodable>(_ file: URL, to path: String, query: [URLQueryItem], contentType: String) async throws -> T {
+        var request = try authorized(baseURL.appending(path: path).appending(queryItems: query))
+        request.httpMethod = "POST"
+        request.timeoutInterval = 300
+        request.setValue(contentType, forHTTPHeaderField: "Content-Type")
+        let (data, response) = try await URLSession.shared.upload(for: request, fromFile: file)
+        return try JSONDecoder().decode(T.self, from: accepted(data, response))
+    }
+
     private func data(from url: URL, method: String = "GET", body: Data? = nil) async throws -> Data {
-        guard url.scheme == baseURL.scheme, url.host == baseURL.host, url.port == baseURL.port else { throw APIError.invalidURL }
-        var request = URLRequest(url: url)
+        var request = try authorized(url)
         request.httpMethod = method
         request.httpBody = body
         request.timeoutInterval = 30
         if body != nil { request.setValue("application/json", forHTTPHeaderField: "Content-Type") }
-        if let token { request.setValue("Bearer \(token)", forHTTPHeaderField: "Authorization") }
         let (data, response) = try await URLSession.shared.data(for: request)
+        return try accepted(data, response)
+    }
+
+    private func authorized(_ url: URL) throws -> URLRequest {
+        guard url.scheme == baseURL.scheme, url.host == baseURL.host, url.port == baseURL.port else { throw APIError.invalidURL }
+        var request = URLRequest(url: url)
+        if let token { request.setValue("Bearer \(token)", forHTTPHeaderField: "Authorization") }
+        // Texts from the server have to match the language of the screen they are shown on.
+        if let language = Bundle.main.preferredLocalizations.first { request.setValue(language, forHTTPHeaderField: "Accept-Language") }
+        return request
+    }
+
+    private func accepted(_ data: Data, _ response: URLResponse) throws -> Data {
         guard let response = response as? HTTPURLResponse else { throw URLError(.badServerResponse) }
         if response.statusCode == 401 {
             onUnauthorized?()
             throw APIError.unauthorized
         }
         guard (200..<300).contains(response.statusCode) else {
-            struct ServerError: Decodable { let statusMessage: String? }
-            let message = (try? JSONDecoder().decode(ServerError.self, from: data))?.statusMessage
-            throw APIError.http(response.statusCode, message ?? HTTPURLResponse.localizedString(forStatusCode: response.statusCode))
+            struct ServerError: Decodable {
+                struct Details: Decodable { let code: String? }
+                let statusMessage: String?
+                let data: Details?
+            }
+            let error = try? JSONDecoder().decode(ServerError.self, from: data)
+            let message = error?.statusMessage ?? HTTPURLResponse.localizedString(forStatusCode: response.statusCode)
+            if let code = error?.data?.code { throw APIError.refused(code: code, message: message) }
+            throw APIError.http(response.statusCode, message)
         }
         return data
     }

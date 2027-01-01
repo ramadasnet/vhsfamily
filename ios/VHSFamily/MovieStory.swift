@@ -2,7 +2,7 @@ import Foundation
 import FoundationModels
 import MapKit
 
-enum MovieMood: String, CaseIterable, Identifiable, Sendable {
+enum MovieMood: String, CaseIterable, Codable, Identifiable, Sendable {
     case warm, upbeat, nostalgic, calm
     var id: String { rawValue }
     var name: String {
