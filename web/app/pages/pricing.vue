@@ -46,7 +46,7 @@ const rows = computed(() => [
         <NuxtLink v-if="!loggedIn" :to="{ path: '/login', query: { redirect: '/pricing' } }" class="button-primary mt-auto">
           {{ $t('pricing.signInToSubscribe') }}
         </NuxtLink>
-        <NuxtLink v-else-if="isPremium" to="/billing" class="button-secondary mt-auto">{{ $t('nav.planBilling') }}</NuxtLink>
+        <NuxtLink v-else-if="isPremium && !family?.promoEndsAt" to="/billing" class="button-secondary mt-auto">{{ $t('nav.planBilling') }}</NuxtLink>
         <button v-else-if="isOwner" type="button" class="button-primary mt-auto disabled:opacity-50" :disabled="planBusy" @click="changePlan('premium', refresh)">
           {{ $t(planBusy ? 'pricing.openingCheckout' : 'common.goPremium') }}
         </button>

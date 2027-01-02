@@ -29,8 +29,8 @@ export const PLAN_LIMITS: Record<Plan, PlanLimits> = {
     }
 }
 
-/** Launch promo: every family gets Premium for free through February 15, 2027 (UTC). */
-export const PREMIUM_PROMO_ENDS_AT = Date.UTC(2027, 1, 16)
+/** Launch promo: every family gets Premium for free through March 1, 2027 (UTC). */
+export const PREMIUM_PROMO_ENDS_AT = Date.UTC(2027, 2, 2)
 
 export function premiumPromoActive(at = Date.now()): boolean {
     return at < PREMIUM_PROMO_ENDS_AT

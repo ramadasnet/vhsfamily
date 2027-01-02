@@ -1,5 +1,10 @@
 # Changelog
 
+## 26.536.131
+
+- Premium is now free for every family until March 1, 2027.
+- Family owners can subscribe to Premium from the Pricing and Plan & billing pages while it is still free.
+
 ## 26.535.2220
 
 - iPhone app: make an album's highlights film in the cloud, with free music or your own, then change it once, save it to the album or to Photos (still disabled by default). Making it on the device stays the default.
