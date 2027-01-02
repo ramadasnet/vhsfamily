@@ -13,12 +13,12 @@ const planName = computed(() => t(family.value.plan === "premium" ? "family.plan
 let billingPoll: ReturnType<typeof setTimeout> | undefined
 onMounted(() => {
     if (!billingNotice.value) return
-    const before = JSON.stringify([data.value?.family.plan, data.value?.creditBalance, data.value?.subscription?.status])
+    const billingState = () => JSON.stringify([data.value?.family.plan, data.value?.family.promoEndsAt, data.value?.hasSubscription, data.value?.creditBalance, data.value?.subscription?.status])
+    const before = billingState()
     let attempts = 0
     const poll = async () => {
         await refresh()
-        const after = JSON.stringify([data.value?.family.plan, data.value?.creditBalance, data.value?.subscription?.status])
-        if (after !== before) await refreshMe()
+        if (billingState() !== before) await refreshMe()
         else if (++attempts < 6 && billingNotice.value) billingPoll = setTimeout(poll, 2000)
     }
     poll()
