@@ -18,7 +18,8 @@ onMounted(() => {
     const poll = async () => {
         await refresh()
         const after = JSON.stringify([data.value?.family.plan, data.value?.creditBalance, data.value?.subscription?.status])
-        if (after === before && ++attempts < 6 && billingNotice.value) billingPoll = setTimeout(poll, 2000)
+        if (after !== before) await refreshMe()
+        else if (++attempts < 6 && billingNotice.value) billingPoll = setTimeout(poll, 2000)
     }
     poll()
 })
@@ -113,7 +114,7 @@ async function buyCredits() {
                         <li>✓ {{ $t("family.premiumFeatStories") }}</li>
                     </ul>
                     <div v-if="isOwner" class="mt-4 flex flex-wrap gap-2">
-                        <button v-if="family.plan === 'free' || family.promoEndsAt" type="button" class="rounded-sm bg-amber-400 px-4 py-2 text-sm font-bold text-black transition hover:bg-amber-300 disabled:opacity-50" :disabled="planBusy" @click="changePlan('premium')">
+                        <button v-if="family.plan === 'free' || family.promoEndsAt" type="button" class="rounded-sm bg-amber-400 px-4 py-2 text-sm font-bold text-black transition hover:bg-amber-300 disabled:opacity-50" :disabled="planBusy || route.query.billing === 'premium'" @click="changePlan('premium')">
                             {{ $t("family.upgrade") }}
                         </button>
                         <button v-else type="button" class="rounded-sm bg-ink/5 px-4 py-2 text-sm font-semibold transition hover:bg-ink/5 disabled:opacity-50" :disabled="planBusy" @click="changePlan('free')">{{ $t("family.manage") }}</button>
